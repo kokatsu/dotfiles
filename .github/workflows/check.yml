@@ -74,7 +74,7 @@ jobs:
             exit 1
           fi
           failed=0
-          for dir in nix/npm-locks/*/; do
+          for dir in . nix/npm-locks/*/; do
             if [ -f "$dir/package-lock.json" ]; then
               echo "::group::Auditing $dir"
               # 脆弱性があっても非ゼロで終わるため、終了コードではなく JSON で判定する

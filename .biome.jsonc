@@ -11,7 +11,8 @@
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "single"
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "single"
     }
   },
   "markdown": {
@@ -22,16 +23,12 @@
   "files": {
     "includes": [
       "**",
-      "!karabiner-config",
-      "!scripts/*.ts",
-      "!tests/*.ts",
+      "!scripts/fetch-deno-deps.ts",
+      "!tests/test-zeno.ts",
       "!.kokatsu",
       "!.claude",
       "!.config/zeno",
       "!.config/claude/settings.json",
-      "!.config/claude/mods/**/*.ts",
-      "!.config/claude/mods/**/*.tsx",
-      "!.config/pi/extensions/*.ts",
       "!.config/nvim/lazy-lock.json"
     ]
   },

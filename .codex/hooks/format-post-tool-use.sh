@@ -45,18 +45,17 @@ format_file() {
   local file="$1"
   [ -f "$file" ] || return 0
 
-  case "$file" in
+  case "/$file" in
   *.nix)
     alejandra -q "$file"
     ;;
   *.lua)
     stylua "$file"
     ;;
-  *.ts | *.tsx)
-    # このリポジトリの .ts は全て Deno 管理 (.biome.jsonc で除外) のため deno fmt を使う
-    deno fmt "$file"
+  */.config/zeno/config.ts | */scripts/fetch-deno-deps.ts | */tests/test-zeno.ts)
+    deno fmt --single-quote "$file"
     ;;
-  *.js | *.json | *.jsonc)
+  *.ts | *.tsx | *.js | *.json | *.jsonc)
     biome check --write --no-errors-on-unmatched "$file"
     ;;
   *.yaml | *.yml)

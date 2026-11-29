@@ -12,10 +12,23 @@ cat >"$test_dir/selene" <<'MOCK'
 MOCK
 cat >"$test_dir/deno" <<'MOCK'
 #!/usr/bin/env bash
+if [[ -n ${TYPE_CHECK_TRACE:-} ]]; then
+  echo deno >>"$TYPE_CHECK_TRACE"
+  exit 0
+fi
 if [[ "$PWD $*" == *"$DENO_FAIL_TARGET"* ]]; then
   exit 23
 fi
 MOCK
+for tool in npm tsc; do
+  cat >"$test_dir/$tool" <<'MOCK'
+#!/usr/bin/env bash
+tool=${0##*/}
+echo "$tool" >>"$TYPE_CHECK_TRACE"
+[[ $tool != "$FAIL_TOOL" ]]
+MOCK
+  chmod +x "$test_dir/$tool"
+done
 cat >"$test_dir/typos" <<'MOCK'
 #!/usr/bin/env bash
 exit 23
@@ -34,18 +47,25 @@ export PATH="$test_dir:$PATH"
 for mode in error diff; do
   if GOFMT_TEST_MODE=$mode just go-fmt-check >"$test_dir/output" 2>&1; then unexpected_success "$LINENO"; fi
 done
-export DENO_FAIL_TARGET=karabiner-config
+export DENO_FAIL_TARGET=zeno/config.ts
 for recipe in lua-lint deno-lint deno-fmt-check deno-check; do
   if just "$recipe" >"$test_dir/output" 2>&1; then
     echo "Expected failure from $recipe" >&2
     exit 1
   fi
 done
-# Only an explicit file can trigger this failure.
-export DENO_FAIL_TARGET=zeno/config.ts
-if just deno-check >"$test_dir/output" 2>&1; then unexpected_success "$LINENO"; fi
-if just deno-fmt-check >"$test_dir/output" 2>&1; then unexpected_success "$LINENO"; fi
-if just deno-lint >"$test_dir/output" 2>&1; then unexpected_success "$LINENO"; fi
+# npm ci must succeed before tsc runs. Deno must run after either Node failure.
+for tool in npm tsc; do
+  trace="$test_dir/$tool.trace"
+  if TYPE_CHECK_TRACE="$trace" FAIL_TOOL="$tool" just type-check >"$test_dir/output" 2>&1; then
+    unexpected_success "$LINENO"
+  fi
+  expected=(npm)
+  if [[ $tool == tsc ]]; then expected+=(tsc); fi
+  expected+=(deno)
+  printf '%s\n' "${expected[@]}" | diff - "$trace"
+  grep -Fxq 'failed: node-check' "$test_dir/output"
+done
 # A failed recipe must not stop the ones after it, and only it is reported.
 if GOFMT_TEST_MODE=clean just _run-all "typos go-fmt-check" >"$test_dir/output" 2>&1; then unexpected_success "$LINENO"; fi
 if ! grep -Fqx 'failed: typos' "$test_dir/output" || [[ ! -f "$test_dir/gofmt.clean" ]]; then

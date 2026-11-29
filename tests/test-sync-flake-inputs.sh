@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync-flake-inputs.sh の終了コードと出力を、偽の origin と偽の deno / nix で確認する
+# sync-flake-inputs.sh の終了コードと出力を、偽の origin と偽の nix で確認する
 set -eEuo pipefail
 # shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
@@ -13,37 +13,27 @@ mkdir -p "$test_dir/bin"
 git init -q "$test_dir/origin"
 git -C "$test_dir/origin" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
 git -C "$test_dir/origin" branch -M main
-printf 'old\n' >"$test_dir/origin/flake.nix"
+printf '  hermes-agent = {\n    url = "github:NousResearch/hermes-agent/v1.0.0";\n  };\n' >"$test_dir/origin/flake.nix"
 git -C "$test_dir/origin" add flake.nix
 git -C "$test_dir/origin" -c user.name=t -c user.email=t@example.com commit -q -m flake
 git clone -q "$test_dir/origin" "$test_dir/work"
-printf 'new\n' >"$test_dir/work/flake.nix"
+printf '  hermes-agent = {\n    url = "github:NousResearch/hermes-agent/v2.0.0";\n  };\n  nixpkgs.url = "short-form";\n' >"$test_dir/work/flake.nix"
 
 cat >"$test_dir/bin/nix" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SYNC_TEST_DIR/nix-calls"
 MOCK
-cat >"$test_dir/bin/deno" <<'MOCK'
-#!/usr/bin/env bash
-if [[ -e "$SYNC_TEST_DIR/deno-fail" ]]; then exit 23; fi
-input=$(cat)
-if [[ $input == new ]]; then
-  printf 'hermes-agent github:NousResearch/hermes-agent/v2.0.0\n'
-else
-  printf 'hermes-agent github:NousResearch/hermes-agent/v1.0.0\n'
-fi
-MOCK
+printf '#!/usr/bin/env bash\nexit 23\n' >"$test_dir/bin/node"
 chmod +x "$test_dir/bin/"*
 export PATH="$test_dir/bin:$PATH" SYNC_TEST_DIR="$test_dir"
 cd "$test_dir/work"
 
-touch "$test_dir/deno-fail"
 if bash "$repo_root/scripts/sync-flake-inputs.sh" "$test_dir/out-fail" 2>/dev/null; then
   echo "sync must fail when the flake parser fails" >&2
   exit 1
 fi
 [[ ! -e "$test_dir/nix-calls" ]]
-rm "$test_dir/deno-fail"
+rm "$test_dir/bin/node"
 
 # 変わった input だけを nix flake update に渡し、名前とタグを出力する
 bash "$repo_root/scripts/sync-flake-inputs.sh" "$test_dir/out-ok"

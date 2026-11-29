@@ -2,20 +2,25 @@
   "$schema": "https://raw.githubusercontent.com/evilmartians/lefthook/refs/heads/master/schema.json",
   "pre-commit": {
     "commands": {
-      // リポジトリの .ts/.tsx は全て Deno 管理 (.biome.jsonc で除外) なので biome は JSON と .cjs だけ見る
       "biome": {
-        "glob": ["*.{json,jsonc,cjs}"],
+        "glob": ["*.{json,jsonc,cjs,ts,tsx}"],
         "run": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files} && git update-index --again"
       },
-      // Deno 管理の TypeScript (justfile の deno_dirs / deno_files) を検査する。
-      // deno check は import map のため各 dir で実行が必要なので `just deno-check` / CI に任せる。
       "deno-format": {
-        "glob": ["*.ts", "*.tsx"],
-        "run": "deno fmt {staged_files} && git update-index --again"
+        "glob": [
+          ".config/zeno/config.ts",
+          "scripts/fetch-deno-deps.ts",
+          "tests/test-zeno.ts"
+        ],
+        "run": "deno fmt --single-quote {staged_files} && git update-index --again"
       },
       "deno-lint": {
-        "glob": ["*.ts", "*.tsx"],
-        "run": "deno lint {staged_files}"
+        "glob": [
+          ".config/zeno/config.ts",
+          "scripts/fetch-deno-deps.ts",
+          "tests/test-zeno.ts"
+        ],
+        "run": "deno lint --no-config {staged_files}"
       },
       "nix-lint": {
         "glob": ["*.nix"],
@@ -114,16 +119,24 @@
   "pre-push": {
     "commands": {
       "biome": {
-        "glob": ["*.{json,jsonc,cjs}"],
+        "glob": ["*.{json,jsonc,cjs,ts,tsx}"],
         "run": "biome check --no-errors-on-unmatched --files-ignore-unknown=true {push_files}"
       },
       "deno-format": {
-        "glob": ["*.ts", "*.tsx"],
-        "run": "deno fmt --check {push_files}"
+        "glob": [
+          ".config/zeno/config.ts",
+          "scripts/fetch-deno-deps.ts",
+          "tests/test-zeno.ts"
+        ],
+        "run": "deno fmt --check --single-quote {push_files}"
       },
       "deno-lint": {
-        "glob": ["*.ts", "*.tsx"],
-        "run": "deno lint {push_files}"
+        "glob": [
+          ".config/zeno/config.ts",
+          "scripts/fetch-deno-deps.ts",
+          "tests/test-zeno.ts"
+        ],
+        "run": "deno lint --no-config {push_files}"
       },
       "nix-lint": {
         "glob": ["*.nix"],

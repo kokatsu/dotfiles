@@ -419,7 +419,8 @@
 
             # Web / TypeScript
             biome # formatter + linter
-            deno # fmt / lint / check
+            deno # Zeno configuration and tests
+            typescript # tsc for Node scripts and Pi extensions
             claude-code
             codex # `just codex-rules-test` (execpolicy)
             nodejs_24 # Pi and feed tests

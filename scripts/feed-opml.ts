@@ -1,6 +1,7 @@
-import process from "node:process";
-import { text } from "node:stream/consumers";
-import { rec } from "./feed-entries.ts";
+import process from 'node:process';
+import { text } from 'node:stream/consumers';
+import { rec } from './feed-entries.ts';
+import './require-node-main.ts';
 
 export interface OpmlFeed {
   name: string;
@@ -11,34 +12,36 @@ export interface OpmlFeed {
 
 export function parseOpml(input: string): OpmlFeed[] {
   const documents: unknown = JSON.parse(input);
-  if (!Array.isArray(documents)) throw new Error("expected OPML documents");
+  if (!Array.isArray(documents)) throw new Error('expected OPML documents');
   const feeds: OpmlFeed[] = [];
 
   function outlines(value: unknown, category: string): void {
     if (value === undefined) return;
     for (const raw of Array.isArray(value) ? value : [value]) {
       const outline = rec(raw);
-      if (!outline) throw new Error("invalid OPML outline");
-      const name = outline["+@text"];
-      const xmlUrl = outline["+@xmlUrl"];
+      if (!outline) throw new Error('invalid OPML outline');
+      const name = outline['+@text'];
+      const xmlUrl = outline['+@xmlUrl'];
       if (xmlUrl !== undefined) {
         if (
-          typeof name !== "string" || !name || typeof xmlUrl !== "string" ||
+          typeof name !== 'string' ||
+          !name ||
+          typeof xmlUrl !== 'string' ||
           !xmlUrl
         ) {
-          throw new Error("feed outline requires text and xmlUrl");
+          throw new Error('feed outline requires text and xmlUrl');
         }
-        const htmlUrl = outline["+@htmlUrl"];
+        const htmlUrl = outline['+@htmlUrl'];
         feeds.push({
           name,
           category,
           xmlUrl,
-          htmlUrl: typeof htmlUrl === "string" && htmlUrl ? htmlUrl : xmlUrl,
+          htmlUrl: typeof htmlUrl === 'string' && htmlUrl ? htmlUrl : xmlUrl,
         });
       }
       outlines(
         outline.outline,
-        xmlUrl === undefined && typeof name === "string" && name
+        xmlUrl === undefined && typeof name === 'string' && name
           ? name
           : category,
       );
@@ -47,19 +50,21 @@ export function parseOpml(input: string): OpmlFeed[] {
 
   for (const document of documents) {
     const root = rec(document);
-    const elements = Object.keys(root ?? {}).filter((key) =>
-      !key.startsWith("+")
+    const elements = Object.keys(root ?? {}).filter(
+      (key) => !key.startsWith('+'),
     );
     const opml = rec(root?.opml);
     if (
-      elements.length !== 1 || elements[0] !== "opml" || !opml ||
-      !("body" in opml)
+      elements.length !== 1 ||
+      elements[0] !== 'opml' ||
+      !opml ||
+      !('body' in opml)
     ) {
-      throw new Error("expected an OPML document with a body");
+      throw new Error('expected an OPML document with a body');
     }
     const body = opml.body === null ? {} : rec(opml.body);
-    if (!body) throw new Error("invalid OPML body");
-    outlines(body.outline, "");
+    if (!body) throw new Error('invalid OPML body');
+    outlines(body.outline, '');
   }
   return feeds;
 }
@@ -73,9 +78,9 @@ export function migrateFeedNames<T>(
   const names = new Set(entries.map((entry) => entry.name));
   const result = new Map(Object.entries(feeds));
   const entities: Record<string, string> = {
-    amp: "&",
-    lt: "<",
-    gt: ">",
+    amp: '&',
+    lt: '<',
+    gt: '>',
     quot: '"',
     apos: "'",
   };
@@ -84,12 +89,13 @@ export function migrateFeedNames<T>(
     const decoded = name.replace(
       /&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g,
       (_, entity: string) => {
-        if (!entity.startsWith("#")) return entities[entity];
-        const point = entity.startsWith("#x")
+        if (!entity.startsWith('#')) return entities[entity];
+        const point = entity.startsWith('#x')
           ? parseInt(entity.slice(2), 16)
           : Number(entity.slice(1));
-        return point > 0 && point <= 0x10ffff &&
-            !(point >= 0xd800 && point <= 0xdfff)
+        return point > 0 &&
+          point <= 0x10ffff &&
+          !(point >= 0xd800 && point <= 0xdfff)
           ? String.fromCodePoint(point)
           : `&${entity};`;
       },
@@ -106,9 +112,7 @@ export function migrateFeedNames<T>(
 
 if (import.meta.main) {
   try {
-    console.log(
-      JSON.stringify(parseOpml(await text(process.stdin))),
-    );
+    console.log(JSON.stringify(parseOpml(await text(process.stdin))));
   } catch (error) {
     console.error(
       `parse-opml: ${error instanceof Error ? error.message : String(error)}`,

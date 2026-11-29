@@ -52,7 +52,7 @@ sudo HOSTNAME=$(hostname -s) DOTFILES_DIR="$HOME/dotfiles" darwin-rebuild switch
 
 ```bash
 nix flake update
-deno run --allow-all scripts/update-deno-deps.ts --all
+node scripts/update-deno-deps.ts --all
 DOTFILES_DIR="$HOME/dotfiles" home-manager switch --flake "$HOME/dotfiles" --impure
 ```
 
@@ -130,7 +130,7 @@ Neovim uses `RUBY_LSP_COMMAND` to avoid a user-installed gem taking precedence.
 Karabiner's managed Default profile is built by Nix, then merged into the
 writable JSON while retaining other profiles and GUI settings.
 
-Renovate PRs regenerate Deno locks/hashes and Ruby gemsets in `pr.yml`.
+Renovate PRs regenerate the Zeno Deno lock and dependency hash and the Ruby gemsets in `pr.yml`.
 
 Claude Code's `settings.json` keeps its writable repository link. Codex receives
 a writable copy of its generated configuration and preserves the existing local

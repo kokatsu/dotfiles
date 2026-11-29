@@ -1,4 +1,0 @@
-{
-  "entrypoints": ["karabiner.ts"],
-  "config": { "nodeModulesDir": "auto", "lock": true }
-}

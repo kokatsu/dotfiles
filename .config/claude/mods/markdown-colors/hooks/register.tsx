@@ -1,5 +1,4 @@
-// deno-lint-ignore-file jsx-key -- the mod JSX factory (h) is not React and has no keys
-import type { Color, Register } from "claude-code";
+import type { Color, Register } from 'claude-code';
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/;
@@ -19,7 +18,7 @@ type Part =
 const isBlank = (line: string | undefined) => !line?.trim();
 
 export function parse(text: string): Part[] {
-  const lines = text.split("\n");
+  const lines = text.split('\n');
   const parts: Part[] = [];
   let markdown: string[] = [];
   let fence: string | undefined;
@@ -29,23 +28,23 @@ export function parse(text: string): Part[] {
   let engineUntil = 0;
   const flush = () => {
     const chunk = markdown
-      .join("\n")
-      .replace(/^\s*\n/, "")
+      .join('\n')
+      .replace(/^\s*\n/, '')
       .trimEnd();
     if (chunk) parts.push({ markdown: chunk });
     markdown = [];
   };
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
+    const line = lines[i] ?? '';
     const open = FENCE.exec(line);
     if (open) {
-      const [, marker = "", info = ""] = open;
+      const [, marker = '', info = ''] = open;
       if (!fence) {
-        if (!(marker[0] === "`" && info.includes("`"))) fence = marker;
+        if (!(marker[0] === '`' && info.includes('`'))) fence = marker;
       } else if (
         marker[0] === fence[0] &&
         marker.length >= fence.length &&
-        info.trim() === ""
+        info.trim() === ''
       ) {
         fence = undefined;
       }
@@ -59,7 +58,7 @@ export function parse(text: string): Part[] {
     const heading = HEADING.exec(line);
     if (heading) {
       flush();
-      const [, hashes = "", title = ""] = heading;
+      const [, hashes = '', title = ''] = heading;
       parts.push({ level: hashes.length, title: plain(title) });
       isBoundary = true;
       continue;
@@ -80,12 +79,13 @@ export function parse(text: string): Part[] {
       continue;
     }
 
-    const runs = isBoundary &&
-        !BLOCK.test(line) &&
-        !LIST.test(line) &&
-        endsParagraph(lines[i + 1])
-      ? strongRuns(line)
-      : undefined;
+    const runs =
+      isBoundary &&
+      !BLOCK.test(line) &&
+      !LIST.test(line) &&
+      endsParagraph(lines[i + 1])
+        ? strongRuns(line)
+        : undefined;
     if (runs) {
       flush();
       parts.push({ runs });
@@ -106,7 +106,7 @@ const INTERRUPTS = /^ *(?:[-*+]|1[.)])[ \t]+\S/;
 
 function endsParagraph(next: string | undefined): boolean {
   return (
-    isBlank(next) || INTERRUPTS.test(next ?? "") || HEADING.test(next ?? "")
+    isBlank(next) || INTERRUPTS.test(next ?? '') || HEADING.test(next ?? '')
   );
 }
 
@@ -121,25 +121,25 @@ function listAt(
   const items: Item[] = [];
   let end = start;
   for (; end < lines.length; end++) {
-    const m = LIST.exec(lines[end] ?? "");
+    const m = LIST.exec(lines[end] ?? '');
     if (!m) break;
-    const [, indent = "", marker = "", text = ""] = m;
+    const [, indent = '', marker = '', text = ''] = m;
     items.push({ indent: indent.length, marker, text });
   }
   const [first] = items;
   if (!first) return undefined;
-  if (!isBoundary && !INTERRUPTS.test(lines[start] ?? "")) return undefined;
+  if (!isBoundary && !INTERRUPTS.test(lines[start] ?? '')) return undefined;
   const after = (from: number) => {
     let at = from;
     while (at < lines.length && isBlank(lines[at])) at++;
     return at;
   };
-  if (isBlank(lines[end]) && !/^[ \t]/.test(lines[after(end)] ?? "")) {
+  if (isBlank(lines[end]) && !/^[ \t]/.test(lines[after(end)] ?? '')) {
     return { items, end };
   }
   for (;;) {
     while (end < lines.length && !isBlank(lines[end])) end++;
-    const next = lines[after(end)] ?? "";
+    const next = lines[after(end)] ?? '';
     if (!/^[ \t]/.test(next) && !LIST.test(next)) return { end };
     end = after(end);
   }
@@ -155,12 +155,12 @@ function unpad(code: string): string {
 }
 
 // Stands in for a code span, so that its content is not read as markdown.
-const MASK = "\0";
+const MASK = '\0';
 
 // CommonMark: `**` with punctuation on its inner side is a delimiter only when
 // whitespace, punctuation or the line's edge is on its outer side. A masked
 // code span counts as punctuation, for its backticks.
-function isDelimiter(inner = "", outer = ""): boolean {
+function isDelimiter(inner = '', outer = ''): boolean {
   const isPunctuation = (c: string) => c === MASK || /[\p{P}\p{S}]/u.test(c);
   return !isPunctuation(inner) || !outer.trim() || isPunctuation(outer);
 }
@@ -181,7 +181,7 @@ export function strongRuns(line: string): Run[] | undefined {
     text.split(MASK).forEach((prose, i) => {
       if (i > 0) {
         runs.push({
-          text: codes.shift() ?? "",
+          text: codes.shift() ?? '',
           isCode: true,
           ...(isStrong && { isStrong }),
         });
@@ -190,9 +190,9 @@ export function strongRuns(line: string): Run[] | undefined {
     });
   };
   let at = 0;
-  let rest = "";
+  let rest = '';
   for (const m of masked.matchAll(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*/g)) {
-    const [pair, strong = ""] = m;
+    const [pair, strong = ''] = m;
     const end = m.index + pair.length;
     const before = masked.slice(at, m.index);
     const last = (text: string) => text.match(/.$/u)?.[0];
@@ -201,7 +201,8 @@ export function strongRuns(line: string): Run[] | undefined {
     if (
       !isDelimiter(first, last(masked.slice(0, m.index))) ||
       !isDelimiter(last(strong), next)
-    ) return undefined;
+    )
+      return undefined;
     rest += before;
     add(before);
     add(strong, true);
@@ -209,16 +210,16 @@ export function strongRuns(line: string): Run[] | undefined {
   }
   const tail = masked.slice(at);
   add(tail);
-  if (at === 0 || (rest + tail).includes("*")) return undefined;
+  if (at === 0 || (rest + tail).includes('*')) return undefined;
   return runs;
 }
 
 // A Text draws no markdown, so the heading's inline marks would show as written.
 function plain(title: string): string {
-  let out = "";
+  let out = '';
   let at = 0;
   for (const m of title.matchAll(CODE_SPAN)) {
-    const [span, , code = ""] = m;
+    const [span, , code = ''] = m;
     out += unmark(title.slice(at, m.index)) + unpad(code);
     at = m.index + span.length;
   }
@@ -227,40 +228,38 @@ function plain(title: string): string {
 
 function unmark(s: string): string {
   return s
-    .replace(/(\*\*|__|~~)(.+?)\1/g, "$2")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+    .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
+    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 }
 
 const COLORS: Record<number, Color> = {
-  1: "claude",
-  2: "ide",
-  3: "success",
+  1: 'claude',
+  2: 'ide',
+  3: 'success',
 };
-const STRONG: Color = "merged";
-const CODE: Color = "permission";
-const MARKER: Color = "planMode";
+const STRONG: Color = 'merged';
+const CODE: Color = 'permission';
+const MARKER: Color = 'planMode';
 
 export const register: Register = (on) => {
   let bullet: Promise<string> | undefined;
 
-  on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const parts = parse(e.props.text);
-    if (parts.every((p) => "markdown" in p)) return next(e);
+    if (parts.every((p) => 'markdown' in p)) return next(e);
 
     const { Box, Text, Markdown } = $.ui.resolve(e);
     const strong = (runs: Run[]) => (
       <Text>
         {runs.map((r) =>
-          r.isStrong || r.isCode
-            ? (
-              <Text color={r.isCode ? CODE : STRONG} bold={!!r.isStrong}>
-                {r.text}
-              </Text>
-            )
-            : (
-              r.text
-            )
+          r.isStrong || r.isCode ? (
+            <Text color={r.isCode ? CODE : STRONG} bold={!!r.isStrong}>
+              {r.text}
+            </Text>
+          ) : (
+            r.text
+          ),
         )}
       </Text>
     );
@@ -270,29 +269,26 @@ export const register: Register = (on) => {
     const drawn = await Promise.all(
       parts.map(async (p, i) => {
         const isFirst = e.props.isFirstOfReply && i === 0;
-        if ("markdown" in p) {
+        if ('markdown' in p) {
           const prose = await next({
             ...e,
             props: { ...e.props, text: p.markdown, isFirstOfReply: isFirst },
           });
           return i === 0 ? prose : <Box paddingLeft={2}>{prose}</Box>;
         }
-        const block = "level" in p
-          ? (
-            <Text color={COLORS[p.level] ?? "warning"} bold>
+        const block =
+          'level' in p ? (
+            <Text color={COLORS[p.level] ?? 'warning'} bold>
               {p.title}
             </Text>
-          )
-          : "runs" in p
-          ? (
+          ) : 'runs' in p ? (
             strong(p.runs)
-          )
-          : (
-            <Box flexDirection="column">
+          ) : (
+            <Box flexDirection='column'>
               {p.items.map((item) => {
                 const runs = strongRuns(item.text);
                 return (
-                  <Box flexDirection="row" paddingLeft={item.indent}>
+                  <Box flexDirection='row' paddingLeft={item.indent}>
                     <Box flexShrink={0}>
                       <Text color={MARKER}>{`${item.marker} `}</Text>
                     </Box>
@@ -317,21 +313,21 @@ export const register: Register = (on) => {
         if (!bullet) {
           bullet = $.session
             .machine()
-            .then((m) => (m.sysname === "Darwin" ? "⏺" : "●"));
+            .then((m) => (m.sysname === 'Darwin' ? '⏺' : '●'));
           bullet.catch(() => {
             bullet = undefined;
           });
         }
         return (
-          <Box flexDirection="row" marginTop={1}>
+          <Box flexDirection='row' marginTop={1}>
             <Box width={2}>
-              <Text color="text">{await bullet}</Text>
+              <Text color='text'>{await bullet}</Text>
             </Box>
             {block}
           </Box>
         );
       }),
     );
-    return <Box flexDirection="column">{drawn}</Box>;
+    return <Box flexDirection='column'>{drawn}</Box>;
   }).catch((_$, e, next) => next(e));
 };

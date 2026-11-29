@@ -1,11 +1,11 @@
 // yq の XML → JSON 変換の約束事。属性は "+@name"、属性付き要素の本文は "+content"、
 // XML 宣言は "+p_xml" になり、同名の兄弟要素は配列にまとまる。空要素は null。
-const ATTR_PREFIX = "+";
-const CONTENT_KEY = "+content";
-const HREF_KEY = "+@href";
+const ATTR_PREFIX = '+';
+const CONTENT_KEY = '+content';
+const HREF_KEY = '+@href';
 
-const ENTRY_NAMES = new Set(["entry", "item"]);
-const DATE_NAMES = new Set(["published", "updated", "pubDate"]);
+const ENTRY_NAMES = new Set(['entry', 'item']);
+const DATE_NAMES = new Set(['published', 'updated', 'pubDate']);
 
 export interface Entry {
   id: string;
@@ -15,15 +15,15 @@ export interface Entry {
 }
 
 export function rec(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? value as Record<string, unknown>
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
     : null;
 }
 
 // yq は名前空間の接頭辞または URI をキーに残す。URI にもコロンが含まれるため、
 // 最後のコロンより後ろを要素名として扱う。
 function localName(key: string): string {
-  const colon = key.lastIndexOf(":");
+  const colon = key.lastIndexOf(':');
   return colon < 0 ? key : key.slice(colon + 1);
 }
 
@@ -33,19 +33,19 @@ function isElement(key: string): boolean {
 }
 
 function textOf(value: unknown): string {
-  if (typeof value === "string") return value.trim();
+  if (typeof value === 'string') return value.trim();
   const obj = rec(value);
-  if (obj === null) return "";
+  if (obj === null) return '';
   const content = obj[CONTENT_KEY];
-  return typeof content === "string" ? content.trim() : "";
+  return typeof content === 'string' ? content.trim() : '';
 }
 
 // href 属性。id の無い entry では link が ID になり、保存済みの ID と照合するので trim しない。
 function hrefOf(value: unknown): string {
   const obj = rec(value);
-  if (obj === null) return "";
+  if (obj === null) return '';
   const href = obj[HREF_KEY];
-  return typeof href === "string" ? href : "";
+  return typeof href === 'string' ? href : '';
 }
 
 // entry 直下の子だけをキー順に見て、フィールドごとに最初の非空値を採る。
@@ -58,17 +58,17 @@ function hrefOf(value: unknown): string {
 // (`<guid/><id>x</id><guid>y</guid>` は ElementTree なら x、ここでは y)。
 // 理由は collectEntries と同じ。
 function buildEntry(value: unknown, useLinkAsId: boolean): Entry {
-  const entry: Entry = { id: "", title: "", link: "", date: "" };
+  const entry: Entry = { id: '', title: '', link: '', date: '' };
   const obj = rec(value);
   for (const [key, raw] of Object.entries(obj ?? {})) {
     if (!isElement(key)) continue;
     const name = localName(key);
     for (const child of Array.isArray(raw) ? raw : [raw]) {
-      if ((name === "id" || name === "guid") && !entry.id) {
+      if ((name === 'id' || name === 'guid') && !entry.id) {
         entry.id = textOf(child);
-      } else if (name === "title" && !entry.title) {
+      } else if (name === 'title' && !entry.title) {
         entry.title = textOf(child);
-      } else if (name === "link" && !entry.link) {
+      } else if (name === 'link' && !entry.link) {
         entry.link = hrefOf(child) || textOf(child);
       } else if (DATE_NAMES.has(name) && !entry.date) {
         entry.date = textOf(child);
@@ -112,13 +112,16 @@ export function validateFeed(input: string): void {
   const root = rec(JSON.parse(input));
   const elements = Object.keys(root ?? {}).filter(isElement);
   if (
-    elements.length !== 1 || !["feed", "rss"].includes(localName(elements[0]))
+    elements.length !== 1 ||
+    !['feed', 'rss'].includes(localName(elements[0]))
   ) {
-    throw new Error("expected an Atom feed or RSS document");
+    throw new Error('expected an Atom feed or RSS document');
   }
 }
 
 export function feedIds(input: string): string[] {
   validateFeed(input);
-  return normalizeFeed(input, false).map((entry) => entry.id).filter(Boolean);
+  return normalizeFeed(input, false)
+    .map((entry) => entry.id)
+    .filter(Boolean);
 }

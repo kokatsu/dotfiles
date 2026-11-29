@@ -1,11 +1,5 @@
 lua_dirs := ".config/nvim .config/wezterm"
-# ディレクトリ追加時は deno_files の除外と fmt / lint の設定別グループも更新する。
-deno_dirs := "karabiner-config scripts tests"
-# deno_dirs の外にある .ts/.tsx は全て単体の Deno スクリプトか mod なので、手書きせず git から列挙する
-deno_files := `git ls-files '*.ts' '*.tsx' | grep -vE '^(karabiner-config|scripts|tests)/' | tr '\n' ' '`
-# Deno は LD_* があると対象を限定した --allow-run での子プロセス起動を拒否する。Home Manager が Linux で
-# LD_LIBRARY_PATH を、nix develop が macOS で LD_DYLD_PATH を設定する
-without_ld_env := "env -u LD_LIBRARY_PATH -u LD_DYLD_PATH"
+deno_files := ".config/zeno/config.ts scripts/fetch-deno-deps.ts tests/test-zeno.ts"
 
 # List available recipes
 default:
@@ -59,7 +53,7 @@ fmt: lua-fmt nix-fmt biome-fmt deno-fmt go-fmt shfmt toml-fmt yaml-fmt pkl-fmt
 fmt-check: lua-fmt-check nix-fmt-check deno-fmt-check go-fmt-check shfmt-check toml-fmt-check yaml-fmt-check pkl-fmt-check
 
 # Run all linters
-lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint deno-check go-vet biome-ci markdownlint ai-writing-check toml-check editorconfig gitleaks-smoke-test gitleaks-scan
+lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint ai-writing-check toml-check editorconfig gitleaks-smoke-test gitleaks-scan
 
 # List git-tracked Lua files (vendored yazi plugins are excluded)
 # lua_dirs だけだと .config/yazi/init.lua や tests/*.lua を取りこぼすため動的に列挙する。
@@ -110,7 +104,7 @@ nix-eval:
     # CI と同じく git の fetcher で読み、未追跡のファイルを評価に含めない
     nix flake check . --no-build --impure --no-update-lock-file
 
-# Format JSON with biome (リポジトリの .ts/.tsx は全て Deno 管理で biome の対象外)
+# Format JavaScript, TypeScript, and JSON
 biome-fmt:
     biome check --write --linter-enabled=false .
 
@@ -130,34 +124,27 @@ go-fmt-check:
 go-vet:
     cd tools/agent-hooks && go vet ./...
 
-# Deno selects the config from the first input. Keep the Karabiner project separate.
-# Format Deno TypeScript files
+# The Zeno configuration, dependency fetcher and integration test run in Deno.
 deno-fmt:
-    deno fmt karabiner-config
-    deno fmt scripts tests {{ deno_files }}
+    deno fmt --single-quote {{ deno_files }}
 
-# Check Deno TypeScript formatting (no write)
 deno-fmt-check:
-    deno fmt --check karabiner-config
-    deno fmt --check scripts tests {{ deno_files }}
+    deno fmt --check --single-quote {{ deno_files }}
 
-# Lint TypeScript with deno
 deno-lint:
-    deno lint karabiner-config
-    deno lint scripts tests {{ deno_files }}
+    deno lint --no-config {{ deno_files }}
 
-# Type-check Deno TypeScript files (git 管理下のものだけ。find だと untracked も拾う)
-# mod は Claude Code 内でしか解決しない "claude-code" を import するため除き、`claude plugin test` で見る
+# Claude mods use types supplied by the host and run through mods-test.
+type-check: (_run-all "node-check deno-check")
+
+node-check: _node-deps
+    tsc -p tsconfig.json
+
 deno-check:
-    @for dir in {{ deno_dirs }}; do \
-      echo "deno check: $dir"; \
-      (cd "$dir" && git ls-files -z '*.ts' | xargs -0 deno check) || exit $?; \
-    done
-    @for file in {{ deno_files }}; do \
-      case "$file" in .config/claude/mods/*) continue ;; esac; \
-      echo "deno check: $file"; \
-      deno check "$file" || exit $?; \
-    done
+    deno check --no-config --no-lock --node-modules-dir=none {{ deno_files }}
+
+_node-deps:
+    npm ci --include=dev --ignore-scripts --no-audit --no-fund --prefer-offline >&2
 
 # List git-tracked shell scripts (shfmt -f detects them by extension or shebang)
 # 手書きのリストだと拡張子なしの bin/* や新規ディレクトリのスクリプトを取りこぼすため動的に列挙する。
@@ -318,8 +305,8 @@ pi-ai-writing-test:
 
 # Verify update-hashes.ts rewrites each overlay hash in place, and the detect script against fixtures
 hash-patterns-test:
-    {{ without_ld_env }} bash tests/test-hash-patterns.sh
-    {{ without_ld_env }} bash tests/test-detect-hash-updates.sh
+    node --test tests/test-hash-updates.ts
+    bash tests/test-detect-hash-updates.sh
 
 # Verify the banned-commands hook (agent-guard) verdicts and its fail-closed behavior
 banned-commands-test:
@@ -397,7 +384,7 @@ mods-test:
 
 # Verify the feed, status, Windows watcher, daily and wallpaper scripts, check failure handling, and activation retries
 reliability-test:
-    {{ without_ld_env }} deno test --no-prompt --allow-read --allow-write --allow-run --allow-env tests/test-feed-summarize.ts
+    node --test tests/test-feed-summarize.ts
     node --test tests/test-feed-entries.ts tests/test-feed-opml.ts
     bash tests/test-check-failures.sh
     bash tests/test-codex-config-activation.sh
@@ -412,12 +399,12 @@ reliability-test:
 
 # Verify Renovate regex patterns match overlay files
 renovate-patterns-test:
-    {{ without_ld_env }} deno run --allow-read --allow-run=git tests/test-renovate-patterns.ts
+    node tests/test-renovate-patterns.ts
 
 # Build karabiner.json from karabiner.ts
-karabiner-build:
-    cd karabiner-config && deno run --allow-env --allow-read --allow-write --allow-sys=homedir ./karabiner.ts
+karabiner-build: _node-deps
+    node karabiner-config/karabiner.ts
 
 # Dry-run karabiner.json generation (no write)
-karabiner-dry-run:
-    cd karabiner-config && deno run --allow-env --allow-read --allow-write --allow-sys=homedir ./karabiner.ts --dry-run
+karabiner-dry-run: _node-deps
+    node karabiner-config/karabiner.ts --dry-run

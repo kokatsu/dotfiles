@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# feed-watch と同じロックを使う状態更新は Deno から feed-status.sh を呼ぶ。
+# feed-watch と同じロックを使う状態更新には feed-status.sh を使う。
 script_path="$(readlink -f "$0" 2>/dev/null || echo "$0")"
 repo_dir="$(cd "$(dirname "$script_path")/.." && pwd)"
 export OPML_DIR="${FEED_WATCH_OPML_DIR:-$HOME/.config/bulletty}"
@@ -20,9 +20,11 @@ STATUS_FILE="$STATUS_DIR/status.json"
   exit 1
 }
 command -v node >/dev/null || {
-  echo "Node.js is required for feed-summarize to read OPML." >&2
+  echo "Node.js is required for feed-summarize." >&2
   exit 127
 }
+
+node "$repo_dir/scripts/require-node-main.ts"
 
 exec 8>"$STATUS_FILE.summarize.lock"
 feed_lock 8 "$STATUS_FILE.summarize.lock"
@@ -34,5 +36,4 @@ trap cleanup EXIT
 
 umask 077
 entries=$(feed_opml_entries) || entries=null
-feed_run deno run --no-prompt --allow-read --allow-write --allow-run --allow-env \
-  "$repo_dir/scripts/feed-summarize.ts" "$STATUS_FILE" "$entries" "$@"
+feed_run node "$repo_dir/scripts/feed-summarize.ts" "$STATUS_FILE" "$entries" "$@"

@@ -22,8 +22,7 @@ fi
 HELPER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/list-flake-input-urls.ts"
 
 parse_inputs() {
-  # ヘルパーは stdin しか読まないので Deno の権限フラグは不要
-  deno run --no-prompt "$HELPER" <"$1"
+  node "$HELPER" <"$1"
 }
 
 OLD_FLAKE=$(mktemp)

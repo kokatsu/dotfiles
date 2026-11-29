@@ -24,12 +24,10 @@ sedi() {
   fi
 }
 
-mkdir -p "$tmp/nix/overlays" "$tmp/karabiner-config" "$tmp/tools/agent-hooks"
+mkdir -p "$tmp/nix/overlays" "$tmp/tools/agent-hooks"
 cp "$repo_root"/nix/overlays/*.nix "$tmp/nix/overlays/"
 cp "$repo_root/tools/agent-hooks/go.sum" "$tmp/tools/agent-hooks/go.sum"
 cp "$repo_root/flake.nix" "$tmp/flake.nix"
-cp "$repo_root/karabiner-config/deno.json" "$tmp/karabiner-config/deno.json"
-: >"$tmp/karabiner-config/deno.lock"
 git -C "$tmp" init -q -b main
 git -C "$tmp" -c user.name=test -c user.email=test@example.com add -A
 git -C "$tmp" -c user.name=test -c user.email=test@example.com commit -q -m base
@@ -88,13 +86,11 @@ out=$(run_detect)
 expect_absent "comment-only" "$out" '^has_'
 reset_tree
 
-# 4. karabiner の deno.lock と flake.nix
-printf 'x\n' >>"$tmp/karabiner-config/deno.lock"
+# 4. flake.nix
 printf '\n# touched\n' >>"$tmp/flake.nix"
 out=$(run_detect)
-expect_line "lock/flake" "$out" "has_karabinerts_deno_lock=true"
-expect_line "lock/flake" "$out" "has_flake_nix=true"
-expect_absent "lock/flake" "$out" '^has_(vite|textlint|codex|claude|cssmodules|mermaid|agent_hooks)'
+expect_line "flake" "$out" "has_flake_nix=true"
+expect_absent "flake" "$out" '^has_(vite|textlint|codex|claude|cssmodules|mermaid|agent_hooks)'
 reset_tree
 
 # 5. agent-hooks の go.sum (vendorHash はこのファイルで決まる)

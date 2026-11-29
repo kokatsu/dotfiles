@@ -10,7 +10,7 @@ Karabiner-Elements の設定管理。
 
 Nix のビルド
 ([nix/overlays/karabiner-config.nix](../nix/overlays/karabiner-config.nix)) が
-deno で Default プロファイルを生成し、activation script
+Node.js で Default プロファイルを生成し、activation script
 ([nix/home/programs/karabiner.nix](../nix/home/programs/karabiner.nix) の
 `buildKarabinerConfig`) がそれを既存の JSON にマージする。
 

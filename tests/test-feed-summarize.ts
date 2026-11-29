@@ -1,3 +1,18 @@
+import { deepStrictEqual as equal, throws } from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { rec } from '../scripts/feed-entries.ts';
 import {
   bytes,
   clip,
@@ -12,203 +27,204 @@ import {
   TARGETS,
   usableArticle,
   validateResult,
-} from "../scripts/feed-summary.ts";
+} from '../scripts/feed-summary.ts';
 
-function equal(actual: unknown, expected: unknown) {
-  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
-    throw new Error(`${JSON.stringify(actual)} != ${JSON.stringify(expected)}`);
-  }
-}
-function rejects(fn: () => unknown) {
-  try {
-    fn();
-  } catch {
-    return;
-  }
-  throw new Error("expected rejection");
-}
 const input: Input = {
-  id: "a",
-  title: "Change",
-  link: "https://example.com/a",
-  date: "2026-10-15",
-  body: "body",
+  id: 'a',
+  title: 'Change',
+  link: 'https://example.com/a',
+  date: '2026-10-15',
+  body: 'body',
   context_complete: true,
   limitations: [],
 };
 function response() {
   return {
-    items: [{
-      id: "a",
-      decision: "include",
-      reason: "API change",
-      confidence: "official",
-      group_id: "g",
-    }],
-    groups: [{
-      group_id: "g",
-      item_ids: ["a"],
-      title: "Change",
-      change: "change",
-      impact: "impact",
-      action: "action",
-      confidence_note: "note",
-    }],
+    items: [
+      {
+        id: 'a',
+        decision: 'include',
+        reason: 'API change',
+        confidence: 'official',
+        group_id: 'g',
+      },
+    ],
+    groups: [
+      {
+        group_id: 'g',
+        item_ids: ['a'],
+        title: 'Change',
+        change: 'change',
+        impact: 'impact',
+        action: 'action',
+        confidence_note: 'note',
+      },
+    ],
   };
 }
-Deno.test("response validation rejects missing, duplicate, foreign and misgrouped IDs", () => {
+test('response validation rejects missing, duplicate, foreign and misgrouped IDs', () => {
   validateResult([input], response());
   const cases = [
     { ...response(), items: [] },
     { ...response(), items: [...response().items, ...response().items] },
-    { ...response(), items: [{ ...response().items[0], id: "unknown" }] },
+    { ...response(), items: [{ ...response().items[0], id: 'unknown' }] },
     { ...response(), groups: [] },
     {
       ...response(),
-      groups: [{ ...response().groups[0], item_ids: ["unknown"] }],
+      groups: [{ ...response().groups[0], item_ids: ['unknown'] }],
     },
     {
       ...response(),
-      groups: [{ ...response().groups[0], item_ids: ["a", "a"] }],
+      groups: [{ ...response().groups[0], item_ids: ['a', 'a'] }],
     },
-    { ...response(), items: [{ ...response().items[0], decision: "skip" }] },
-    { ...response(), items: [{ ...response().items[0], reason: " " }] },
+    { ...response(), items: [{ ...response().items[0], decision: 'skip' }] },
+    { ...response(), items: [{ ...response().items[0], reason: ' ' }] },
     {
       ...response(),
       items: [{ ...response().items[0], context_complete: true }],
     },
   ];
-  for (const c of cases) rejects(() => validateResult([input], c));
+  for (const c of cases) throws(() => validateResult([input], c));
 });
-Deno.test("UTF-8 bounds omit partial characters and mark omitted context", () => {
-  equal(clip("あいう", 7), "あい");
-  const limited = limitInput({ ...input, body: "あ".repeat(MAX_BODY) });
-  if (bytes(limited.body) > MAX_BODY || limited.body.includes("�")) {
-    throw new Error("invalid truncation");
+test('UTF-8 bounds omit partial characters and mark omitted context', () => {
+  equal(clip('あいう', 7), 'あい');
+  const limited = limitInput({ ...input, body: 'あ'.repeat(MAX_BODY) });
+  if (bytes(limited.body) > MAX_BODY || limited.body.includes('�')) {
+    throw new Error('invalid truncation');
   }
   equal(limited.context_complete, false);
-  rejects(() => limitInput({ ...input, id: "x".repeat(33 * 1024) }));
+  throws(() => limitInput({ ...input, id: 'x'.repeat(33 * 1024) }));
 });
-Deno.test("RSS missing boundary keeps available entries; GitHub refuses", () => {
-  const rows = [{ ...input, id: "b" }, input];
-  equal(pending(rows, "old", false).items.map((i) => i.id), ["a", "b"]);
-  equal(pending(rows, "old", false).warnings.length, 1);
-  rejects(() => pending(rows, "old", true));
-  rejects(() => pending([input, input], "old", false));
-  equal(pending(rows, "a", false).items.map((i) => i.id), ["b"]);
+test('RSS missing boundary keeps available entries; GitHub refuses', () => {
+  const rows = [{ ...input, id: 'b' }, input];
+  equal(
+    pending(rows, 'old', false).items.map((i) => i.id),
+    ['a', 'b'],
+  );
+  equal(pending(rows, 'old', false).warnings.length, 1);
+  throws(() => pending(rows, 'old', true));
+  throws(() => pending([input, input], 'old', false));
+  equal(
+    pending(rows, 'a', false).items.map((i) => i.id),
+    ['b'],
+  );
 });
-Deno.test("entry IDs are validated only in the unprocessed range", () => {
+test('entry IDs are validated only in the unprocessed range', () => {
   const row = (id: string) => ({ ...input, id });
   for (const github of [false, true]) {
     equal(
       pending(
-        ["new", "old", "new", "", "older", "older"].map(row),
-        "old",
+        ['new', 'old', 'new', '', 'older', 'older'].map(row),
+        'old',
         github,
-      )
-        .items.map((i) => i.id),
-      ["new"],
+      ).items.map((i) => i.id),
+      ['new'],
     );
-    rejects(() => pending(["new", "new", "old"].map(row), "old", github));
-    rejects(() => pending(["new", "", "old"].map(row), "old", github));
+    throws(() => pending(['new', 'new', 'old'].map(row), 'old', github));
+    throws(() => pending(['new', '', 'old'].map(row), 'old', github));
   }
 });
-Deno.test("group certainty never increases and partial sources remain visible", () => {
+test('group certainty never increases and partial sources remain visible', () => {
   const result = validateResult([input], response());
   const saved = {
     ...input,
     ...result.items[0],
-    confidence: "reported" as const,
-    limitations: ["本文は一部のみ"],
+    confidence: 'reported' as const,
+    limitations: ['本文は一部のみ'],
   };
   equal(
-    groupConfidence([saved, { ...saved, confidence: "official" }]),
-    "reported",
+    groupConfidence([saved, { ...saved, confidence: 'official' }]),
+    'reported',
   );
   equal(
-    groupConfidence([saved, { ...saved, confidence: "uncertain" }]),
-    "uncertain",
+    groupConfidence([saved, { ...saved, confidence: 'uncertain' }]),
+    'uncertain',
   );
   const receipt = {
-    feed: "Demo",
-    kind: "summary",
-    created_at: "now",
+    feed: 'Demo',
+    kind: 'summary',
+    created_at: 'now',
     items: [saved],
     groups: result.groups,
     warnings: [],
   } as unknown as Receipt;
-  const text = render(receipt)!;
+  const text = render(receipt);
   if (
-    !text.includes("reported") || !text.includes(input.link) ||
-    !text.includes("本文は一部のみ")
-  ) throw new Error("missing provenance");
+    !text?.includes('reported') ||
+    !text.includes(input.link) ||
+    !text.includes('本文は一部のみ')
+  )
+    throw new Error('missing provenance');
   equal(render({ ...receipt, groups: [] }), null);
   if (
-    !render({ ...receipt, groups: [], warnings: ["履歴欠落"] })?.includes(
-      "履歴欠落",
+    !render({ ...receipt, groups: [], warnings: ['履歴欠落'] })?.includes(
+      '履歴欠落',
     )
-  ) throw new Error("missing warning");
+  )
+    throw new Error('missing warning');
 });
-Deno.test("summary targets and Codex isolation options", () => {
-  equal(TARGETS.includes("Claude Release Notes"), false);
-  equal(TARGETS.includes("Social Media Today"), true);
-  const args = codexArgs("/tmp/work", "/tmp/schema", "/tmp/out", "prompt");
-  for (
-    const expected of [
-      "--ignore-user-config",
-      "project_doc_max_bytes=0",
-      "hooks",
-      "memories",
-      "shell_tool",
-      "read-only",
-    ]
-  ) if (!args.includes(expected)) throw new Error(expected);
-  equal(usableArticle("Access denied"), false);
-  equal(usableArticle("x".repeat(100) + " Cloudflare Ray ID"), true);
-  equal(usableArticle("x".repeat(100), { status: 404 }), false);
-  equal(usableArticle("x".repeat(100), { status: 200, blocked: true }), false);
+test('summary targets and Codex isolation options', () => {
+  equal(TARGETS.includes('Claude Release Notes'), false);
+  equal(TARGETS.includes('Social Media Today'), true);
+  const args = codexArgs('/tmp/work', '/tmp/schema', '/tmp/out', 'prompt');
+  for (const expected of [
+    '--ignore-user-config',
+    'project_doc_max_bytes=0',
+    'hooks',
+    'memories',
+    'shell_tool',
+    'read-only',
+  ])
+    if (!args.includes(expected)) throw new Error(expected);
+  equal(usableArticle('Access denied'), false);
+  equal(usableArticle(`${'x'.repeat(100)} Cloudflare Ray ID`), true);
+  equal(usableArticle('x'.repeat(100), { status: 404 }), false);
+  equal(usableArticle('x'.repeat(100), { status: 200, blocked: true }), false);
 });
 
-const root = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
-const originalPath = Deno.env.get("PATH") || "";
+const root = join(import.meta.dirname, '..');
+const originalPath = process.env.PATH || '';
 async function fixture(run: (f: Fixture) => Promise<void>) {
-  const dir = await Deno.makeTempDir({ prefix: "feed-summary-test-" });
+  const dir = await mkdtemp(join(tmpdir(), 'feed-summary-test-'));
   try {
     const f = new Fixture(dir);
     await f.init();
     await run(f);
   } finally {
-    await Deno.remove(dir, { recursive: true });
+    await rm(dir, { recursive: true });
   }
 }
 class Fixture {
-  name = "Social Media Today";
-  constructor(readonly dir: string) {}
+  name = 'Social Media Today';
+  readonly dir: string;
+  constructor(dir: string) {
+    this.dir = dir;
+  }
   async write(path: string, text: string) {
-    await Deno.writeTextFile(`${this.dir}/${path}`, text);
+    await writeFile(`${this.dir}/${path}`, text);
   }
   async json(path: string, value: unknown) {
     await this.write(path, JSON.stringify(value));
   }
   async read(path: string) {
-    return JSON.parse(await Deno.readTextFile(`${this.dir}/${path}`));
+    return JSON.parse(await readFile(`${this.dir}/${path}`, 'utf8'));
   }
   async init() {
-    for (const name of ["bin", "opml", "state", "data"]) {
-      await Deno.mkdir(`${this.dir}/${name}`);
+    for (const name of ['bin', 'opml', 'state', 'data']) {
+      await mkdir(`${this.dir}/${name}`);
     }
     await this.write(
-      "opml/feeds.opml",
+      'opml/feeds.opml',
       `<opml><body><outline text="Articles"><outline text="${this.name}" xmlUrl="https://example.com/feed"/></outline></body></opml>`,
     );
-    await this.state("old", "c");
-    await this.feed(["c", "b", "a", "old"]);
+    await this.state('old', 'c');
+    await this.feed(['c', 'b', 'a', 'old']);
     await this.write(
-      "bin/curl",
+      'bin/curl',
       '#!/usr/bin/env bash\ncat "$FEED_TEST_DIR/feed.xml"\n',
     );
     await this.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -228,7 +244,7 @@ fi
 `,
     );
     await this.write(
-      "bin/codex",
+      'bin/codex',
       `#!/usr/bin/env bash
 set -euo pipefail
 [[ ! -e /proc/$$/fd/8 && ! -e /proc/$$/fd/9 ]] || exit 99
@@ -248,32 +264,32 @@ else
 fi
 `,
     );
-    for (const cmd of ["curl", "agent-browser", "codex"]) {
-      await Deno.chmod(`${this.dir}/bin/${cmd}`, 0o755);
+    for (const cmd of ['curl', 'agent-browser', 'codex']) {
+      await chmod(`${this.dir}/bin/${cmd}`, 0o755);
     }
   }
   async github(ids: string[]) {
-    this.name = "Recent Commits to docs:main";
+    this.name = 'Recent Commits to docs:main';
     await this.write(
-      "opml/feeds.opml",
+      'opml/feeds.opml',
       `<opml><body><outline text="Articles"><outline text="${this.name}" xmlUrl="https://github.com/example/docs/commits.atom"/></outline></body></opml>`,
     );
-    await this.state("old", ids[0]);
-    const state = await this.read("state/status.json");
-    state.feeds[this.name].type = "github";
-    state.feeds[this.name].url = "https://github.com/example/docs";
-    await this.json("state/status.json", state);
+    await this.state('old', ids[0]);
+    const state = await this.read('state/status.json');
+    state.feeds[this.name].type = 'github';
+    state.feeds[this.name].url = 'https://github.com/example/docs';
+    await this.json('state/status.json', state);
     for (let start = 0; start < ids.length; start += 100) {
       await this.json(
         `history-${start / 100 + 1}.json`,
         ids.slice(start, start + 100).map((id) => ({
           sha: id,
-          commit: { message: id, author: { date: "2026-10-15" } },
+          commit: { message: id, author: { date: '2026-10-15' } },
         })),
       );
     }
     await this.write(
-      "bin/gh",
+      'bin/gh',
       `#!/usr/bin/env bash
 set -euo pipefail
 for endpoint; do :; done
@@ -295,15 +311,15 @@ case "$endpoint" in
 esac
 `,
     );
-    await Deno.chmod(`${this.dir}/bin/gh`, 0o755);
+    await chmod(`${this.dir}/bin/gh`, 0o755);
   }
   async state(last: string, seen: string) {
-    await this.json("state/status.json", {
-      extra: "keep",
+    await this.json('state/status.json', {
+      extra: 'keep',
       feeds: {
         [this.name]: {
-          type: "feed",
-          category: "Articles",
+          type: 'feed',
+          category: 'Articles',
           last_summarized_id: last,
           last_seen_id: seen,
           unread_count: 76,
@@ -313,250 +329,256 @@ esac
   }
   async feed(ids: string[]) {
     await this.write(
-      "feed.xml",
-      `<rss><channel>${
-        ids.map((id) =>
-          `<item><guid>${id}</guid><title>${id}</title><link>https://example.com/${id}</link></item>`
-        ).join("")
-      }</channel></rss>`,
+      'feed.xml',
+      `<rss><channel>${ids
+        .map(
+          (id) =>
+            `<item><guid>${id}</guid><title>${id}</title><link>https://example.com/${id}</link></item>`,
+        )
+        .join('')}</channel></rss>`,
     );
   }
-  async run(args: string[] = []) {
-    const out = await new Deno.Command("bash", {
-      args: [`${root}/bin/feed-summarize`, ...args],
+  run(args: string[] = []) {
+    const out = spawnSync('bash', [`${root}/bin/feed-summarize`, ...args], {
       env: {
+        ...process.env,
         PATH: `${this.dir}/bin:${originalPath}`,
         FEED_TEST_DIR: this.dir,
         FEED_WATCH_STATUS_DIR: `${this.dir}/state`,
         FEED_WATCH_OPML_DIR: `${this.dir}/opml`,
         XDG_DATA_HOME: `${this.dir}/data`,
       },
-      stdout: "piped",
-      stderr: "piped",
-    }).output();
+      encoding: 'utf8',
+    });
+    if (out.error) throw out.error;
     return {
-      code: out.code,
-      stdout: new TextDecoder().decode(out.stdout),
-      stderr: new TextDecoder().decode(out.stderr),
+      code: out.status,
+      stdout: out.stdout,
+      stderr: out.stderr,
     };
   }
   async progress() {
-    const state = await this.read("state/status.json");
-    equal(state.extra, "keep");
+    const state = await this.read('state/status.json');
+    equal(state.extra, 'keep');
     equal(state.feeds[this.name].unread_count, 76);
     return state.feeds[this.name].last_summarized_id;
   }
   async files(path: string, suffix: string): Promise<string[]> {
     const all: string[] = [];
     try {
-      for await (const e of Deno.readDir(`${this.dir}/${path}`)) {
-        if (e.isDirectory) {
-          all.push(...await this.files(`${path}/${e.name}`, suffix));
+      for (const e of await readdir(`${this.dir}/${path}`, {
+        withFileTypes: true,
+      })) {
+        if (e.isDirectory()) {
+          all.push(...(await this.files(`${path}/${e.name}`, suffix)));
         } else if (e.name.endsWith(suffix)) all.push(`${path}/${e.name}`);
       }
     } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) throw e;
+      if (rec(e)?.code !== 'ENOENT') throw e;
     }
     return all;
   }
   async calls() {
     try {
-      return (await Deno.readTextFile(`${this.dir}/model-calls`)).trim().split(
-        "\n",
-      ).length;
+      return (await readFile(`${this.dir}/model-calls`, 'utf8'))
+        .trim()
+        .split('\n').length;
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) return 0;
+      if (rec(e)?.code === 'ENOENT') return 0;
       throw e;
     }
   }
 }
 function integration(name: string, fn: (f: Fixture) => Promise<void>) {
-  Deno.test({ name, ignore: Deno.build.os !== "linux", fn: () => fixture(fn) });
+  test(name, { skip: process.platform !== 'linux' }, () => fixture(fn));
 }
-integration("unclosed feed elements never advance progress", async (f) => {
+integration('unclosed feed elements never advance progress', async (f) => {
   const xml =
-    "<rss><channel><item><guid>new</guid><link>https://example.com/new</link></item>";
+    '<rss><channel><item><guid>new</guid><link>https://example.com/new</link></item>';
   for (const body of [xml, `${xml}</channel></rss><unfinished>`]) {
-    await f.write("feed.xml", body);
-    const result = await f.run();
+    await f.write('feed.xml', body);
+    const result = f.run();
     equal(result.code, 1);
-    equal(await f.progress(), "old");
+    equal(await f.progress(), 'old');
     equal(await f.calls(), 0);
   }
 });
-integration("invalid processed IDs do not prevent summarization", async (f) => {
-  await f.feed(["new", "old", "new", "older", "older"]);
+integration('invalid processed IDs do not prevent summarization', async (f) => {
+  await f.feed(['new', 'old', 'new', 'older', 'older']);
   await f.write(
-    "feed.xml",
-    (await Deno.readTextFile(`${f.dir}/feed.xml`)).replace(
-      "</channel>",
-      "<item><title>No identity</title></item></channel>",
+    'feed.xml',
+    (await readFile(`${f.dir}/feed.xml`, 'utf8')).replace(
+      '</channel>',
+      '<item><title>No identity</title></item></channel>',
     ),
   );
-  await f.state("old", "new");
-  equal((await f.run()).code, 0);
-  equal(await f.progress(), "new");
-  equal((await f.read("model-input.json")).items.map((i: Input) => i.id), [
-    "new",
-  ]);
+  await f.state('old', 'new');
+  equal(f.run().code, 0);
+  equal(await f.progress(), 'new');
+  equal(
+    (await f.read('model-input.json')).items.map((i: Input) => i.id),
+    ['new'],
+  );
 });
-integration("invalid unprocessed IDs stop without advancing", async (f) => {
-  for (
-    const entries of [
-      "<item><guid>new</guid></item><item><guid>new</guid></item>",
-      "<item><guid>new</guid></item><item><title>No identity</title></item>",
-    ]
-  ) {
+integration('invalid unprocessed IDs stop without advancing', async (f) => {
+  for (const entries of [
+    '<item><guid>new</guid></item><item><guid>new</guid></item>',
+    '<item><guid>new</guid></item><item><title>No identity</title></item>',
+  ]) {
     await f.write(
-      "feed.xml",
+      'feed.xml',
       `<rss><channel>${entries}<item><guid>old</guid></item></channel></rss>`,
     );
-    const result = await f.run();
+    const result = f.run();
     equal(result.code, 1);
-    equal(result.stderr.includes("empty or duplicate entry ID"), true);
-    equal(await f.progress(), "old");
+    equal(result.stderr.includes('empty or duplicate entry ID'), true);
+    equal(await f.progress(), 'old');
     equal(await f.calls(), 0);
   }
 });
 integration(
-  "all skipped advances without Markdown; RSS gaps still create warnings",
+  'all skipped advances without Markdown; RSS gaps still create warnings',
   async (f) => {
-    await f.write("skip", "");
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
-    equal((await f.files("data/feed-watch/summaries", ".md")).length, 0);
-    await f.state("missing", "c");
-    equal((await f.run()).code, 0);
-    equal((await f.files("data/feed-watch/summaries", ".md")).length, 1);
+    await f.write('skip', '');
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
+    equal((await f.files('data/feed-watch/summaries', '.md')).length, 0);
+    await f.state('missing', 'c');
+    equal(f.run().code, 0);
+    equal((await f.files('data/feed-watch/summaries', '.md')).length, 1);
   },
 );
 integration(
-  "failure stops at the prefix and counts only with a successful peer",
+  'failure stops at the prefix and counts only with a successful peer',
   async (f) => {
-    await f.write("fail-b", "");
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "a");
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "a");
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
-    const receipts = await f.files("data/feed-watch/decisions", ".json");
+    await f.write('fail-b', '');
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'a');
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'a');
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
+    const receipts = await f.files('data/feed-watch/decisions', '.json');
     const records = await Promise.all(receipts.map((p) => f.read(p)));
     if (
-      !records.some((r) =>
-        Array.isArray(r.items) &&
-        r.items.some((i: { decision: string }) => i.decision === "unavailable")
+      !records.some(
+        (r) =>
+          Array.isArray(r.items) &&
+          r.items.some(
+            (i: { decision: string }) => i.decision === 'unavailable',
+          ),
       )
-    ) throw new Error("missing unavailable decision");
+    )
+      throw new Error('missing unavailable decision');
   },
 );
 integration(
-  "all failed and singleton failed never consume retry budget",
+  'all failed and singleton failed never consume retry budget',
   async (f) => {
-    for (const id of ["a", "b", "c"]) await f.write(`fail-${id}`, "");
-    for (let i = 0; i < 3; i++) equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
-    const ledger =
-      (await f.files("data/feed-watch/decisions", "failures.json"))[0];
+    for (const id of ['a', 'b', 'c']) await f.write(`fail-${id}`, '');
+    for (let i = 0; i < 3; i++) equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
+    const ledger = (
+      await f.files('data/feed-watch/decisions', 'failures.json')
+    )[0];
     equal(await f.read(ledger), []);
-    await f.feed(["a", "old"]);
-    await f.state("old", "a");
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
+    await f.feed(['a', 'old']);
+    await f.state('old', 'a');
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
     equal(await f.calls(), 0);
   },
 );
 integration(
-  "pending receipt recovers without calling Codex again",
+  'pending receipt recovers without calling Codex again',
   async (f) => {
-    await Deno.mkdir(`${f.dir}/data/feed-watch/summaries`, { recursive: true });
-    await f.write("data/feed-watch/summaries/Articles", "block publication");
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
+    await mkdir(`${f.dir}/data/feed-watch/summaries`, { recursive: true });
+    await f.write('data/feed-watch/summaries/Articles', 'block publication');
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
     equal(await f.calls(), 1);
-    const pending = await f.files("data/feed-watch/decisions", "pending.json");
+    const pending = await f.files('data/feed-watch/decisions', 'pending.json');
     equal(pending.length, 1);
-    await Deno.remove(`${f.dir}/data/feed-watch/summaries/Articles`);
-    await f.write("model-fail", "");
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
+    await rm(`${f.dir}/data/feed-watch/summaries/Articles`);
+    await f.write('model-fail', '');
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
     equal(await f.calls(), 1);
     equal(
-      (await f.files("data/feed-watch/decisions", "pending.json")).length,
+      (await f.files('data/feed-watch/decisions', 'pending.json')).length,
       0,
     );
-    equal((await f.files("data/feed-watch/summaries", ".md")).length, 1);
+    equal((await f.files('data/feed-watch/summaries', '.md')).length, 1);
   },
 );
-integration("invalid model output never advances", async (f) => {
-  await f.write("invalid", "");
-  equal((await f.run()).code, 1);
-  equal(await f.progress(), "old");
-  equal((await f.files("data/feed-watch/decisions", "pending.json")).length, 0);
+integration('invalid model output never advances', async (f) => {
+  await f.write('invalid', '');
+  equal(f.run().code, 1);
+  equal(await f.progress(), 'old');
+  equal((await f.files('data/feed-watch/decisions', 'pending.json')).length, 0);
 });
 integration(
-  "RSS reset validates ID and records the whole skipped prefix",
+  'RSS reset validates ID and records the whole skipped prefix',
   async (f) => {
     equal(
-      (await f.run([
-        "--reset-progress",
-        f.name,
-        "--to",
-        "unknown",
-        "--reason",
-        "test",
-      ])).code,
+      f.run(['--reset-progress', f.name, '--to', 'unknown', '--reason', 'test'])
+        .code,
       1,
     );
-    equal(await f.progress(), "old");
-    const out = await f.run([
-      "--reset-progress",
+    equal(await f.progress(), 'old');
+    const out = f.run([
+      '--reset-progress',
       f.name,
-      "--to",
-      "b",
-      "--reason",
-      "blocked",
+      '--to',
+      'b',
+      '--reason',
+      'blocked',
     ]);
     equal(out.code, 0);
-    equal(await f.progress(), "b");
+    equal(await f.progress(), 'b');
     equal(await f.calls(), 0);
-    if (!out.stdout.includes("a, b")) throw new Error(out.stdout);
-    const files = await f.files("data/feed-watch/decisions", ".json");
-    const reset = (await Promise.all(files.map((p) => f.read(p)))).find((r) =>
-      r.kind === "reset"
+    if (!out.stdout.includes('a, b')) throw new Error(out.stdout);
+    const files = await f.files('data/feed-watch/decisions', '.json');
+    const reset = (await Promise.all(files.map((p) => f.read(p)))).find(
+      (r) => r.kind === 'reset',
     );
-    equal(reset.items.map((i: { id: string }) => i.id), ["a", "b"]);
+    equal(
+      reset.items.map((i: { id: string }) => i.id),
+      ['a', 'b'],
+    );
   },
 );
 integration(
-  "more than twenty entries are processed in ordered batches",
+  'more than twenty entries are processed in ordered batches',
   async (f) => {
-    const ids = Array.from({ length: 25 }, (_, i) => `entry-${i + 1}`)
-      .reverse();
-    await f.feed([...ids, "old"]);
-    await f.state("old", ids[0]);
-    equal((await f.run()).code, 0);
+    const ids = Array.from(
+      { length: 25 },
+      (_, i) => `entry-${i + 1}`,
+    ).reverse();
+    await f.feed([...ids, 'old']);
+    await f.state('old', ids[0]);
+    equal(f.run().code, 0);
     equal(await f.progress(), ids[0]);
     equal(await f.calls(), 2);
   },
 );
 integration(
-  "first run initializes Social Media Today without backlog",
+  'first run initializes Social Media Today without backlog',
   async (f) => {
-    await f.state("", "c");
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
+    await f.state('', 'c');
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
     equal(await f.calls(), 0);
   },
 );
 
-integration("GitHub history finds an old boundary on page four", async (f) => {
+integration('GitHub history finds an old boundary on page four', async (f) => {
   const ids = [
     ...Array.from({ length: 318 }, (_, i) => `sha-${318 - i}`),
-    "old",
+    'old',
   ];
   await f.github(ids);
-  equal((await f.run()).code, 0);
+  equal(f.run().code, 0);
   equal(await f.progress(), ids[0]);
   equal(await f.calls(), 16);
 });
@@ -564,179 +586,171 @@ for (const count of [0, 1, 2]) {
   integration(
     `GitHub PR material completeness with ${count} PRs`,
     async (f) => {
-      await f.github(["new", "old"]);
+      await f.github(['new', 'old']);
       await f.json(
-        "prs.json",
+        'prs.json',
         Array.from({ length: count }, (_, i) => ({
           number: i + 1,
           title: `PR ${i + 1}`,
           body: `Change ${i + 1}`,
         })),
       );
-      equal((await f.run()).code, 0);
-      const item = (await f.read("model-input.json")).items[0];
+      equal(f.run().code, 0);
+      const item = (await f.read('model-input.json')).items[0];
       equal(item.context_complete, count < 2);
-      equal(item.limitations, count < 2 ? [] : ["関連 PR は先頭1件まで"]);
+      equal(item.limitations, count < 2 ? [] : ['関連 PR は先頭1件まで']);
       equal(JSON.parse(item.body).pull_requests.length, Math.min(count, 1));
-      const calls = await Deno.readTextFile(`${f.dir}/gh-calls`);
-      equal(calls.includes("/pulls?per_page=2"), true);
+      const calls = await readFile(`${f.dir}/gh-calls`, 'utf8');
+      equal(calls.includes('/pulls?per_page=2'), true);
     },
   );
 }
 integration(
-  "GitHub file list is paginated without duplicating commit info",
+  'GitHub file list is paginated without duplicating commit info',
   async (f) => {
-    await f.github(["new", "old"]);
-    await f.write("detail-pages", "");
-    const commit = { message: "auth changed", author: { date: "2026-10-15" } };
-    await f.json("detail-1.json", {
+    await f.github(['new', 'old']);
+    await f.write('detail-pages', '');
+    const commit = { message: 'auth changed', author: { date: '2026-10-15' } };
+    await f.json('detail-1.json', {
       commit,
-      files: Array.from(
-        { length: 100 },
-        (_, i) => ({ filename: `doc-${i}.md`, patch: "-old\n+new" }),
-      ),
+      files: Array.from({ length: 100 }, (_, i) => ({
+        filename: `doc-${i}.md`,
+        patch: '-old\n+new',
+      })),
     });
-    await f.json("detail-2.json", {
+    await f.json('detail-2.json', {
       commit,
-      files: [{ filename: "page-two.md", patch: "+new" }],
+      files: [{ filename: 'page-two.md', patch: '+new' }],
     });
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "new");
-    const input = await f.read("model-input.json");
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'new');
+    const input = await f.read('model-input.json');
     const body = JSON.parse(input.items[0].body);
     equal(body.files.length, 101);
-    equal(body.files.at(-1).filename, "page-two.md");
+    equal(body.files.at(-1).filename, 'page-two.md');
   },
 );
 integration(
-  "GitHub refuses a missing boundary at the fixed history limit",
+  'GitHub refuses a missing boundary at the fixed history limit',
   async (f) => {
     const ids = Array.from({ length: 1000 }, (_, i) => `sha-${1000 - i}`);
     await f.github(ids);
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
     equal(await f.calls(), 0);
   },
 );
-integration("reset refuses a pending publication", async (f) => {
-  await Deno.mkdir(`${f.dir}/data/feed-watch/summaries`, { recursive: true });
-  await f.write("data/feed-watch/summaries/Articles", "blocked");
-  equal((await f.run()).code, 1);
+integration('reset refuses a pending publication', async (f) => {
+  await mkdir(`${f.dir}/data/feed-watch/summaries`, { recursive: true });
+  await f.write('data/feed-watch/summaries/Articles', 'blocked');
+  equal(f.run().code, 1);
   equal(
-    (await f.run([
-      "--reset-progress",
-      f.name,
-      "--to",
-      "c",
-      "--reason",
-      "blocked",
-    ])).code,
+    f.run(['--reset-progress', f.name, '--to', 'c', '--reason', 'blocked'])
+      .code,
     1,
   );
-  equal(await f.progress(), "old");
+  equal(await f.progress(), 'old');
 });
-integration("large articles split by serialized input size", async (f) => {
+integration('large articles split by serialized input size', async (f) => {
   await f.write(
-    "bin/agent-browser",
+    'bin/agent-browser',
     `#!/usr/bin/env bash
 case "$*" in *close*) exit 0 ;; esac
 body=$(head -c 48000 /dev/zero | tr '\\0' x)
 jq -n --arg content "$body" '{success:true,data:{content:$content,status:200}}'
 `,
   );
-  equal((await f.run()).code, 0);
-  equal(await f.progress(), "c");
+  equal(f.run().code, 0);
+  equal(await f.progress(), 'c');
   equal(await f.calls(), 2);
 });
 
 integration(
-  "invalid article URLs can be recorded as unavailable",
+  'invalid article URLs can be recorded as unavailable',
   async (f) => {
-    await f.feed(["c", "b", "a", "old"]);
-    const xml = await Deno.readTextFile(`${f.dir}/feed.xml`);
+    await f.feed(['c', 'b', 'a', 'old']);
+    const xml = await readFile(`${f.dir}/feed.xml`, 'utf8');
     await f.write(
-      "feed.xml",
-      xml.replace("https://example.com/b", "not-a-url"),
+      'feed.xml',
+      xml.replace('https://example.com/b', 'not-a-url'),
     );
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "a");
-    equal((await f.run()).code, 1);
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'a');
+    equal(f.run().code, 1);
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
     const records = await Promise.all(
-      (await f.files("data/feed-watch/decisions", ".json")).map((p) =>
-        f.read(p)
+      (await f.files('data/feed-watch/decisions', '.json')).map((p) =>
+        f.read(p),
       ),
     );
-    const item = records.flatMap((r) => r.items || []).find((i) =>
-      i.id === "b"
-    );
-    equal(item.decision, "unavailable");
-    equal(item.link, "");
+    const item = records
+      .flatMap((r) => r.items || [])
+      .find((i) => i.id === 'b');
+    equal(item.decision, 'unavailable');
+    equal(item.link, '');
   },
 );
 
 integration(
-  "RSS reset removes invalid URLs in the entire skipped range",
+  'RSS reset removes invalid URLs in the entire skipped range',
   async (f) => {
-    const xml = await Deno.readTextFile(`${f.dir}/feed.xml`);
+    const xml = await readFile(`${f.dir}/feed.xml`, 'utf8');
     await f.write(
-      "feed.xml",
-      xml.replace("https://example.com/a", "javascript:alert(1)").replace(
-        "https://example.com/b",
-        "not-a-url",
-      ),
+      'feed.xml',
+      xml
+        .replace('https://example.com/a', 'javascript:alert(1)')
+        .replace('https://example.com/b', 'not-a-url'),
     );
-    const out = await f.run([
-      "--reset-progress",
+    const out = f.run([
+      '--reset-progress',
       f.name,
-      "--to",
-      "b",
-      "--reason",
-      "invalid URLs",
+      '--to',
+      'b',
+      '--reason',
+      'invalid URLs',
     ]);
     equal(out.code, 0);
-    equal(await f.progress(), "b");
-    const paths = await f.files("data/feed-watch/decisions", ".json");
-    const receipt = (await Promise.all(paths.map((p) => f.read(p)))).find((r) =>
-      r.kind === "reset"
+    equal(await f.progress(), 'b');
+    const paths = await f.files('data/feed-watch/decisions', '.json');
+    const receipt = (await Promise.all(paths.map((p) => f.read(p)))).find(
+      (r) => r.kind === 'reset',
     );
     equal(
       receipt.items.map((i: { id: string; link: string }) => [i.id, i.link]),
-      [["a", ""], ["b", ""]],
+      [
+        ['a', ''],
+        ['b', ''],
+      ],
     );
   },
 );
 
-integration("prefixed Atom and RSS roots can be summarized", async (f) => {
-  for (
-    const xml of [
-      '<atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:entry><atom:id>a</atom:id><atom:title>a</atom:title><atom:link href="https://example.com/a"/></atom:entry><atom:entry><atom:id>old</atom:id></atom:entry></atom:feed>',
-      '<r:rss xmlns:r="urn:feed"><r:channel><r:item><r:guid>a</r:guid><r:title>a</r:title><r:link>https://example.com/a</r:link></r:item><r:item><r:guid>old</r:guid></r:item></r:channel></r:rss>',
-    ]
-  ) {
-    await f.state("old", "a");
-    await f.write("feed.xml", xml);
-    const out = await f.run();
+integration('prefixed Atom and RSS roots can be summarized', async (f) => {
+  for (const xml of [
+    '<atom:feed xmlns:atom="http://www.w3.org/2005/Atom"><atom:entry><atom:id>a</atom:id><atom:title>a</atom:title><atom:link href="https://example.com/a"/></atom:entry><atom:entry><atom:id>old</atom:id></atom:entry></atom:feed>',
+    '<r:rss xmlns:r="urn:feed"><r:channel><r:item><r:guid>a</r:guid><r:title>a</r:title><r:link>https://example.com/a</r:link></r:item><r:item><r:guid>old</r:guid></r:item></r:channel></r:rss>',
+  ]) {
+    await f.state('old', 'a');
+    await f.write('feed.xml', xml);
+    const out = f.run();
     equal(out.code, 0);
-    equal(await f.progress(), "a");
+    equal(await f.progress(), 'a');
   }
 });
 
-for (
-  const error of [
-    "net::ERR_NAME_NOT_RESOLVED",
-    "lookup example.com: no such host",
-    "getaddrinfo EAI_AGAIN example.com",
-    "net::ERR_CONNECTION_REFUSED",
-    "Could not resolve host: example.com",
-  ]
-) {
+for (const error of [
+  'net::ERR_NAME_NOT_RESOLVED',
+  'lookup example.com: no such host',
+  'getaddrinfo EAI_AGAIN example.com',
+  'net::ERR_CONNECTION_REFUSED',
+  'Could not resolve host: example.com',
+]) {
   integration(`transport failures preserve retries: ${error}`, async (f) => {
-    const browser = await Deno.readTextFile(`${f.dir}/bin/agent-browser`);
-    await f.write("network-error", error);
+    const browser = await readFile(`${f.dir}/bin/agent-browser`, 'utf8');
+    await f.write('network-error', error);
     await f.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$*" >>"$FEED_TEST_DIR/browser-calls"
@@ -759,29 +773,29 @@ fi
 `,
     );
     for (let run = 0; run < 3; run++) {
-      equal((await f.run()).code, 1);
-      equal(await f.progress(), "old");
+      equal(f.run().code, 1);
+      equal(await f.progress(), 'old');
     }
     equal(await f.calls(), 0);
     equal(
-      (await f.files("data/feed-watch/decisions", "failures.json")).length,
+      (await f.files('data/feed-watch/decisions', 'failures.json')).length,
       0,
     );
-    const calls = await Deno.readTextFile(`${f.dir}/browser-calls`);
-    if (calls.includes("open ")) {
-      throw new Error("network error fell back to browser");
+    const calls = await readFile(`${f.dir}/browser-calls`, 'utf8');
+    if (calls.includes('open ')) {
+      throw new Error('network error fell back to browser');
     }
-    await f.write("bin/agent-browser", browser);
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
+    await f.write('bin/agent-browser', browser);
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
   });
 }
 
 integration(
-  "read HTTP 403 still uses a successful browser fallback",
+  'read HTTP 403 still uses a successful browser fallback',
   async (f) => {
     await f.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$*" >>"$FEED_TEST_DIR/browser-calls"
@@ -793,18 +807,18 @@ esac
 jq -n '{success:true,data:{result:{body:"A normal article from the browser contains an API requirement change with enough text to serve as usable content.",status:200,blocked:false}}}'
 `,
     );
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
-    const calls = await Deno.readTextFile(`${f.dir}/browser-calls`);
-    if (!calls.includes("open ")) throw new Error("missing HTTP 403 fallback");
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
+    const calls = await readFile(`${f.dir}/browser-calls`, 'utf8');
+    if (!calls.includes('open ')) throw new Error('missing HTTP 403 fallback');
   },
 );
 
 integration(
-  "browser fallback DNS failure never consumes retries",
+  'browser fallback DNS failure never consumes retries',
   async (f) => {
     await f.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -821,45 +835,42 @@ jq -n '{success:true,data:{content:"A normal article describes an API change and
 `,
     );
     for (let run = 0; run < 3; run++) {
-      equal((await f.run()).code, 1);
-      equal(await f.progress(), "old");
+      equal(f.run().code, 1);
+      equal(await f.progress(), 'old');
     }
     equal(await f.calls(), 0);
     equal(
-      (await f.files("data/feed-watch/decisions", "failures.json")).length,
+      (await f.files('data/feed-watch/decisions', 'failures.json')).length,
       0,
     );
   },
 );
 
-Deno.test("normal explanations of HTTP errors remain usable", () => {
-  for (
-    const heading of [
-      "API authentication changes",
-      "HTTP 403",
-      "Access denied",
-      "Page not found",
-    ]
-  ) {
-    const body =
-      `${heading}\n\nThis article explains HTTP 403 and access denied responses after OAuth requirements change. It also explains how a page not found response differs from missing write permissions. Check the required scopes before issuing a new user token.`;
+test('normal explanations of HTTP errors remain usable', () => {
+  for (const heading of [
+    'API authentication changes',
+    'HTTP 403',
+    'Access denied',
+    'Page not found',
+  ]) {
+    const body = `${heading}\n\nThis article explains HTTP 403 and access denied responses after OAuth requirements change. It also explains how a page not found response differs from missing write permissions. Check the required scopes before issuing a new user token.`;
     equal(usableArticle(body, { status: 200 }), true);
   }
 });
 
-for (const mode of ["read", "fallback", "heading"]) {
+for (const mode of ['read', 'fallback', 'heading']) {
   integration(
     `normal error explanation is summarized through ${mode}`,
     async (f) => {
       const body = `${
-        mode === "heading" ? "# HTTP 403" : "API authentication changes"
+        mode === 'heading' ? '# HTTP 403' : 'API authentication changes'
       }\n\nThis article explains HTTP 403 and access denied responses after OAuth requirements change. A page not found response has a different cause. Check the required scopes before obtaining a new user token.`;
-      await f.feed(["a", "old"]);
-      await f.state("old", "a");
-      await f.json("page.json", { body, status: 200, blocked: false });
-      if (mode === "fallback") await f.write("force-fallback", "");
+      await f.feed(['a', 'old']);
+      await f.state('old', 'a');
+      await f.json('page.json', { body, status: 200, blocked: false });
+      if (mode === 'fallback') await f.write('force-fallback', '');
       await f.write(
-        "bin/agent-browser",
+        'bin/agent-browser',
         `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -874,13 +885,13 @@ case "$*" in
 esac
 `,
       );
-      for (let run = 0; run < 3; run++) equal((await f.run()).code, 0);
-      equal(await f.progress(), "a");
+      for (let run = 0; run < 3; run++) equal(f.run().code, 0);
+      equal(await f.progress(), 'a');
       equal(await f.calls(), 1);
-      equal((await f.read("model-input.json")).items[0].body, body);
+      equal((await f.read('model-input.json')).items[0].body, body);
       const ledgers = await f.files(
-        "data/feed-watch/decisions",
-        "failures.json",
+        'data/feed-watch/decisions',
+        'failures.json',
       );
       equal(await f.read(ledgers[0]), []);
     },
@@ -888,10 +899,10 @@ esac
 }
 
 integration(
-  "HTTP 404 metadata rejects a long error page without error words",
+  'HTTP 404 metadata rejects a long error page without error words',
   async (f) => {
     await f.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -908,20 +919,20 @@ else
 fi
 `,
     );
-    equal((await f.run()).code, 1);
-    equal((await f.run()).code, 1);
-    equal((await f.run()).code, 0);
-    equal(await f.progress(), "c");
+    equal(f.run().code, 1);
+    equal(f.run().code, 1);
+    equal(f.run().code, 0);
+    equal(await f.progress(), 'c');
     equal(
-      (await f.read("model-input.json")).items.map((i: { id: string }) => i.id),
-      ["b", "c"],
+      (await f.read('model-input.json')).items.map((i: { id: string }) => i.id),
+      ['b', 'c'],
     );
   },
 );
 
-integration("JSON DNS errors never fall back or consume retries", async (f) => {
+integration('JSON DNS errors never fall back or consume retries', async (f) => {
   await f.write(
-    "bin/agent-browser",
+    'bin/agent-browser',
     `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -936,20 +947,20 @@ jq -n '{success:true,data:{content:"A normal article from this feed describes an
 `,
   );
   for (let run = 0; run < 3; run++) {
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
   }
   equal(
-    (await f.files("data/feed-watch/decisions", "failures.json")).length,
+    (await f.files('data/feed-watch/decisions', 'failures.json')).length,
     0,
   );
 });
 
 integration(
-  "browser challenge metadata stops without consuming retries",
+  'browser challenge metadata stops without consuming retries',
   async (f) => {
     await f.write(
-      "bin/agent-browser",
+      'bin/agent-browser',
       `#!/usr/bin/env bash
 set -euo pipefail
 case "$*" in
@@ -959,10 +970,10 @@ case "$*" in
 esac
 `,
     );
-    equal((await f.run()).code, 1);
-    equal(await f.progress(), "old");
+    equal(f.run().code, 1);
+    equal(await f.progress(), 'old');
     equal(
-      (await f.files("data/feed-watch/decisions", "failures.json")).length,
+      (await f.files('data/feed-watch/decisions', 'failures.json')).length,
       0,
     );
   },

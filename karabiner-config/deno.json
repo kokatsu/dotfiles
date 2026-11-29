@@ -1,5 +1,0 @@
-{
-  "imports": {
-    "karabiner.ts": "npm:karabiner.ts@1.38.0"
-  }
-}

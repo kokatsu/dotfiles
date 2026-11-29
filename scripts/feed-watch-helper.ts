@@ -10,10 +10,10 @@
 // ids は改行を含むので区切りは NUL になる。シェル変数は NUL を保持できないため、
 // 呼び出し側は一時ファイルへ書き足してから渡す。
 
-import process from "node:process";
-import { text } from "node:stream/consumers";
-import { feedIds } from "./feed-entries.ts";
-import { migrateFeedNames, type OpmlFeed } from "./feed-opml.ts";
+import process from 'node:process';
+import { text } from 'node:stream/consumers';
+import { feedIds } from './feed-entries.ts';
+import { migrateFeedNames, type OpmlFeed } from './feed-opml.ts';
 
 interface Feed {
   last_seen_id?: string;
@@ -42,24 +42,24 @@ const UPDATE_FIELDS = 5;
 // jq の `// ""` と `-r` に対応する。null と false は空文字になる。
 function str(value: unknown): string {
   return value === null || value === undefined || value === false
-    ? ""
+    ? ''
     : String(value);
 }
 
 function updateFeed(status: Status, update: Update): void {
   const existing = status.feeds[update.name];
 
-  if (update.ids === "") {
+  if (update.ids === '') {
     // ID が 1 つも取れなかったフィードは、既存エントリの category だけ追随させる
     if (existing) existing.category = update.category;
     return;
   }
 
-  const ids = update.ids.split("\n");
+  const ids = update.ids.split('\n');
   const latestId = ids[0];
   const prevId = str(existing?.last_seen_id);
 
-  if (prevId === "") {
+  if (prevId === '') {
     // 初回: 未読 0 で最新 ID を記録
     status.feeds[update.name] = {
       last_seen_id: latestId,
@@ -72,8 +72,8 @@ function updateFeed(status: Status, update: Update): void {
   }
 
   if (prevId === latestId) {
-    existing!.url = update.url;
-    existing!.category = update.category;
+    existing.url = update.url;
+    existing.category = update.category;
     return;
   }
 
@@ -93,16 +93,17 @@ function updateFeed(status: Status, update: Update): void {
     category: update.category,
   };
   const summarized = str(existing?.last_summarized_id);
-  if (summarized !== "") feed.last_summarized_id = summarized;
+  if (summarized !== '') feed.last_summarized_id = summarized;
   status.feeds[update.name] = feed;
 }
 
 // prune の基準は「OPML に書かれている名前」。取得に失敗したフィードも OPML には
 // 残っているので、一時的なネットワーク障害でエントリを失わない
 function applyCheckResults(input: string): string {
-  const fields = input.split("\0");
+  const fields = input.split('\0');
   if (
-    fields.length < 3 || fields[fields.length - 1] !== "" ||
+    fields.length < 3 ||
+    fields[fields.length - 1] !== '' ||
     (fields.length - 3) % UPDATE_FIELDS !== 0
   ) {
     throw new Error(`malformed input: ${fields.length} NUL-separated fields`);
@@ -129,15 +130,15 @@ function applyCheckResults(input: string): string {
 }
 
 async function main(): Promise<number> {
-  const action = process.argv[2] ?? "";
+  const action = process.argv[2] ?? '';
   const input = await text(process.stdin);
 
   try {
     switch (action) {
-      case "feed-ids":
+      case 'feed-ids':
         for (const id of feedIds(input)) console.log(id);
         return 0;
-      case "apply-check-results":
+      case 'apply-check-results':
         console.log(applyCheckResults(input));
         return 0;
       default:

@@ -60,10 +60,9 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
-      # lock を作る deno と npm を、overlay がビルドに使う flake.lock の nixpkgs から取る
-      - name: Add Deno and Node.js from the pinned nixpkgs
+      - name: Add Node.js and Zeno's Deno runtime from the pinned nixpkgs
         shell: bash
-        run: nix build --inputs-from . --no-link --print-out-paths nixpkgs#deno nixpkgs#nodejs | sed 's|$|/bin|' >> "$GITHUB_PATH"
+        run: nix build --inputs-from . --no-link --print-out-paths nixpkgs#deno nixpkgs#nodejs_24 | sed 's|$|/bin|' >> "$GITHUB_PATH"
 
       - name: Detect changed packages
         id: detect
@@ -75,44 +74,23 @@ jobs:
       - name: Update package hashes
         id: update_prefetch
         shell: bash
-        run: |
-          deno run --no-prompt --allow-read --allow-write \
-            --allow-run=git,nix,nix-prefetch-url,nix-instantiate,curl,npm \
-            scripts/update-hashes.ts update origin/main | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/update-hashes.ts update origin/main | tee -a "$GITHUB_OUTPUT"
 
       - name: Format code
         run: nix fmt -- .
 
       - name: Verify all hashes in overlay
-        run: |
-          deno run --no-prompt --allow-read=nix/overlays \
-            --allow-run=nix,nix-prefetch-url scripts/update-hashes.ts verify
+        run: node scripts/update-hashes.ts verify
 
       - name: Sync flake.lock for flake.nix tag pins
         id: sync-flake
         run: bash scripts/sync-flake-inputs.sh "$GITHUB_OUTPUT"
 
-      # Renovate's Deno manager appends new-version hashes to deno.lock without
-      # removing the old ones, leaving stale entries that pile up on every bump.
-      # Regenerate the lockfile here so it can be committed in the same push as
-      # the nix-hash updates below — a separate push would race against
-      # concurrency.cancel-in-progress when the first push fires synchronize.
-
-      - name: Regenerate karabiner-config deno.lock
-        if: steps.detect.outputs.has_karabinerts_deno_lock == 'true'
-        working-directory: karabiner-config
-        run: |
-          rm -f deno.lock
-          deno cache karabiner.ts
-          test -f deno.lock || { echo "::error::deno cache did not produce deno.lock"; exit 1; }
-
-      - name: Update Deno dependency locks and hashes
+      - name: Update Zeno dependency lock and hash
         id: update-deno
         shell: bash
         run: |
-          deno run --no-prompt --allow-read --allow-write --allow-env \
-            --allow-run \
-            scripts/update-deno-deps.ts origin/main | tee -a "$GITHUB_OUTPUT"
+          node scripts/update-deno-deps.ts origin/main | tee -a "$GITHUB_OUTPUT"
           nix fmt -- .
 
       - name: Regenerate Ruby LSP gemset
@@ -140,22 +118,14 @@ jobs:
 
           pushed=false
 
-          # Stage nix overlay / flake.lock updates first, excluding deno.lock so
-          # it ships as its own chore commit below with a meaningful subject.
-          if ! git diff --quiet -- ':!karabiner-config/deno.lock'; then
-            git add -A -- ':!karabiner-config/deno.lock'
+          if ! git diff --quiet; then
+            git add -A
             # 各 detect/update ステップが出す "name X, name Y" 断片を ", " で連結する
             MSG=""
             for part in "$PACKAGES" "$PREFETCH_PACKAGES" "$EXTRA_PACKAGES" "$DENO_PACKAGES" "$RUBY_PACKAGES"; do
               [ -n "$part" ] && MSG="${MSG:+$MSG, }$part"
             done
             git commit -m "fix: update nix hashes for $MSG"
-            pushed=true
-          fi
-
-          if ! git diff --quiet karabiner-config/deno.lock; then
-            git add karabiner-config/deno.lock
-            git commit -m "chore(karabiner): regenerate deno.lock"
             pushed=true
           fi
 

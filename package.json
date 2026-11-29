@@ -1,0 +1,12 @@
+{
+  "name": "dotfiles",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "karabiner.ts": "1.38.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  },
+  "type": "module"
+}

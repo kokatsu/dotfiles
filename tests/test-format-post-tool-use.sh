@@ -19,7 +19,7 @@ biome format --stdin-file-path='moved file.json' <'moved file.json' >"$workdir/e
 cmp 'moved file.json' "$workdir/expected"
 printf 'const value=<div>ok</div>;\n' >probe.tsx
 jq -nc '{tool_name:"Write", tool_input:{file_path:"probe.tsx"}}' | bash "$hook"
-deno fmt --check probe.tsx
+biome format probe.tsx
 
 git init -q
 cp "$repo_root/.gitignore" .gitignore
