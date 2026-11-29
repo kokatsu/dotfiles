@@ -78,7 +78,7 @@ in {
   # node_modules にネストし、textlint-with-rules の symlinkJoin で @textlint 等が衝突しないようにする。
   # Renovate: datasource=npm depName=@textlint-ja/textlint-rule-preset-ai-writing
   textlint-rule-preset-ai-writing = _final: prev: let
-    version = "1.7.0";
+    version = "1.7.1";
   in {
     textlint-rule-preset-ai-writing = prev.buildNpmPackage {
       pname = "textlint-rule-preset-ai-writing";
