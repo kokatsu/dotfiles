@@ -322,14 +322,6 @@ in {
           height = "80%"
 
           [[keys.command]]
-          key = "prefix+alt+g"
-          type = "popup"
-          command = "${scriptsDir}/path-pick-broot.sh"
-          description = "パス選択 (broot)"
-          width = "80%"
-          height = "80%"
-
-          [[keys.command]]
           key = "prefix+alt+y"
           type = "popup"
           command = "${scriptsDir}/yazi-pane.sh"

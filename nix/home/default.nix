@@ -37,7 +37,6 @@ in {
     ./nix.nix
     ./programs/bat.nix
     ./programs/biome.nix
-    ./programs/broot.nix
     ./programs/btop.nix
     ./programs/claude-code.nix
     ./programs/codex.nix
@@ -100,7 +99,6 @@ in {
       # Catppuccin 対応プログラムを追加した場合は、必要な port をこのリストにも追加する。
       whiskersPorts = [
         "bat"
-        "broot"
         "btop"
         "eza"
         "fzf"
