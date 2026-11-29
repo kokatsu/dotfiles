@@ -101,9 +101,14 @@ MoonBit overlay does not support Linux ARM64.
 ```
 
 Static application settings live in `nix/home/programs/`. Home Manager generates
-Git, Ghostty, ripgrep, Starship, Yazi, Biome, markdown-oxide, ov, Taplo,
+Git, Ghostty, ripgrep, Starship, Yazi, markdown-oxide, ov, Taplo,
 psql, Vim, Claude Code keybindings, and the Codex base configuration from Nix.
 Edit these modules, then run `home-manager switch --flake . --impure` to apply them.
+
+For Biome, edit the root `.biome.jsonc`. Keep it valid JSON so Home Manager
+can read it. The global config inherits only `$schema`, `linter`, `formatter`,
+`javascript`, and `markdown`. Markdown formatting is disabled to preserve the
+YAML frontmatter in `SKILL.md` and `.claude/rules/*.md` files.
 
 Yazi plugins come from nixpkgs `yaziPlugins` where available; the remaining
 plugins are vendored under `.config/yazi/`, and the flavors come from the
