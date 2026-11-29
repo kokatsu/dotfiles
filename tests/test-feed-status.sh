@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eEuo pipefail
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 trap 'report_failure "$LINENO"' ERR
 

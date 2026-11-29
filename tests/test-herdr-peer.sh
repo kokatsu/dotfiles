@@ -3,7 +3,7 @@ set -eEuo pipefail
 
 # Assertions here are bare [[ ]], grep and jq -e, so an unexpected failure exits
 # silently and a CI log shows only the exit code. Name the line that died instead.
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 trap 'report_failure "$LINENO"' ERR
 
@@ -204,7 +204,7 @@ case "$1 $2" in
   read_count=$(bump read-count)
   case $FAKE_SCENARIO in
   marker-sidebar)
-    printf '  %s                  scripts/test-herdr-peer.sh +11\n' "$marker"
+    printf '  %s                  tests/test-herdr-peer.sh +11\n' "$marker"
     ;;
   marker-suffix)
     printf '%s is not a completion line\n' "$marker"

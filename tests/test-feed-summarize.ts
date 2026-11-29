@@ -12,7 +12,7 @@ import {
   TARGETS,
   usableArticle,
   validateResult,
-} from "./feed-summary.ts";
+} from "../scripts/feed-summary.ts";
 
 function equal(actual: unknown, expected: unknown) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {

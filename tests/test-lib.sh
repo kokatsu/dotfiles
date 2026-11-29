@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Helpers shared by the scripts/test-*.sh suites. Source it; do not run it.
+# Helpers shared by the tests/test-*.sh suites. Source it; do not run it.
 # BASH_SOURCE[1] is the test that called the helper, so failures name that file.
 
 # Use as: trap 'report_failure "$LINENO"' ERR

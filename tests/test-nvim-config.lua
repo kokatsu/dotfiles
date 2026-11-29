@@ -1,5 +1,5 @@
 -- Smoke tests for custom Neovim plugin/ files and lua/utils modules
--- Run: nvim --headless --clean -l scripts/test-nvim-config.lua
+-- Run: nvim --headless --clean -l tests/test-nvim-config.lua
 
 local errors = {}
 local pass_count = 0

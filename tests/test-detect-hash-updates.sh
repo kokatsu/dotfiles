@@ -12,7 +12,7 @@ tmp=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
 
 failures=0
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
 # GNU (Linux/CI) と BSD (macOS) の sed -i 互換ヘルパー

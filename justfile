@@ -1,8 +1,8 @@
 lua_dirs := ".config/nvim .config/wezterm"
 # ディレクトリ追加時は deno_files の除外と fmt / lint の設定別グループも更新する。
-deno_dirs := "karabiner-config scripts"
+deno_dirs := "karabiner-config scripts tests"
 # deno_dirs の外にある .ts/.tsx は全て単体の Deno スクリプトか mod なので、手書きせず git から列挙する
-deno_files := `git ls-files '*.ts' '*.tsx' | grep -vE '^(karabiner-config|scripts)/' | tr '\n' ' '`
+deno_files := `git ls-files '*.ts' '*.tsx' | grep -vE '^(karabiner-config|scripts|tests)/' | tr '\n' ' '`
 # Deno は LD_* があると対象を限定した --allow-run での子プロセス起動を拒否する。Home Manager が Linux で
 # LD_LIBRARY_PATH を、nix develop が macOS で LD_DYLD_PATH を設定する
 without_ld_env := "env -u LD_LIBRARY_PATH -u LD_DYLD_PATH"
@@ -62,7 +62,7 @@ fmt-check: lua-fmt-check nix-fmt-check deno-fmt-check go-fmt-check shfmt-check t
 lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint deno-check go-vet biome-ci markdownlint ai-writing-check toml-check editorconfig gitleaks-smoke-test gitleaks-scan
 
 # List git-tracked Lua files (vendored yazi plugins are excluded)
-# lua_dirs だけだと .config/yazi/init.lua や scripts/*.lua を取りこぼすため動的に列挙する。
+# lua_dirs だけだと .config/yazi/init.lua や tests/*.lua を取りこぼすため動的に列挙する。
 _lua-files:
     @git ls-files '*.lua' | grep -v '^\.config/yazi/plugins/'
 
@@ -75,7 +75,7 @@ lua-fmt-check:
     @just _lua-files | xargs stylua --check
 
 # Lint Lua files with selene
-# scripts/test-nvim-config.lua と scripts/test-wezterm-links.lua は vim グローバルを使うので nvim の設定で検査する
+# tests/test-nvim-config.lua と tests/test-wezterm-links.lua は vim グローバルを使うので nvim の設定で検査する
 # .config/yazi/init.lua はリポジトリ直下の selene.toml で検査する (Yazi のグローバルはファイル側で許可)
 lua-lint:
     @for dir in {{ lua_dirs }}; do \
@@ -83,9 +83,9 @@ lua-lint:
       (cd "$dir" && selene .) || exit $?; \
     done
     @echo "selene: Neovim test scripts"
-    @selene --config .config/nvim/selene.toml scripts/test-nvim-config.lua scripts/test-nix-neovim.lua scripts/test-kakehashi.lua
-    @echo "selene: scripts/test-wezterm-links.lua"
-    @selene --config .config/nvim/selene.toml scripts/test-wezterm-links.lua
+    @selene --config .config/nvim/selene.toml tests/test-nvim-config.lua tests/test-nix-neovim.lua tests/test-kakehashi.lua
+    @echo "selene: tests/test-wezterm-links.lua"
+    @selene --config .config/nvim/selene.toml tests/test-wezterm-links.lua
     @echo "selene: .config/yazi/init.lua"
     @selene .config/yazi/init.lua
 
@@ -134,17 +134,17 @@ go-vet:
 # Format Deno TypeScript files
 deno-fmt:
     deno fmt karabiner-config
-    deno fmt scripts {{ deno_files }}
+    deno fmt scripts tests {{ deno_files }}
 
 # Check Deno TypeScript formatting (no write)
 deno-fmt-check:
     deno fmt --check karabiner-config
-    deno fmt --check scripts {{ deno_files }}
+    deno fmt --check scripts tests {{ deno_files }}
 
 # Lint TypeScript with deno
 deno-lint:
     deno lint karabiner-config
-    deno lint scripts {{ deno_files }}
+    deno lint scripts tests {{ deno_files }}
 
 # Type-check Deno TypeScript files (git 管理下のものだけ。find だと untracked も拾う)
 # mod は Claude Code 内でしか解決しない "claude-code" を import するため除き、`claude plugin test` で見る
@@ -213,11 +213,11 @@ ai-writing-check:
     fi
 
 llm-config-test:
-    bash scripts/test-codex-launch.sh
-    bash scripts/test-format-post-tool-use.sh
-    bash scripts/test-commit-staging.sh
-    bash scripts/test-herdr-peer-result.sh
-    bash scripts/test-ai-writing-documents.sh
+    bash tests/test-codex-launch.sh
+    bash tests/test-format-post-tool-use.sh
+    bash tests/test-commit-staging.sh
+    bash tests/test-herdr-peer-result.sh
+    bash tests/test-ai-writing-documents.sh
 
 # Format TOML files
 toml-fmt:
@@ -293,15 +293,15 @@ typos-fix:
 # Runs against the deployed plugin, so it is not in test_recipes (CI has none)
 # Verify zeno-start-server records the PID of a restarted server
 zeno-restart-test:
-    zsh scripts/test-zeno-restart.zsh "${ZENO_ROOT:-$HOME/.config/zsh/plugins/zeno.zsh}"
+    zsh tests/test-zeno-restart.zsh "${ZENO_ROOT:-$HOME/.config/zsh/plugins/zeno.zsh}"
 
 # Test Neovim custom plugins (smoke test)
 nvim-test:
-    nvim --headless --clean -l scripts/test-nvim-config.lua
+    nvim --headless --clean -l tests/test-nvim-config.lua
 
 # Exercise the real open-uri callback and shell argument boundary
 wezterm-links-test:
-    nvim --headless --clean -l scripts/test-wezterm-links.lua
+    nvim --headless --clean -l tests/test-wezterm-links.lua
 
 # Check the Pi footer never renders wider than the terminal, measured by Pi's own width function
 pi-statusline-test:
@@ -310,7 +310,7 @@ pi-statusline-test:
 
 # Verify Pi tool-call adaptation and fail-closed guard behavior
 pi-guard-test:
-    bash scripts/test-pi-guard.sh
+    bash tests/test-pi-guard.sh
 
 # Verify the Pi edit/write results carry the AI writing check's report
 pi-ai-writing-test:
@@ -318,25 +318,25 @@ pi-ai-writing-test:
 
 # Verify update-hashes.ts rewrites each overlay hash in place, and the detect script against fixtures
 hash-patterns-test:
-    {{ without_ld_env }} bash scripts/test-hash-patterns.sh
-    {{ without_ld_env }} bash scripts/test-detect-hash-updates.sh
+    {{ without_ld_env }} bash tests/test-hash-patterns.sh
+    {{ without_ld_env }} bash tests/test-detect-hash-updates.sh
 
 # Verify the banned-commands hook (agent-guard) verdicts and its fail-closed behavior
 banned-commands-test:
     cd tools/agent-hooks/agent-guard && go test ./...
-    bash scripts/test-banned-commands.sh
+    bash tests/test-banned-commands.sh
 
 # Verify the Codex Bash hook (agent-guard codex) blocks raw Herdr input and banned commands
 codex-guard-test:
-    bash scripts/test-codex-command-guard.sh
+    bash tests/test-codex-command-guard.sh
 
 # Verify the AI writing hook blocks, passes, and bails out on the right inputs
 ai-writing-hook-test:
-    bash scripts/test-ai-writing-hook.sh
+    bash tests/test-ai-writing-hook.sh
 
 # Verify which textlint rules the AI writing hook enforces and how they treat decisive inputs
 textlint-response-config-test:
-    bash scripts/test-textlint-response-config.sh
+    bash tests/test-textlint-response-config.sh
 
 # Validate the match/not_match examples in the Codex rules; Codex only checks them when it loads the files
 codex-rules-test:
@@ -344,46 +344,46 @@ codex-rules-test:
 
 # Verify `gh api` is auto-allowed only when it is provably read-only
 gh-api-guard-test:
-    bash scripts/test-gh-api-guard.sh
+    bash tests/test-gh-api-guard.sh
 
 # Verify edits are refused only when the path resolves into /nix/store
 managed-paths-test:
-    bash scripts/test-check-managed-paths.sh
+    bash tests/test-check-managed-paths.sh
 
 # Measure the POSIX ERE / Go regexp gap in banned-commands.json for this OS and locale
 regex-dialect-check:
-    bash scripts/check-regex-dialect.sh
+    bash tests/check-regex-dialect.sh
 
 # Verify the dialect gap against the OS locale data (変換器そのものは banned-commands-test の go test が見る)
 # nix の stdenv-darwin は PATH_LOCALE を nixpkgs のロケールデータへ向け、文字クラスが
 # OS 標準と変わる。フックが動くのは devshell の外なので、OS 標準のデータで測る。
 regex-dialect-test:
-    env -u PATH_LOCALE bash scripts/check-regex-dialect.sh
+    env -u PATH_LOCALE bash tests/check-regex-dialect.sh
 
 # Verify peer resolution and session bootstrap behavior
 herdr-peer-test:
-    bash scripts/test-herdr-peer.sh
+    bash tests/test-herdr-peer.sh
 
 # Verify notification clicks select their own pane and dismissals leave focus alone
 herdr-macos-notify-test:
-    bash scripts/test-herdr-macos-notify.sh
+    bash tests/test-herdr-macos-notify.sh
 
 # Verify layout scripts restore panes on failure and pane scripts surface errors
 herdr-scripts-test:
-    bash scripts/test-herdr-scripts.sh
+    bash tests/test-herdr-scripts.sh
 
 # Verify dc-agent marks the pane as a devcontainer agent, clears the mark on exit and keeps the exit status
 dc-agent-test:
-    bash scripts/test-dc-agent.sh
+    bash tests/test-dc-agent.sh
 
 # Verify nono-agent refuses unsafe directories, protects what runs outside the sandbox and cleans up
 nono-agent-test:
-    bash scripts/test-nono-agent.sh
+    bash tests/test-nono-agent.sh
 
 # Verify the SessionStart report conditions and the hook entry point that launches them
 report-agent-session-test:
     cd tools/agent-hooks/report-agent-session && go test ./...
-    bash scripts/test-report-agent-session.sh
+    bash tests/test-report-agent-session.sh
 
 # A deleted mod leaves its ignored .claude-plugin/types behind, so skip mods with no other file.
 # Run every Claude Code mod's tests
@@ -397,22 +397,22 @@ mods-test:
 
 # Verify the feed, status, Windows watcher, daily and wallpaper scripts, check failure handling, and activation retries
 reliability-test:
-    {{ without_ld_env }} deno test --no-prompt --allow-read --allow-write --allow-run --allow-env scripts/test-feed-summarize.ts
-    node --test scripts/test-feed-entries.ts scripts/test-feed-opml.ts
-    bash scripts/test-check-failures.sh
-    bash scripts/test-codex-config-activation.sh
-    bash scripts/test-feed-status.sh
-    bash scripts/test-feed-watch.sh
-    bash scripts/test-status-dir.sh
-    bash scripts/test-windows-watch-install.sh
-    bash scripts/test-status-watch.sh
-    bash scripts/test-daily.sh
-    bash scripts/test-wallpaper.sh
-    bash scripts/test-sync-flake-inputs.sh
+    {{ without_ld_env }} deno test --no-prompt --allow-read --allow-write --allow-run --allow-env tests/test-feed-summarize.ts
+    node --test tests/test-feed-entries.ts tests/test-feed-opml.ts
+    bash tests/test-check-failures.sh
+    bash tests/test-codex-config-activation.sh
+    bash tests/test-feed-status.sh
+    bash tests/test-feed-watch.sh
+    bash tests/test-status-dir.sh
+    bash tests/test-windows-watch-install.sh
+    bash tests/test-status-watch.sh
+    bash tests/test-daily.sh
+    bash tests/test-wallpaper.sh
+    bash tests/test-sync-flake-inputs.sh
 
 # Verify Renovate regex patterns match overlay files
 renovate-patterns-test:
-    {{ without_ld_env }} deno run --allow-read --allow-run=git scripts/test-renovate-patterns.ts
+    {{ without_ld_env }} deno run --allow-read --allow-run=git tests/test-renovate-patterns.ts
 
 # Build karabiner.json from karabiner.ts
 karabiner-build:

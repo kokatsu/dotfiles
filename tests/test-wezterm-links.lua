@@ -1,4 +1,4 @@
--- Run: nvim --headless --clean -l scripts/test-wezterm-links.lua
+-- Run: nvim --headless --clean -l tests/test-wezterm-links.lua
 local handlers = {}
 local actions = {}
 local background_commands = {}

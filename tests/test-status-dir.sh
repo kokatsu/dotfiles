@@ -9,7 +9,7 @@ test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
 failures=0
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
 mkdir -p "$test_dir/bin" "$test_dir/Profiles/Taro Yamada" "$test_dir/Profiles/A & B" "$test_dir/Users"

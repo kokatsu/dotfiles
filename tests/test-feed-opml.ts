@@ -2,12 +2,14 @@ import { deepStrictEqual as equal } from "node:assert/strict";
 import { execPath } from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { migrateFeedNames, parseOpml } from "./feed-opml.ts";
+import { migrateFeedNames, parseOpml } from "../scripts/feed-opml.ts";
 import { run } from "./test-feed-lib.ts";
 
-const opmlPath = fileURLToPath(new URL("./feed-opml.ts", import.meta.url));
+const opmlPath = fileURLToPath(
+  new URL("../scripts/feed-opml.ts", import.meta.url),
+);
 const helperPath = fileURLToPath(
-  new URL("./feed-watch-helper.ts", import.meta.url),
+  new URL("../scripts/feed-watch-helper.ts", import.meta.url),
 );
 
 function xml(input: string) {

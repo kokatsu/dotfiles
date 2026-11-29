@@ -6,9 +6,9 @@ set -eEuo pipefail
 # 別言語へ移っても同じ判定がそのまま使える。
 #
 # ロック、取得失敗時の保持、prune、不正 JSON の扱いは
-# scripts/test-feed-status.sh が持つ。ここでは重複させない。
+# tests/test-feed-status.sh が持つ。ここでは重複させない。
 
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 trap 'report_failure "$LINENO"' ERR
 

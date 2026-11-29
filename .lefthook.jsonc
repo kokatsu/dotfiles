@@ -34,8 +34,8 @@
         "exclude": [".config/wezterm/background.static.lua"],
         "run": "selene --config .config/wezterm/selene.toml {staged_files}"
       },
-      "lua-lint-scripts": {
-        "glob": ["scripts/*.lua"],
+      "lua-lint-tests": {
+        "glob": ["tests/*.lua"],
         "run": "selene --config .config/nvim/selene.toml {staged_files}"
       },
       "lua-lint-yazi": {
@@ -169,8 +169,8 @@
         "exclude": [".config/wezterm/background.static.lua"],
         "run": "selene --config .config/wezterm/selene.toml {push_files}"
       },
-      "lua-lint-scripts": {
-        "glob": ["scripts/*.lua"],
+      "lua-lint-tests": {
+        "glob": ["tests/*.lua"],
         "run": "selene --config .config/nvim/selene.toml {push_files}"
       },
       "lua-lint-yazi": {

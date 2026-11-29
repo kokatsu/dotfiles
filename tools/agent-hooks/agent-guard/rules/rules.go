@@ -14,7 +14,7 @@ import (
 )
 
 // banned-commands.json の正本方言は POSIX ERE である。JSON を Go の構文へ
-// 書き換えないこと。scripts/check-regex-dialect.sh が同じパターンを bash の =~
+// 書き換えないこと。tests/check-regex-dialect.sh が同じパターンを bash の =~
 // でも照合し、両者を突き合わせている。
 //
 //go:embed banned-commands.json

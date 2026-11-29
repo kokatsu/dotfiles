@@ -1,5 +1,5 @@
 // regex-dialect は banned-commands.json の POSIX ERE を Go へ変換したときの差を
-// 測る。scripts/check-regex-dialect.sh が使う Go 側の半分。
+// 測る。tests/check-regex-dialect.sh が使う Go 側の半分。
 //
 //	space-set     stdout: [:space:] の変換先が一致する符号位置 (U+XXXX、1 行 1 個)
 //	jq-space-set  stdout: env -S の区切りが一致する符号位置 (同上)

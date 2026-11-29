@@ -25,7 +25,7 @@
       installCheckPhase = ''
         runHook preInstallCheck
         GEM_HOME=$TMPDIR/empty-gems GEM_PATH=$TMPDIR/empty-gems "$out/bin/ruby-lsp" --version | grep -Fx '${version}'
-        deno run --allow-read --allow-write --allow-env --allow-run ${../../scripts/test-ruby-lsp.ts} "$out/bin/ruby-lsp" '${version}'
+        deno run --allow-read --allow-write --allow-env --allow-run ${../../tests/test-ruby-lsp.ts} "$out/bin/ruby-lsp" '${version}'
         runHook postInstallCheck
       '';
       passthru = {inherit gems;};

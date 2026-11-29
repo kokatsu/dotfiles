@@ -24,6 +24,7 @@
       "**",
       "!karabiner-config",
       "!scripts/*.ts",
+      "!tests/*.ts",
       "!.kokatsu",
       "!.claude",
       "!.config/zeno",

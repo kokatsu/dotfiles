@@ -12,8 +12,13 @@ import {
   section,
   sri,
   version,
-} from "./hash-update-lib.ts";
-import { binaryHashes, update, vendorHash, verify } from "./update-hashes.ts";
+} from "../scripts/hash-update-lib.ts";
+import {
+  binaryHashes,
+  update,
+  vendorHash,
+  verify,
+} from "../scripts/update-hashes.ts";
 
 const root = Deno.cwd();
 const temporary = Deno.args[0];

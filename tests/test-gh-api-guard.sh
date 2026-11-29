@@ -7,7 +7,7 @@ set -eEuo pipefail
 # 確かめる。判定そのものは tools/agent-hooks/agent-guard の go test が
 # ghapi_claude_cases_test.go で固定する。
 
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 trap 'report_failure "$LINENO"' ERR
 

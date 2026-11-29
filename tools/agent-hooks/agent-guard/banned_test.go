@@ -2,7 +2,7 @@ package main
 
 // 判定を固定する。ケースは改行や U+0085 を含むため JSON で持つ。
 // プロセスとしての振る舞い (fail-closed、シグナル、出力の失敗) は
-// scripts/test-banned-commands.sh が見る。
+// tests/test-banned-commands.sh が見る。
 
 import (
 	"bytes"

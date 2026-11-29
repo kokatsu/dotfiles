@@ -279,9 +279,9 @@
         export XDG_CACHE_HOME=$TMPDIR/cache
         export XDG_STATE_HOME=$TMPDIR/state
         mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
-        nvim --headless --clean -l ${./scripts/test-nix-neovim.lua} \
+        nvim --headless --clean -l ${./tests/test-nix-neovim.lua} \
           ${pkgs.lazy-nvim} ${pkgs.vimPlugins.blink-cmp} ${pkgs.treesitter-nvim} ${pkgs.pkl-neovim} ${./.config/nvim/after}
-        nvim --headless --clean -l ${./scripts/test-kakehashi.lua} \
+        nvim --headless --clean -l ${./tests/test-kakehashi.lua} \
           ${pkgs.kakehashi}/bin/kakehashi ${pkgs.kakehashi-config} ${pkgs.kakehashi-grammars} ${./.config/nvim/after/lsp/kakehashi.lua}
         touch "$out"
       '';

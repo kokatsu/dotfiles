@@ -88,7 +88,8 @@ MoonBit overlay does not support Linux ARM64.
 │   ├── darwin/        # macOS system and Homebrew configuration
 │   └── overlays/      # Custom packages and upstream workarounds
 ├── bin/               # User scripts, linked to ~/.local/bin/scripts and on PATH
-├── scripts/           # Test and helper scripts for just and CI, and scripts embedded in Nix packages
+├── scripts/           # CI and development scripts, helpers for bin/, and files embedded in Nix packages
+├── tests/             # Tests run by just and Nix, shared test helpers, and fixtures
 ├── tools/             # Sources of tools built in this repository (packaged by nix/overlays/)
 ├── windows/           # Windows-side listeners driven from WSL (IME and Slack notification watchers)
 ├── karabiner-config/  # Karabiner-Elements rules written with karabiner.ts

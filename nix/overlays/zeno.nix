@@ -18,7 +18,7 @@
       installCheckPhase = ''
         runHook preInstallCheck
         DENO_SQLITE_PATH=${prev.sqlite.out}/lib/libsqlite3${prev.stdenv.hostPlatform.extensions.sharedLibrary} \
-          deno run --allow-all ${../../scripts/test-zeno.ts} "$out"
+          deno run --allow-all ${../../tests/test-zeno.ts} "$out"
         runHook postInstallCheck
       '';
       dontConfigure = true;

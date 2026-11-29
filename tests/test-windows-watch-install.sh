@@ -27,7 +27,7 @@ cleanup() {
 trap cleanup EXIT
 
 failures=0
-# shellcheck source=scripts/test-lib.sh
+# shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
 bin="$test_root/bin"

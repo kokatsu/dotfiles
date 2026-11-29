@@ -21,7 +21,7 @@
       doCheck = true;
       checkPhase = ''
         runHook preCheck
-        bash ${../../scripts/test-karabiner-profile.sh} "$PWD/profile.json" ${../../scripts/apply-karabiner-profile.sh}
+        bash ${../../tests/test-karabiner-profile.sh} "$PWD/profile.json" ${../../scripts/apply-karabiner-profile.sh}
         # --dry-run は karabiner.json を書き換えない
         echo '${stub}' > "$HOME/.config/karabiner/karabiner.json"
         ${run} --dry-run > /dev/null
