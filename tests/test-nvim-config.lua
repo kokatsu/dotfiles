@@ -133,16 +133,20 @@ local lazy_source = table.concat(
   end, vim.fn.readfile(config_dir .. '/lua/config/lazy.lua')),
   '\n'
 )
-local spec_files = vim.list_extend(
-  vim.fn.glob(config_dir .. '/lua/plugins/*.lua', false, true),
-  vim.fn.glob(config_dir .. '/lua/plugins/*/init.lua', false, true)
-)
-for _, file in ipairs(spec_files) do
-  local name = file:match('/lua/plugins/([^/]+)/init%.lua$') or vim.fn.fnamemodify(file, ':t:r')
-  test('lazy.lua requires plugins.' .. name, function()
-    assert_true(lazy_source:find("require('plugins." .. name .. "')", 1, true) ~= nil, 'spec not listed')
-  end)
+local function check_specs(dir, prefix)
+  for name, kind in vim.fs.dir(dir) do
+    local path = dir .. '/' .. name
+    local module = prefix .. '.' .. name:gsub('%.lua$', '')
+    if kind == 'directory' and vim.fn.filereadable(path .. '/init.lua') == 0 then
+      check_specs(path, module)
+    elseif kind == 'directory' or name:match('%.lua$') then
+      test('lazy.lua requires ' .. module, function()
+        assert_true(lazy_source:find("require('" .. module .. "')", 1, true) ~= nil, 'spec not listed')
+      end)
+    end
+  end
 end
+check_specs(config_dir .. '/lua/plugins', 'plugins')
 
 print('')
 
