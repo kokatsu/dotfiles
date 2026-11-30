@@ -150,6 +150,13 @@
     "pstack@cursor-plugins": true
   },
   "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "kokatsu/codex-plugin-cc",
+        "ref": "fix/stop-review-user-context"
+      }
+    },
     "cursor-plugins": {
       "source": {
         "source": "github",
