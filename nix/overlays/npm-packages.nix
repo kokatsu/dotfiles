@@ -87,7 +87,7 @@ in {
 
       src = ../npm-locks/textlint-rule-preset-ai-writing;
 
-      npmDepsHash = "sha256-51KbS+1VCUHS1TgHlPRaNQK9QOE70nyaav9PcoFFwQE=";
+      npmDepsHash = "sha256-pougtOvBrpXJUjwpfc7mCGbepK8MBTeLKusu1b6dnV8=";
       dontNpmBuild = true;
 
       # nixpkgs の textlint ルールパッケージと同じ構造にする:
