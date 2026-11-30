@@ -133,15 +133,22 @@ local lazy_source = table.concat(
   end, vim.fn.readfile(config_dir .. '/lua/config/lazy.lua')),
   '\n'
 )
+local required_specs = {}
+for _, module in lazy_source:gmatch([[%f[%w_]require%s*%(?%s*(['"])(plugins%.[%w_.%-]+)%1]]) do
+  required_specs[module] = true
+end
+
 local function check_specs(dir, prefix)
   for name, kind in vim.fs.dir(dir) do
     local path = dir .. '/' .. name
-    local module = prefix .. '.' .. name:gsub('%.lua$', '')
-    if kind == 'directory' and vim.fn.filereadable(path .. '/init.lua') == 0 then
+    local module = name == 'init.lua' and prefix or prefix .. '.' .. name:gsub('%.lua$', '')
+    -- Snacks splits one spec across several private modules.
+    local snacks_spec = module == 'plugins.snacks' and vim.fn.filereadable(path .. '/init.lua') == 1
+    if kind == 'directory' and not snacks_spec then
       check_specs(path, module)
     elseif kind == 'directory' or name:match('%.lua$') then
       test('lazy.lua requires ' .. module, function()
-        assert_true(lazy_source:find("require('" .. module .. "')", 1, true) ~= nil, 'spec not listed')
+        assert_true(required_specs[module], 'spec not listed')
       end)
     end
   end
