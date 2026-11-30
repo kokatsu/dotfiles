@@ -29,8 +29,6 @@ source ${ZSH_PLUGIN_DIR}/evalcache/evalcache.plugin.zsh
 # evalcache はキャッシュミス時にしかディレクトリを作らず、下の vivid は
 # ディレクトリがある前提で書き込む
 [[ -d "${ZSH_EVALCACHE_DIR}" ]] || mkdir -p "${ZSH_EVALCACHE_DIR}"
-# 自前生成の補完 (delta など)。プラグインディレクトリは Nix store を指し書き込めない
-fpath=(${ZSH_EVALCACHE_DIR}/completions ${fpath})
 source ${ZSH_PLUGIN_DIR}/environment/init.zsh
 # EDITOR=nvim だと main が viins になり、input の bindkey が emacs に届かないため先に切り替える
 bindkey -e
@@ -175,12 +173,6 @@ if [[ "$TERM_PROGRAM" == "vscode" ]] || [[ "$CURSOR_TERMINAL" == 1 ]]; then
   # Shell integrationを無効化（競合回避）
   export VSCODE_SHELL_INTEGRATION=0
 fi
-
-# ------------------------------------------------------------------------------
-# Delta (https://github.com/dandavison/delta)
-# ------------------------------------------------------------------------------
-
-zsh-defer -a +1 +2 -c '[ -e "$ZSH_EVALCACHE_DIR/completions/_delta" ] || { mkdir -p "$ZSH_EVALCACHE_DIR/completions" && delta --generate-completion zsh >"$ZSH_EVALCACHE_DIR/completions/_delta"; }'
 
 # ------------------------------------------------------------------------------
 # ls

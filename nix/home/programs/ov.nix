@@ -2,7 +2,6 @@
   configFile = (pkgs.formats.yaml {}).generate "ov-config" {
     SmartCaseSensitive = true;
     Incsearch = true;
-    WrapMode = true;
     QuitSmall = true;
     Mode = {
       markdown = {
