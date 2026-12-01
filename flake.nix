@@ -155,14 +155,18 @@
     hostname = builtins.getEnv "HOSTNAME";
     # out-of-store symlink 用の実パス。PCごとに配置場所が異なるため
     # DOTFILES_DIR で明示できるようにし、未指定時だけカレントディレクトリを使う。
-    # 後者は nix/home/default.nix で flake.nix の存在を検証するため、別ディレクトリを
-    # 誤ってリンクすることはない。
     dotfilesDirOverride = builtins.getEnv "DOTFILES_DIR";
-    workingDirectory = builtins.getEnv "PWD";
-    dotfilesDir =
-      if dotfilesDirOverride != ""
-      then dotfilesDirOverride
-      else workingDirectory;
+    validDotfilesDir = let
+      dir =
+        if dotfilesDirOverride != ""
+        then dotfilesDirOverride
+        else builtins.getEnv "PWD";
+    in
+      if !lib.hasPrefix "/" dir
+      then throw "Set DOTFILES_DIR to the absolute dotfiles checkout path, or run from the checkout with --impure."
+      else if !builtins.pathExists "${dir}/flake.nix" || !builtins.pathExists "${dir}/nix/home/default.nix"
+      then throw "Expected flake.nix and nix/home/default.nix at ${dir}. Set DOTFILES_DIR to the absolute dotfiles checkout path."
+      else dir;
 
     # x86_64-darwin (Intel Mac) は不使用のため除外
     darwinSystems = ["aarch64-darwin"];
@@ -216,7 +220,7 @@
       system,
       username,
       isCI,
-      dotfilesDir,
+      validDotfilesDir,
       isWSL ? !isCI && builtins.elem system linuxSystems && (builtins.getEnv "WSL_DISTRO_NAME" != "" || builtins.getEnv "WSL_INTEROP" != ""),
     }:
       home-manager.lib.homeManagerConfiguration {
@@ -231,7 +235,7 @@
           inputs.nix-index-database.homeModules.nix-index
         ];
         extraSpecialArgs = {
-          inherit inputs self username isCI isWSL dotfilesDir;
+          inherit inputs self username isCI isWSL validDotfilesDir;
           isDevcontainer = false;
         };
       };
@@ -239,7 +243,7 @@
     # .devcontainer でエージェントの設定を配置する構成 (nix/devcontainer/home.nix)
     mkDevcontainerHome = {
       system,
-      dotfilesDir,
+      validDotfilesDir,
     }:
       home-manager.lib.homeManagerConfiguration {
         pkgs = import nixpkgs {
@@ -252,7 +256,7 @@
           catppuccin.homeModules.catppuccin
         ];
         extraSpecialArgs = {
-          inherit inputs dotfilesDir;
+          inherit inputs validDotfilesDir;
           isDevcontainer = true;
         };
       };
@@ -265,7 +269,7 @@
         inherit system isWSL;
         username = "ci";
         isCI = true;
-        dotfilesDir = "/tmp/dotfiles";
+        validDotfilesDir = "/tmp/dotfiles";
       };
 
     mkNeovimCheck = system: let
@@ -338,12 +342,12 @@
         system = currentSystem;
         username = finalUsername;
         isCI = false;
-        inherit dotfilesDir;
+        inherit validDotfilesDir;
       };
       # コンテナ内で .devcontainer/apply-home.sh が適用する
       devcontainer = mkDevcontainerHome {
         system = currentSystem;
-        inherit dotfilesDir;
+        inherit validDotfilesDir;
       };
     };
 
@@ -368,7 +372,7 @@
         devcontainer-home =
           (mkDevcontainerHome {
             inherit system;
-            dotfilesDir = "/tmp/dotfiles";
+            validDotfilesDir = "/tmp/dotfiles";
           }).activationPackage;
         wsl-services = import ./nix/checks/wsl-services.nix {
           pkgs = devPkgs.${system};

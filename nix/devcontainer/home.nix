@@ -2,7 +2,7 @@
   config,
   pkgs,
   lib,
-  dotfilesDir,
+  validDotfilesDir,
   ...
 }: {
   # .devcontainer のエージェントにホストと同じ設定とフックを渡す最小構成。
@@ -15,8 +15,6 @@
     ../home/programs/pi.nix
     ../home/themes/claude-code.nix
   ];
-
-  _module.args.validDotfilesDir = dotfilesDir;
 
   catppuccin = {
     autoEnable = false;
@@ -74,7 +72,7 @@
               | . + {skipDangerousModePermissionPrompt: true}
               | if (env.CC_STATUSLINE_THEME // "") != ""
                 then .theme = "custom:\(env.CC_STATUSLINE_THEME)" else . end' \
-              "${dotfilesDir}/.config/claude/settings.json" > "$tmp"
+              "${validDotfilesDir}/.config/claude/settings.json" > "$tmp"
             mv -fT -- "$tmp" "$TARGET"
           )
         fi

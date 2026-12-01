@@ -4,30 +4,14 @@
   config,
   inputs,
   username ? "user",
-  dotfilesDir ? "",
-  isCI ? false,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  validDotfilesDir =
-    if isCI
-    then "/tmp/dotfiles"
-    else if dotfilesDir == ""
-    then throw "dotfilesDir is empty. Set DOTFILES_DIR or run from the repository root with --impure."
-    else if !lib.hasPrefix "/" dotfilesDir
-    then throw "dotfilesDir (${dotfilesDir}) must be an absolute path."
-    else if !builtins.pathExists "${dotfilesDir}/flake.nix"
-    then throw "dotfilesDir (${dotfilesDir}) is not the repository root. Set DOTFILES_DIR to the absolute dotfiles path."
-    else dotfilesDir;
   homeDir =
     if isDarwin
     then "/Users/${username}"
     else "/home/${username}";
 in {
-  _module.args = {
-    inherit validDotfilesDir;
-  };
-
   imports = [
     ./ai-writing.nix
     ./catppuccin-palette.nix
