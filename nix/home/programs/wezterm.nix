@@ -94,10 +94,11 @@ in {
     activation.copyWezTermConfig = lib.mkIf isWSL (lib.hm.dag.entryAfter ["linkGeneration"]
       # bash
       ''
-        WINUSER=$(/mnt/c/Windows/System32/cmd.exe /C "echo %USERNAME%" 2>/dev/null | tr -d '\r')
-        WEZTERM_DIR="/mnt/c/Users/$WINUSER/.config/wezterm"
-        SRC_DIR="$HOME/.config/wezterm"
-        if [ -n "$WINUSER" ] && [ -d "/mnt/c/Users/$WINUSER" ]; then
+        source ${../../../scripts/windows-profile.sh}
+        WIN_PROFILE=$(read_userprofile /mnt/c/Windows/System32/cmd.exe)
+        if [[ -n "$WIN_PROFILE" ]] && PROFILE_DIR=$(/usr/bin/wslpath -u "$WIN_PROFILE") && [[ -d "$PROFILE_DIR" ]]; then
+          WEZTERM_DIR="$PROFILE_DIR/.config/wezterm"
+          SRC_DIR="$HOME/.config/wezterm"
           $DRY_RUN_CMD mkdir -p "$WEZTERM_DIR"
           find -L "$SRC_DIR" -type f -name '*.lua' | while IFS= read -r f; do
             rel="''${f#$SRC_DIR/}"
