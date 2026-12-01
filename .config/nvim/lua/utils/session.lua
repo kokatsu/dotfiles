@@ -2,10 +2,9 @@
 
 local M = {}
 
---- カレントディレクトリのパスをセッション名にする (スラッシュをアンダースコアに変換)
 ---@return string
 function M.name()
-  return (vim.fn.getcwd():gsub('/', '_'):gsub('^_', ''))
+  return 'cwd-' .. vim.fn.sha256(vim.fn.getcwd())
 end
 
 return M

@@ -637,6 +637,46 @@ test('shebang detection matches the executable including env -S', function()
   end
 end)
 
+test('dashboard restores the current cwd session and ignores legacy names', function()
+  local dir, cwd = vim.fn.tempname(), vim.fn.getcwd()
+  local a, b = dir .. '/a_b/c', dir .. '/a/b_c'
+  vim.fn.mkdir(a, 'p')
+  vim.fn.mkdir(b, 'p')
+  local prev_plugin = package.loaded['mini.sessions']
+  local ok, err = pcall(function()
+    local session_name = require('utils.session').name
+    local restore = vim.iter(require('plugins.snacks.dashboard').opts.preset.keys):find(function(key)
+      return key.key == 's'
+    end).action
+    vim.api.nvim_set_current_dir(a)
+    local name_a = session_name()
+    local old = a:gsub('/', '_'):gsub('^_', '')
+    local detected = { [old] = true }
+    local read
+    package.loaded['mini.sessions'] = {
+      detected = detected,
+      read = function(name)
+        read = name
+      end,
+    }
+    restore()
+    assert(read == nil, 'restored the legacy session automatically')
+    vim.api.nvim_set_current_dir(b)
+    local name_b = session_name()
+    assert(name_b ~= name_a, 'cwd session names collide')
+    detected[name_a], detected[name_b] = true, true
+    restore()
+    assert(read == name_b, 'wrong session selected for ' .. b)
+    vim.api.nvim_set_current_dir(a)
+    restore()
+    assert(read == name_a, 'wrong session selected for ' .. a)
+  end)
+  vim.api.nvim_set_current_dir(cwd)
+  package.loaded['mini.sessions'] = prev_plugin
+  vim.fn.delete(dir, 'rf')
+  assert(ok, err)
+end)
+
 print('')
 local total = pass_count + #errors
 print(string.format('=== Results: %d tests, %d passed, %d failed ===', total, pass_count, #errors))
