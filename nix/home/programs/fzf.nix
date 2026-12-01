@@ -1,4 +1,8 @@
-_: {
+{
+  lib,
+  isWSL,
+  ...
+}: {
   programs.fzf = {
     enable = true;
     enableZshIntegration = false; # 既存の.zshrcで管理
@@ -8,14 +12,19 @@ _: {
 
     # 全 fzf 起動の共通オプション (FZF_DEFAULT_OPTS)
     # 色は themes/catppuccin-env.nix の FZF_DEFAULT_OPTS_FILE で読み込むため指定しない
-    defaultOptions = [
-      "--height=60%"
-      "--layout=reverse"
-      "--border=rounded"
-      "--info=inline-right"
-      "--cycle"
-      "--bind=ctrl-/:toggle-preview"
-    ];
+    defaultOptions =
+      [
+        "--height=60%"
+        "--layout=reverse"
+        "--border=rounded"
+        "--info=inline-right"
+        "--cycle"
+        "--bind=ctrl-/:toggle-preview"
+      ]
+      ++ lib.optionals isWSL [
+        # WSLg が X と Windows のクリップボードを同期する。fzf はこの引用を解釈する。
+        "--bind='ctrl-y:execute-silent(echo -n {} | xsel -ib)'"
+      ];
 
     # Ctrl+T: ファイル選択 (FZF_CTRL_T_COMMAND / FZF_CTRL_T_OPTS)
     fileWidget = {
