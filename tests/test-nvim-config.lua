@@ -677,6 +677,36 @@ test('dashboard restores the current cwd session and ignores legacy names', func
   assert(ok, err)
 end)
 
+test('VeryLazy prunes old rows and reports never-loaded plugins after the observation period', function()
+  local previous_data, previous_lazy, previous_notify = vim.env.XDG_DATA_HOME, package.loaded.lazy, vim.notify
+  local dir = vim.fn.tempname()
+  local ok, err = pcall(function()
+    vim.env.XDG_DATA_HOME = dir
+    local data = vim.fn.stdpath('data')
+    vim.fn.mkdir(data, 'p')
+    local log = data .. '/lazy-load.log'
+    local past = os.date('%Y-%m-%d', os.time() - 120 * 86400)
+    local recent = os.date('%Y-%m-%d') .. '\tseen'
+    vim.fn.writefile({ past .. '\tseen', recent }, log)
+    local warned = false
+    vim.notify = function(message)
+      warned = warned or message:find('never-loaded', 1, true) ~= nil
+    end
+    package.loaded.lazy = {
+      plugins = function()
+        return { { name = 'never-loaded', lazy = true } }
+      end,
+    }
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    vim.api.nvim_exec_autocmds('User', { pattern = 'VeryLazy' })
+    assert(vim.deep_equal(vim.fn.readfile(log), { recent }), 'expired load history was retained')
+    assert(warned, 'never-loaded plugin was not reported')
+  end)
+  vim.env.XDG_DATA_HOME, package.loaded.lazy, vim.notify = previous_data, previous_lazy, previous_notify
+  vim.fn.delete(dir, 'rf')
+  assert(ok, err)
+end)
+
 print('')
 local total = pass_count + #errors
 print(string.format('=== Results: %d tests, %d passed, %d failed ===', total, pass_count, #errors))

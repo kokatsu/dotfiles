@@ -27,6 +27,7 @@ do
       local last_loaded = {}
       local retained = {}
       local total_lines = 0
+      local oldest_date
 
       local f = io.open(logfile, 'r')
       if not f then
@@ -38,6 +39,9 @@ do
         local date, name = line:match('^(%d%d%d%d%-%d%d%-%d%d)\t(.+)$')
         if date and name then
           total_lines = total_lines + 1
+          if not oldest_date or date < oldest_date then
+            oldest_date = date
+          end
           if not last_loaded[name] or date > last_loaded[name] then
             last_loaded[name] = date
           end
@@ -47,23 +51,6 @@ do
         end
       end
       f:close()
-
-      -- ログが空ならまだ収集期間中
-      if not next(last_loaded) then
-        return
-      end
-
-      -- ログの最古エントリが閾値未満なら猶予期間として通知をスキップ
-      local oldest_date
-      for _, date in pairs(last_loaded) do
-        if not oldest_date or date < oldest_date then
-          oldest_date = date
-        end
-      end
-      local threshold_date = os.date('%Y-%m-%d', os.time() - unused_days_threshold * seconds_per_day)
-      if oldest_date and oldest_date > threshold_date then
-        return
-      end
 
       -- ログローテーション: 直近N日分のみ保持（一時ファイル→renameでアトミックに置換）
       -- 削除対象がなければ書き換えをスキップ
@@ -83,6 +70,11 @@ do
         if not ok then
           vim.notify('Log rotation failed: ' .. tostring(err), vim.log.levels.WARN)
         end
+      end
+
+      local threshold_date = os.date('%Y-%m-%d', os.time() - unused_days_threshold * seconds_per_day)
+      if not oldest_date or oldest_date > threshold_date then
+        return
       end
 
       local plugins = require('lazy').plugins()
