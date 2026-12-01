@@ -36,6 +36,12 @@ in
   assert lib.assertMsg
   (lib.all (name: !(builtins.hasAttr name plainConfig.systemd.user.services)) (builtins.attrNames commands ++ ["claude-otel" "devcontainer-transcripts"]))
   "WSL services must not be enabled on ordinary Linux";
+  assert lib.assertMsg
+  (config.home.sessionVariables.CLAUDE_CODE_ENABLE_TELEMETRY
+    == "1"
+    && !(plainConfig.home.sessionVariables ? CLAUDE_CODE_ENABLE_TELEMETRY)
+    && !(plainConfig.home.sessionVariables ? OTEL_EXPORTER_OTLP_LOGS_ENDPOINT))
+  "Claude telemetry must follow the local receiver";
     pkgs.runCommand "wsl-services-check" {} ''
       testHome="$TMPDIR/home"
       mkdir -p "$testHome/.local/bin/scripts"
@@ -44,5 +50,7 @@ in
       grep -Fx 'OnCalendar=minutely' ${config.xdg.configFile."systemd/user/devcontainer-transcripts.timer".source}
       grep -Fx 'Restart=always' ${config.xdg.configFile."systemd/user/claude-otel.service".source}
       grep -Fx 'WantedBy=default.target' ${config.xdg.configFile."systemd/user/claude-otel.service".source}
+      set -- ${lib.head config.systemd.user.services.claude-otel.Service.ExecStart}
+      "$1" ${../../tests/test-claude-otel.py} "$2"
       touch "$out"
     ''
