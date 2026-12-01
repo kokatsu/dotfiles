@@ -13,12 +13,6 @@
 in {
   home.file =
     {
-      # nvim: mkOutOfStoreSymlinkでdotfilesリポジトリを直接リンク
-      # これによりlazy-lock.jsonへの書き込みがリポジトリに反映される
-      ".config/nvim" = {
-        source = config.lib.file.mkOutOfStoreSymlink "${validDotfilesDir}/.config/nvim";
-        force = true;
-      };
       ".config/git-graph/models/catppuccin-${flavor}.toml".source = (pkgs.formats.toml {}).generate "git-graph-model.toml" {
         persistence = ["^(master|main|trunk)$" "^(develop|dev)$" "^release.*$" "^hotfix.*$" "^bugfix.*$" "^feature.*$"];
         order = ["^(master|main|trunk)$" "^(hotfix|release).*$" "^(develop|dev)$"];
