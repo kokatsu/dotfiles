@@ -94,20 +94,7 @@ return {
           },
         },
       },
-      root_dir = function(bufnr, on_dir)
-        -- Don't start for Deno files (check shebang)
-        if vim.b[bufnr].is_deno then
-          return
-        end
-
-        -- Only start if package.json or tsconfig.json exists,
-        -- and skip when a Deno project marker is present (denols handles it)
-        local root = vim.fs.root(bufnr, { 'package.json', 'tsconfig.json', 'jsconfig.json' })
-        if not root or vim.fs.root(bufnr, { 'deno.json', 'deno.jsonc' }) then
-          return
-        end
-        on_dir(root)
-      end,
+      root_dir = require('utils.typescript_root')('node'),
     }
   end,
 }

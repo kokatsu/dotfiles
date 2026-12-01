@@ -582,6 +582,61 @@ test('kakehashi keeps Tree-sitter as the Markdown highlighter', function()
   end)
 end)
 
+test('Deno and Node select only the nearest workspace', function()
+  local dir = vim.fn.tempname()
+  local deno = dofile(config_dir .. '/after/lsp/denols.lua').root_dir
+  local node = dofile(config_dir .. '/lua/plugins/lang/typescript-tools.lua').opts().root_dir
+  local function check(name, markers, expected_deno, expected_node, shebang)
+    local root = dir .. '/' .. name
+    vim.fn.mkdir(root .. '/child/src', 'p')
+    for _, marker in ipairs(markers) do
+      vim.fn.writefile({ '{}' }, root .. '/' .. marker)
+    end
+    local buf = vim.fn.bufadd(root .. '/child/src/main.ts')
+    vim.b[buf].is_deno = shebang
+    for _, server in ipairs({ { deno, expected_deno }, { node, expected_node } }) do
+      local selected
+      server[1](buf, function(path)
+        selected = path
+      end)
+      assert(selected == (server[2] and root .. server[2]), name .. ': unexpected root ' .. tostring(selected))
+    end
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end
+  check('deno', { 'deno.jsonc' }, '', nil)
+  check('node', { 'jsconfig.json' }, nil, '')
+  check('deno-child', { 'package.json', 'child/deno.json' }, '/child', nil)
+  check('node-child', { 'deno.json', 'child/tsconfig.json' }, nil, '/child')
+  check('combined', { 'package.json', 'deno.json' }, '', nil)
+  check('shebang', { 'package.json' }, '/child/src', nil, true)
+  check('standalone', {}, nil, nil)
+  vim.fn.delete(dir, 'rf')
+end)
+
+test('shebang detection matches the executable including env -S', function()
+  dofile(config_dir .. '/ftdetect/bun.lua')
+  dofile(config_dir .. '/ftdetect/deno.lua')
+  for _, case in ipairs({
+    { 'bun run', 'typescript' },
+    { '-S bun run', 'typescript' },
+    { '-S bundle exec ruby', nil },
+    { 'bundle', nil },
+    { '-S deno run', 'typescript', true },
+    { '-S denoise', nil },
+  }) do
+    local buf = vim.api.nvim_create_buf(false, false)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { '#!/usr/bin/env ' .. case[1] })
+    vim.api.nvim_exec_autocmds('BufReadPost', { buffer = buf, group = 'deno_shebang_filetype' })
+    local ft = vim.bo[buf].filetype
+    if ft == '' then
+      ft = vim.filetype.match({ buf = buf, filename = 'script' })
+    end
+    assert((ft == 'typescript') == (case[2] == 'typescript'), case[1])
+    assert(vim.b[buf].is_deno == case[3], case[1])
+    vim.api.nvim_buf_delete(buf, { force = true })
+  end
+end)
+
 print('')
 local total = pass_count + #errors
 print(string.format('=== Results: %d tests, %d passed, %d failed ===', total, pass_count, #errors))

@@ -1,28 +1,6 @@
 ---@type vim.lsp.Config
 local denols_config = {
-  root_dir = function(bufnr, on_dir)
-    -- If shebang indicates deno, start LSP unconditionally
-    if vim.b[bufnr].is_deno then
-      local file_dir = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(bufnr), ':h')
-      on_dir(file_dir)
-      return
-    end
-
-    local deno_root_markers = {
-      'deno.json',
-      'deno.jsonc',
-    }
-    local ts_root_markers = {
-      'tsconfig.json',
-      'jsconfig.json',
-      'package.json',
-    }
-    local project_root = vim.fs.root(bufnr, deno_root_markers)
-    if not project_root or vim.fs.root(bufnr, ts_root_markers) then
-      return
-    end
-    on_dir(project_root)
-  end,
+  root_dir = require('utils.typescript_root')('deno'),
 }
 
 return denols_config
