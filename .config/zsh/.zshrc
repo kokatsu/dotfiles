@@ -26,9 +26,6 @@ autoload -Uz -- git-alias-lookup git-branch-current git-branch-default \
 # 即座に読み込み（プロンプト表示に必須）
 source ${ZSH_PLUGIN_DIR}/zsh-defer/zsh-defer.plugin.zsh
 source ${ZSH_PLUGIN_DIR}/evalcache/evalcache.plugin.zsh
-# evalcache はキャッシュミス時にしかディレクトリを作らず、下の vivid は
-# ディレクトリがある前提で書き込む
-[[ -d "${ZSH_EVALCACHE_DIR}" ]] || mkdir -p "${ZSH_EVALCACHE_DIR}"
 source ${ZSH_PLUGIN_DIR}/environment/init.zsh
 # EDITOR=nvim だと main が viins になり、input の bindkey が emacs に届かないため先に切り替える
 bindkey -e
@@ -178,12 +175,7 @@ fi
 # ls
 # ------------------------------------------------------------------------------
 
-# https://github.com/catppuccin/catppuccin/discussions/2220
-# https://github.com/catppuccin/catppuccin/discussions/2220#discussioncomment-9476399
-if [[ ! -s "$ZSH_EVALCACHE_DIR/ls_colors_cache" ]]; then
-  vivid generate ${CATPPUCCIN_VIVID_THEME:-catppuccin-mocha} >| "$ZSH_EVALCACHE_DIR/ls_colors_cache"
-fi
-export LS_COLORS="$(< $ZSH_EVALCACHE_DIR/ls_colors_cache)"
+export LS_COLORS="$(< "$ZDOTDIR/ls-colors")"
 
 # ------------------------------------------------------------------------------
 # Starship (https://github.com/starship/starship)

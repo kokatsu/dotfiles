@@ -41,15 +41,13 @@ in {
       # 世代切り替え時に消して次のシェルで再生成させる。
       # brew shellenv は store パスを含まず、同期実行のため再生成メッセージが
       # 毎回見えるので対象から外す。
-      # .zshrc の ls_colors_cache も空でない限り再生成されず、catppuccin.flavor を
-      # 変えても古い配色が残るため一緒に消す。
       clearZshEvalcache =
         lib.hm.dag.entryAfter ["linkGeneration"]
         # bash
         ''
           if [ -d "${config.xdg.cacheHome}/zsh-evalcache" ]; then
             $DRY_RUN_CMD find "${config.xdg.cacheHome}/zsh-evalcache" -maxdepth 1 \
-              \( -name 'init-*.sh' -o -name 'init-*.sh.zwc' -o -name ls_colors_cache \) \
+              \( -name 'init-*.sh' -o -name 'init-*.sh.zwc' \) \
               ! -name 'init-brew-*' -delete
           fi
         '';
@@ -59,6 +57,9 @@ in {
       lib.mapAttrs' (name: source: lib.nameValuePair "${pluginDir}/${name}" {inherit source;}) plugins
       // {
         "${config.xdg.configHome}/zsh/.zshrc".source = ../../../.config/zsh/.zshrc;
+        "${config.xdg.configHome}/zsh/ls-colors".source = pkgs.runCommand "ls-colors" {} ''
+          ${lib.getExe pkgs.vivid} generate catppuccin-${config.catppuccin.flavor} > "$out"
+        '';
         "${config.xdg.configHome}/zsh/config.d".source = config.lib.file.mkOutOfStoreSymlink "${validDotfilesDir}/.config/zsh/config.d";
         "${config.xdg.configHome}/zsh/functions.d".source = config.lib.file.mkOutOfStoreSymlink "${validDotfilesDir}/.config/zsh/functions.d";
         "${pluginDir}/zeno.zsh" = {
