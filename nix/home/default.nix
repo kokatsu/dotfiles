@@ -175,7 +175,6 @@ in {
         BUNDLE_USER_HOME = "${config.xdg.dataHome}/bundle";
         ZSH_EVALCACHE_DIR = "${config.xdg.cacheHome}/zsh-evalcache";
         MISE_ACTIVATE_SHIMS = "false";
-        MISE_MINIMUM_RELEASE_AGE = "7d";
         # less と node と python と sqlite3 は親ディレクトリを作らないので xdg.stateFile で用意する
         LESSHISTFILE = "${config.xdg.stateHome}/less/history";
         NODE_REPL_HISTORY = "${config.xdg.stateHome}/node/repl_history";

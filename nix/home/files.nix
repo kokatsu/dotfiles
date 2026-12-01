@@ -9,6 +9,7 @@
   flavor = config.catppuccin.flavor;
   p = config.catppuccinLib.palettes.${flavor};
   names = config.catppuccinLib.flavorNames flavor;
+  releaseAgeDays = 7;
 in {
   home.file =
     {
@@ -135,23 +136,22 @@ in {
       hsts_file = ${config.xdg.stateHome}/wget/hsts
     '';
     "npm/global-npmrc".text = ''
-      min-release-age=7
+      min-release-age=${toString releaseAgeDays}
       strict-allow-scripts=true
     '';
-    "pnpm/config.yaml".text =
-      # yaml
-      ''
-        minimumReleaseAge: 10080
-        trustPolicy: no-downgrade
-        strictDepBuilds: true
-      '';
-    ".bunfig.toml".text =
-      # toml
-      ''
-        [install]
-        minimumReleaseAge = 604800
-      '';
+    "pnpm/config.yaml".source = (pkgs.formats.yaml {}).generate "pnpm-config.yaml" {
+      minimumReleaseAge = releaseAgeDays * 24 * 60;
+      trustPolicy = "no-downgrade";
+      strictDepBuilds = true;
+    };
   };
+
+  programs.bun = {
+    enable = true;
+    enableGitIntegration = false;
+    settings.install.minimumReleaseAge = releaseAgeDays * 24 * 60 * 60;
+  };
+  home.sessionVariables.MISE_MINIMUM_RELEASE_AGE = "${toString releaseAgeDays}d";
 
   # less と node と wget と python と sqlite3 は状態ファイルの親ディレクトリを作らず、
   # 無ければ書き込みを黙って諦める。
