@@ -62,13 +62,21 @@
       # bash
       ''
         TARGET="${config.xdg.configHome}/claude/settings.json"
-        $DRY_RUN_CMD rm -f "$TARGET"
         if [ -z "$DRY_RUN_CMD" ]; then
-          # ホストの /theme の選択はリポジトリの settings.json に無い。テーマの slug は
-          # devcontainer.json がホストから渡す CC_STATUSLINE_THEME と同じ catppuccin-<flavor>
-          ${pkgs.jq}/bin/jq '. + {skipDangerousModePermissionPrompt: true}
-            + (env.CC_STATUSLINE_THEME | if . then {theme: "custom:\(.)"} else {} end)' \
-            "${dotfilesDir}/.config/claude/settings.json" > "$TARGET"
+          (
+            set -e
+            tmp=$(mktemp "$TARGET.XXXXXX")
+            trap 'rm -f "$tmp"' EXIT
+            # devcontainer.json がホストで選択した /theme の slug を渡す
+            ${pkgs.jq}/bin/jq -se '
+              if length == 1 and (.[0] | type) == "object" then .[0]
+              else error("expected one settings object") end
+              | . + {skipDangerousModePermissionPrompt: true}
+              | if (env.CC_STATUSLINE_THEME // "") != ""
+                then .theme = "custom:\(env.CC_STATUSLINE_THEME)" else . end' \
+              "${dotfilesDir}/.config/claude/settings.json" > "$tmp"
+            mv -fT -- "$tmp" "$TARGET"
+          )
         fi
       '';
   };
