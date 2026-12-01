@@ -50,9 +50,11 @@ sudo HOSTNAME=$(hostname -s) DOTFILES_DIR="$HOME/dotfiles" darwin-rebuild switch
 
 ### Update Packages
 
+Run these commands before committing the updated `flake.lock`. Use `node scripts/update-deno-deps.ts --all` to regenerate Zeno's dependency lock from the pinned Zeno source.
+
 ```bash
 nix flake update
-node scripts/update-deno-deps.ts --all
+node scripts/update-deno-deps.ts HEAD
 DOTFILES_DIR="$HOME/dotfiles" home-manager switch --flake "$HOME/dotfiles" --impure
 ```
 

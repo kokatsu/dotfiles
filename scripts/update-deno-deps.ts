@@ -4,21 +4,28 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { baseSource, checked, run } from './hash-update-lib.ts';
 
+function rootInputHashes(source: string) {
+  const lock = JSON.parse(source) as {
+    root: string;
+    nodes: Record<
+      string,
+      { inputs?: Record<string, string>; locked?: { narHash: string } }
+    >;
+  };
+  const inputs = lock.nodes[lock.root].inputs;
+  const hash = (name: string) =>
+    inputs?.[name] ? lock.nodes[inputs[name]].locked?.narHash : undefined;
+  return { zeno: hash('zeno-zsh'), nixpkgs: hash('nixpkgs') };
+}
+
 async function update(base: string): Promise<boolean> {
-  const lock = JSON.parse(await readFile('flake.lock', 'utf8'));
-  const previous =
-    base === '--all'
-      ? undefined
-      : JSON.parse(await baseSource(base, 'flake.lock', run));
-  const inputChanged =
-    previous !== undefined &&
-    previous.nodes['zeno-zsh']?.locked.narHash !==
-      lock.nodes['zeno-zsh'].locked.narHash;
-  if (
-    previous &&
-    !inputChanged &&
-    previous.nodes.nixpkgs.locked.narHash === lock.nodes.nixpkgs.locked.narHash
-  ) {
+  const lock = rootInputHashes(await readFile('flake.lock', 'utf8'));
+  if (!lock.zeno || !lock.nixpkgs) throw new Error('missing root input hash');
+  const previousLock =
+    base === '--all' ? undefined : await baseSource(base, 'flake.lock', run);
+  const previous = previousLock ? rootInputHashes(previousLock) : undefined;
+  const inputChanged = previous?.zeno !== lock.zeno;
+  if (!inputChanged && previous?.nixpkgs === lock.nixpkgs) {
     const changed = await checked(run, 'git', [
       'diff',
       '--name-only',
