@@ -13,9 +13,11 @@ function claude() {
   if [[ $# -gt 0 ]]; then
     command claude "$@"
   else
+    local rc=0
     _wezterm_set_user_var IS_CLAUDE 1
-    command claude
+    command claude || rc=$?
     _wezterm_set_user_var IS_CLAUDE 0
+    return $rc
   fi
 }
 
@@ -38,12 +40,14 @@ function herdr() {
 
 # https://yazi-rs.github.io/docs/quick-start/#shell-wrapper
 function yi() {
-  local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
-  yazi "$@" --cwd-file="$tmp"
+  local tmp cwd rc=0
+  tmp=$(mktemp -t "yazi-cwd.XXXXXX") || return
+  yazi "$@" --cwd-file="$tmp" || rc=$?
   if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
     builtin cd -- "$cwd"
   fi
   rm -f -- "$tmp"
+  return $rc
 }
 
 # ------------------------------------------------------------------------------
