@@ -84,19 +84,15 @@ wezterm.on('open-uri', function(window, pane, uri)
     -- プロセス名が見えないため、プロセス名での判定は macOS でしか効かない
     local in_herdr = pane:get_user_vars().HERDR_CLIENT == '1'
       or (pane:get_foreground_process_name() or ''):match('herdr$') ~= nil
-    if in_herdr then
-      path = path:gsub('$PWD/', '')
-    end
-
-    local start = path:find('$PWD', 1, true)
-    if start then
-      local cwd_uri = pane:get_current_working_dir()
-      if cwd_uri and cwd_uri.file_path then
-        local cwd = cwd_uri.file_path --[[@as string]]
-        if not cwd:match('/$') then
-          cwd = cwd .. '/'
+    local marked_path = uri:match('^editor://%$PWD/(.*)$')
+    if marked_path then
+      path = marked_path
+      if not in_herdr and not path:match('^/') then
+        local cwd_uri = pane:get_current_working_dir()
+        if cwd_uri and cwd_uri.file_path then
+          local cwd = cwd_uri.file_path --[[@as string]]
+          path = cwd .. (cwd:match('/$') and '' or '/') .. path
         end
-        path = path:gsub('$PWD/', cwd)
       end
     end
 
@@ -106,6 +102,11 @@ wezterm.on('open-uri', function(window, pane, uri)
     end
     if not file then
       file = path
+    end
+    if uri:find('^file://') then
+      file = file:gsub('%%(%x%x)', function(hex)
+        return string.char(tonumber(hex, 16))
+      end)
     end
 
     local function herdr_script_args(p, script_args)

@@ -47,6 +47,7 @@ package.loaded.colors = { apply_to_config = function() end }
 package.loaded.mac = { apply_to_config = function() end }
 dofile(wezterm_dir .. '/wezterm.lua')
 
+local pane_cwd
 local pane = {
   get_user_vars = function()
     return {}
@@ -55,7 +56,7 @@ local pane = {
     return '/bin/zsh'
   end,
   get_current_working_dir = function()
-    return { file_path = '/tmp/project $(printf cwd-probe)' }
+    return { file_path = pane_cwd }
   end,
 }
 local window = {
@@ -65,6 +66,11 @@ local window = {
 }
 
 local cases = {
+  { uri = 'editor://$PWD/test.rb', cwd = '/work/current%dir', file = '/work/current%dir/test.rb' },
+  { uri = 'editor://$PWD//tmp/a.rb:8', file = '/tmp/a.rb', line = '+8' },
+  { uri = 'file:///tmp/My%20Dir/a.rb:8', file = '/tmp/My Dir/a.rb', line = '+8' },
+  { uri = 'file:///tmp/%2520+name%3A12', file = '/tmp/%20+name:12' },
+  { uri = 'editor://$PWD/test%20file.rb', cwd = '/work/', file = '/work/test%20file.rb' },
   { uri = 'file:///tmp/plain.rb', file = '/tmp/plain.rb' },
   { uri = 'file:///tmp/日本語 space.rb:12', file = '/tmp/日本語 space.rb', line = '+12' },
   { uri = 'file:///tmp/example.rb:12:3', file = '/tmp/example.rb', line = '+12' },
@@ -86,6 +92,7 @@ vim.fn.setfperm(stub_dir .. '/nvim', 'rwx------')
 
 for _, case in ipairs(cases) do
   actions = {}
+  pane_cwd = case.cwd or '/tmp/project $(printf cwd-probe)'
   assert(handlers['open-uri'](window, pane, case.uri) == false, 'file URI was not handled')
   actions[1].selector.action(window, pane, 'new-tab')
   local args = actions[2].spawn.args
