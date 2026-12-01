@@ -2,18 +2,17 @@
 # sync-flake-inputs.sh — Renovate が flake.nix の URL を新タグに書き換えた input を検出し、
 # `nix flake update` で flake.lock を同期する。
 #
-# Usage: bash scripts/sync-flake-inputs.sh <github_output_path>
+# Usage: bash scripts/sync-flake-inputs.sh <base> <github_output_path>
 #
 # 対象: `<name> = { url = "..."; ... }` のブロック形式 input のみ
 # (nixpkgs.url 等の短形式は対象外)
 
 set -euo pipefail
 
-GITHUB_OUTPUT_FILE="$1"
+base=$1
+GITHUB_OUTPUT_FILE=$2
 
-git fetch origin main
-
-if git diff --quiet origin/main -- flake.nix; then
+if git diff --quiet "$base" -- flake.nix; then
   echo "No flake.nix changes; skipping flake.lock sync" >&2
   echo "extra_packages=" >>"$GITHUB_OUTPUT_FILE"
   exit 0
@@ -27,7 +26,7 @@ parse_inputs() {
 
 OLD_FLAKE=$(mktemp)
 trap 'rm -f "$OLD_FLAKE"' EXIT
-git show origin/main:flake.nix >"$OLD_FLAKE"
+git show "$base:flake.nix" >"$OLD_FLAKE"
 
 NEW_LIST=$(parse_inputs flake.nix)
 OLD_LIST=$(parse_inputs "$OLD_FLAKE")

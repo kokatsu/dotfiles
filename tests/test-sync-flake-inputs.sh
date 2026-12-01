@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# sync-flake-inputs.sh の終了コードと出力を、偽の origin と偽の nix で確認する
+# sync-flake-inputs.sh の終了コードと出力を、一時リポジトリと偽の nix で確認する
 set -eEuo pipefail
 # shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
@@ -9,15 +9,31 @@ test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/bin"
 
-# origin/main に旧 flake.nix、作業ツリーに新 flake.nix を用意する
-git init -q "$test_dir/origin"
-git -C "$test_dir/origin" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
-git -C "$test_dir/origin" branch -M main
-printf '  hermes-agent = {\n    url = "github:NousResearch/hermes-agent/v1.0.0";\n  };\n' >"$test_dir/origin/flake.nix"
-git -C "$test_dir/origin" add flake.nix
-git -C "$test_dir/origin" -c user.name=t -c user.email=t@example.com commit -q -m flake
-git clone -q "$test_dir/origin" "$test_dir/work"
-printf '  hermes-agent = {\n    url = "github:NousResearch/hermes-agent/v2.0.0";\n  };\n  nixpkgs.url = "short-form";\n' >"$test_dir/work/flake.nix"
+git init -q -b main "$test_dir/work"
+cd "$test_dir/work"
+git config user.name fixture
+git config user.email fixture@example.com
+write_flake() {
+  cat >flake.nix <<EOF
+  hermes-agent = {
+    url = "github:NousResearch/hermes-agent/$1";
+  };
+  herdr = {
+    url = "github:herdrdev/herdr/$2";
+  };
+  nixpkgs.url = "short-form";
+EOF
+}
+write_flake v1.0.0 v0.1.0
+git add flake.nix
+git commit -qm base
+git branch pr
+write_flake v1.0.0 v0.2.0
+git commit -qam 'main updates herdr'
+git switch -q pr
+write_flake v2.0.0 v0.1.0
+git commit -qam 'PR updates hermes-agent'
+base=$(git merge-base main HEAD)
 
 cat >"$test_dir/bin/nix" <<'MOCK'
 #!/usr/bin/env bash
@@ -26,9 +42,7 @@ MOCK
 printf '#!/usr/bin/env bash\nexit 23\n' >"$test_dir/bin/node"
 chmod +x "$test_dir/bin/"*
 export PATH="$test_dir/bin:$PATH" SYNC_TEST_DIR="$test_dir"
-cd "$test_dir/work"
-
-if bash "$repo_root/scripts/sync-flake-inputs.sh" "$test_dir/out-fail" 2>/dev/null; then
+if bash "$repo_root/scripts/sync-flake-inputs.sh" "$base" "$test_dir/out-fail" 2>/dev/null; then
   echo "sync must fail when the flake parser fails" >&2
   exit 1
 fi
@@ -36,7 +50,7 @@ fi
 rm "$test_dir/bin/node"
 
 # 変わった input だけを nix flake update に渡し、名前とタグを出力する
-bash "$repo_root/scripts/sync-flake-inputs.sh" "$test_dir/out-ok"
+bash "$repo_root/scripts/sync-flake-inputs.sh" "$base" "$test_dir/out-ok"
 grep -Fxq 'extra_packages=hermes-agent v2.0.0' "$test_dir/out-ok"
 grep -Fxq 'flake update hermes-agent' "$test_dir/nix-calls"
 printf 'sync-flake-inputs tests passed\n'

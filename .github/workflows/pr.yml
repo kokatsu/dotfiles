@@ -56,7 +56,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.head_ref }}
+          fetch-depth: 0
           token: ${{ secrets.RENOVATE_PUSH_TOKEN }} # zizmor: ignore[artipacked] 後段の git push がこの認証情報を使う
+
+      - name: Find PR merge base
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          echo "UPDATE_BASE=$base" >> "$GITHUB_ENV"
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
@@ -67,14 +73,12 @@ jobs:
       - name: Detect changed packages
         id: detect
         shell: bash
-        run: |
-          git fetch origin main
-          bash scripts/detect-hash-updates.sh origin/main | tee -a "$GITHUB_OUTPUT"
+        run: bash scripts/detect-hash-updates.sh "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
 
       - name: Update package hashes
         id: update_prefetch
         shell: bash
-        run: node scripts/update-hashes.ts update origin/main | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/update-hashes.ts update "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
 
       - name: Format code
         run: nix fmt -- .
@@ -84,19 +88,19 @@ jobs:
 
       - name: Sync flake.lock for flake.nix tag pins
         id: sync-flake
-        run: bash scripts/sync-flake-inputs.sh "$GITHUB_OUTPUT"
+        run: bash scripts/sync-flake-inputs.sh "$UPDATE_BASE" "$GITHUB_OUTPUT"
 
       - name: Update Zeno dependency lock and hash
         id: update-deno
         shell: bash
         run: |
-          node scripts/update-deno-deps.ts origin/main | tee -a "$GITHUB_OUTPUT"
+          node scripts/update-deno-deps.ts "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
           nix fmt -- .
 
       - name: Regenerate Ruby LSP gemset
         id: update-ruby
         run: |
-          if ! git diff --quiet origin/main -- nix/ruby/ruby-lsp/Gemfile nix/ruby/ruby-lsp/Gemfile.lock; then
+          if ! git diff --quiet "$UPDATE_BASE" -- nix/ruby/ruby-lsp/Gemfile nix/ruby/ruby-lsp/Gemfile.lock; then
             nix shell --impure --expr 'let f = builtins.getFlake ("path:" + toString ./.); in (builtins.getAttr builtins.currentSystem f.inputs.nixpkgs.legacyPackages).bundix' \
               --command env -u GEM_HOME -u GEM_PATH bundix \
               --gemfile nix/ruby/ruby-lsp/Gemfile --lockfile nix/ruby/ruby-lsp/Gemfile.lock --gemset nix/ruby/ruby-lsp/gemset.nix
