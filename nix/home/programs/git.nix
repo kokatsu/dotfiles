@@ -20,7 +20,7 @@
         au = "add -u";
         b = "branch --list";
         # https://github.com/sharkdp/bat#git-diff
-        bd = "!git diff --name-only --relative --diff-filter=d | xargs bat --diff";
+        bd = "!git diff --name-only -z --relative --diff-filter=d | xargs -0 bat --diff --";
         cm = "commit -m";
         co = "checkout";
         cp = "cherry-pick";
