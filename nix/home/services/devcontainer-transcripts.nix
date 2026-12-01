@@ -39,7 +39,9 @@
             cd "$src"
             find . -type f "$@" | while IFS= read -r f; do
               d="$dst/$f"
-              if [ ! -e "$d" ] || [ "$f" -nt "$d" ]; then
+              # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短い。
+              if [ ! -e "$d" ] || [ "$f" -nt "$d" ] ||
+                { [ ! "$d" -nt "$f" ] && [ "$(stat -c %s "$f")" != "$(stat -c %s "$d")" ]; }; then
                 mkdir -p "$(dirname "$d")"
                 # cc-statusline は *.jsonl を読み、statusline-unlogged の古い *.tmp を消すので、
                 # どちらでもない名前で書いてから置き換える
