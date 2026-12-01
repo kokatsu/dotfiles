@@ -263,6 +263,10 @@ check
 assert '.feeds["Alpha & Beta"] | .last_seen_id == "a2" and .unread_count == 5 and .last_summarized_id == "a0" and .category == "News | Updates & More" and .url == "https://example.com/alpha?a=1&b=2|3"'
 assert '.feeds | has("Alpha &amp; Beta") | not'
 assert '.feeds["Pipes | Tabs\tHere"].last_seen_id == "n1"'
+jq '.feeds["Pipes | Tabs\tHere"].unread_count = 3' "$status_file" >"$test_dir/tmp"
+mv "$test_dir/tmp" "$status_file"
+FZF_DEFAULT_OPTS='--filter=Pipes' bash "$repo_root/bin/feed-watch" read
+assert '.feeds["Pipes | Tabs\tHere"].unread_count == 0 and .feeds["Alpha & Beta"].unread_count == 5'
 bash "$repo_root/bin/feed-watch" read '& Beta'
 check
 assert '.feeds["Alpha & Beta"] | .unread_count == 0 and .last_summarized_id == "a0"'
@@ -270,6 +274,16 @@ assert '.feeds["Alpha & Beta"] | .unread_count == 0 and .last_summarized_id == "
 # A broken second document must not publish a partial list and prune its feeds.
 cp "$status_file" "$test_dir/before-opml-failure"
 cp "$FEED_WATCH_OPML_DIR/feeds-extra.opml" "$test_dir/extra.opml"
+write_opml feeds-extra.opml <<XML
+<opml><body><outline text="Alpha &amp; Beta" xmlUrl="$extra"/></body></opml>
+XML
+for reader in feed-watch feed-summarize; do
+  if bash "$repo_root/bin/$reader" check 2>"$test_dir/duplicate-error"; then exit 1; fi
+  for detail in 'duplicate feed name "Alpha & Beta"' "$extra" "$alpha"; do
+    grep -Fq "$detail" "$test_dir/duplicate-error"
+  done
+  cmp "$status_file" "$test_dir/before-opml-failure"
+done
 printf '<opml><body><outline' >"$FEED_WATCH_OPML_DIR/feeds-extra.opml"
 if check; then exit 1; fi
 cmp "$status_file" "$test_dir/before-opml-failure"

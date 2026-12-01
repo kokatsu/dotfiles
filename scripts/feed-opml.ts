@@ -10,10 +10,12 @@ export interface OpmlFeed {
   htmlUrl: string;
 }
 
+class DuplicateFeedName extends Error {}
+
 export function parseOpml(input: string): OpmlFeed[] {
   const documents: unknown = JSON.parse(input);
   if (!Array.isArray(documents)) throw new Error('expected OPML documents');
-  const feeds: OpmlFeed[] = [];
+  const feeds = new Map<string, OpmlFeed>();
 
   function outlines(value: unknown, category: string): void {
     if (value === undefined) return;
@@ -31,8 +33,14 @@ export function parseOpml(input: string): OpmlFeed[] {
         ) {
           throw new Error('feed outline requires text and xmlUrl');
         }
+        const existing = feeds.get(name);
+        if (existing) {
+          throw new DuplicateFeedName(
+            `duplicate feed name "${name}": ${existing.xmlUrl} and ${xmlUrl}`,
+          );
+        }
         const htmlUrl = outline['+@htmlUrl'];
-        feeds.push({
+        feeds.set(name, {
           name,
           category,
           xmlUrl,
@@ -66,7 +74,7 @@ export function parseOpml(input: string): OpmlFeed[] {
     if (!body) throw new Error('invalid OPML body');
     outlines(body.outline, '');
   }
-  return feeds;
+  return [...feeds.values()];
 }
 
 // Persisted status keys can contain XML entities. Decode once, only when the
@@ -117,6 +125,6 @@ if (import.meta.main) {
     console.error(
       `parse-opml: ${error instanceof Error ? error.message : String(error)}`,
     );
-    process.exitCode = 1;
+    process.exitCode = error instanceof DuplicateFeedName ? 65 : 1;
   }
 }

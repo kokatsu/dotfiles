@@ -28,6 +28,11 @@ node "$repo_dir/scripts/require-node-main.ts"
 
 exec 8>"$STATUS_FILE.summarize.lock"
 feed_lock 8 "$STATUS_FILE.summarize.lock"
+entries=$(feed_opml_entries) || {
+  # 既存の GitHub 購読は OPML が読めなくても処理できるが、名前が衝突すると進捗を区別できない。
+  [[ $? -ne 65 ]] || exit 65
+  entries=null
+}
 # ロックを取れなかった実行が、実行中のブラウザを閉じないようにする。
 cleanup() {
   feed_run agent-browser --session feed-summarize close >/dev/null 2>&1 || true
@@ -35,5 +40,4 @@ cleanup() {
 trap cleanup EXIT
 
 umask 077
-entries=$(feed_opml_entries) || entries=null
 feed_run node "$repo_dir/scripts/feed-summarize.ts" "$STATUS_FILE" "$entries" "$@"

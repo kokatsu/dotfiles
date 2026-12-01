@@ -125,12 +125,12 @@ cmd_read() {
     fi
 
     local list
-    list=$(echo "$status" | jq -r '
+    list=$(jq -r '
       .feeds | to_entries
       | map(select(.value.unread_count > 0))
       | sort_by(-.value.unread_count)
-      | .[] | "\(.value.unread_count)\t\(.key)\t\(.value.category)"
-    ')
+      | .[] | (.key | @json) + "\t" + ([.value.unread_count, .key, .value.category] | @tsv)
+    ' <<<"$status")
 
     if [[ -z "$list" ]]; then
       echo "No unread feeds." >&2
@@ -138,14 +138,14 @@ cmd_read() {
     fi
 
     local selected
-    selected=$(echo "$list" | fzf -m \
-      --delimiter=$'\t' --with-nth=1,2,3 \
+    selected=$(fzf -m \
+      --delimiter=$'\t' --with-nth=2.. \
       --header='TAB: multi-select, Enter: mark as read' \
-      --prompt='read> ') || exit 0
+      --prompt='read> ' <<<"$list") || exit 0
 
     [[ -z "$selected" ]] && exit 0
 
-    names=$(printf '%s\n' "$selected" | cut -f2 | jq -R . | jq -s .)
+    names=$(printf '%s\n' "$selected" | cut -f1 | jq -s .)
   else
     local matched
     matched=$(echo "$status" | jq -r --arg t "$target" \
