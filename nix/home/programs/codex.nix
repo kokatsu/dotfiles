@@ -3,7 +3,6 @@
   lib,
   config,
   inputs,
-  validDotfilesDir,
   isDevcontainer,
   ...
 }: let
@@ -257,7 +256,7 @@ in {
           # rules は途中のディレクトリなので mv -T でも symlink を辿る。
           # 実体を確かめたディレクトリに移って相対パスで置き換え、後の差し替えに影響されないようにする
           RULES_TMP=$(${pkgs.coreutils}/bin/mktemp "$(dirname "$CODEX_DIR")/.codex-managed.rules.XXXXXX")
-          cat "${validDotfilesDir}/.config/codex/rules/managed.rules" > "$RULES_TMP"
+          cat "${../../../.config/codex/rules/managed.rules}" > "$RULES_TMP"
           chmod 644 "$RULES_TMP"
           (cd -P "$CODEX_DIR/rules" && [ "$(pwd -P)" = "$(cd -P "$CODEX_DIR" && pwd -P)/rules" ] &&
             ${pkgs.coreutils}/bin/mv -fT "$RULES_TMP" managed.rules) || {
