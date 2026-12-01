@@ -33,5 +33,7 @@ require('lazy').setup({
     require('plugins.ui.which-key'),
   },
   install = { colorscheme = { 'catppuccin-' .. palette.flavor() } },
+  -- Nix store files share an mtime, so same-size edits can reuse stale bytecode.
+  performance = { cache = { enabled = false } },
   checker = { enabled = true },
 })
