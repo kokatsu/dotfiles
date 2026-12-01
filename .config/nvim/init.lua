@@ -1,5 +1,7 @@
--- trust と shada は永続化し、LSP ログだけをユーザー専用の一時領域に置く。
-require('vim.lsp.log')._set_filename(vim.fs.joinpath(vim.fn.stdpath('run'), 'nvim-lsp.log'))
+local run_dir = vim.fn.stdpath('run')
+if vim.fn.isdirectory(run_dir) == 1 then
+  require('vim.lsp.log')._set_filename(vim.fs.joinpath(run_dir, 'nvim-lsp.log'))
+end
 
 require('config.lazy')
 require('config.options')
