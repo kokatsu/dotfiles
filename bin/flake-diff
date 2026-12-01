@@ -13,13 +13,11 @@ set -euo pipefail
 repo=$(dirname "$(dirname "$(readlink -f "$0")")")
 cd "$repo"
 
-outdated=$("$repo/bin/flake-outdated" -p)
+outdated=$("$repo/bin/flake-outdated" -p flake.lock "$@")
 overrides=()
 while IFS=$'\t' read -r name gh rev; do
   [[ -n $name ]] || continue
-  if (($# == 0)) || [[ " $* " == *" $name "* ]]; then
-    overrides+=(--override-input "$name" "github:$gh/$rev")
-  fi
+  overrides+=(--override-input "$name" "github:$gh/$rev")
 done <<<"$outdated"
 
 if ((${#overrides[@]} == 0)); then
