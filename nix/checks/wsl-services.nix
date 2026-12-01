@@ -51,6 +51,9 @@ in
       grep -Fx 'Restart=always' ${config.xdg.configFile."systemd/user/claude-otel.service".source}
       grep -Fx 'WantedBy=default.target' ${config.xdg.configFile."systemd/user/claude-otel.service".source}
       set -- ${lib.head config.systemd.user.services.claude-otel.Service.ExecStart}
-      "$1" ${../../tests/test-claude-otel.py} "$2"
+      mkdir -p tests scripts
+      cp ${../../tests/test-claude-otel.ts} tests/test-claude-otel.ts
+      ln -s "$2" scripts/claude-otel.ts
+      "$1" --test tests/test-claude-otel.ts
       touch "$out"
     ''
