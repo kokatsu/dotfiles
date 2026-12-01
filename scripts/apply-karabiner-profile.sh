@@ -17,8 +17,10 @@ else
   printf '%s\n' '{"global":{},"profiles":[{"name":"Default","selected":true}]}' >"$source"
 fi
 
-jq --slurpfile managed "$profile" '
-  (.profiles | map(.name) | index("Default")) as $index
+jq -s --slurpfile managed "$profile" '
+  if length == 1 and (.[0] | type == "object") then .[0]
+  else error("expected one Karabiner configuration object") end
+  | (.profiles | map(.name) | index("Default")) as $index
   | if $index == null then error("Karabiner Default profile not found")
     else .profiles[$index] += $managed[0] end
 ' "$source" >"$temporary"

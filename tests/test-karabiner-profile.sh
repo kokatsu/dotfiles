@@ -26,11 +26,13 @@ cp "$target" "$workdir/first.json"
 bash "$apply" "$profile" "$target"
 cmp "$target" "$workdir/first.json"
 
-echo '{"profiles":[{"name":"Other","selected":true}]}' >"$target"
-cp "$target" "$workdir/invalid.json"
-if bash "$apply" "$profile" "$target" 2>/dev/null; then
-  echo 'Expected missing Default profile to fail' >&2
-  exit 1
-fi
-cmp "$target" "$workdir/invalid.json"
+for invalid in '' '{"profiles":[{"name":"Other","selected":true}]}' "$(cat "$workdir/first.json" "$workdir/first.json")"; do
+  printf '%s' "$invalid" >"$target"
+  cp "$target" "$workdir/invalid.json"
+  if bash "$apply" "$profile" "$target" 2>/dev/null; then
+    echo 'Expected invalid Karabiner configuration to fail' >&2
+    exit 1
+  fi
+  cmp "$target" "$workdir/invalid.json"
+done
 echo 'Karabiner profile: initial setup, preserved settings, idempotence and failure passed'
