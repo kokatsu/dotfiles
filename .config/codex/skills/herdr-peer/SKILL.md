@@ -1,6 +1,6 @@
 ---
 name: herdr-peer
-description: Request research, implementation, or review from the opposite Claude or Codex agent in the same Herdr tab, with results saved to files, when the user requests cross-agent collaboration or invokes herdr-peer, and automatically to review the edits of a finished implementation task.
+description: Request research, implementation, or review from the opposite Claude agent in the same Herdr tab, with results saved to files, when the user explicitly invokes $herdr-peer.
 ---
 
 # Herdr Peer
@@ -13,7 +13,9 @@ Before acting, read the canonical skill completely:
 sed -n '1,240p' "${XDG_CONFIG_HOME:-$HOME/.config}/claude/skills/herdr-peer/SKILL.md"
 ```
 
-Follow its workflow and guardrails. Invoke only the installed `herdr-peer` command; never replace it with raw Herdr prompt or pane-input commands. Respect the active Codex sandbox and approval requirements. Resolve its references relative to the Claude skill directory. Explicit user instructions override skill workflow preferences; system and developer instructions remain authoritative.
+Codex requires an explicit `$herdr-peer` invocation. The canonical skill's automatic review rules apply to the Claude adapter.
+
+Follow the canonical skill's workflow and guardrails once invoked. Invoke only the installed `herdr-peer` command; never replace it with raw Herdr prompt or pane-input commands. Respect the active Codex sandbox and approval requirements. Resolve its references relative to the Claude skill directory. Explicit user instructions override skill workflow preferences; system and developer instructions remain authoritative.
 
 Select research, implementation, or review from the user's request; default to a read-only review when unspecified. Read the canonical skill's `references/tasks.md` and `references/transport.md` for request templates, saved results, execution handles, and timeout recovery. Implementation remains limited to the user's authorized scope.
 
