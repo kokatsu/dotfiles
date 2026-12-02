@@ -203,8 +203,9 @@ in {
                   matcher = "^Bash$";
                   hooks = [
                     {
-                      # Codex がブロックとして扱うのは exit 2 だけなので、無いときも 2 で終える。
+                      # Codex が stderr を拒否理由としてモデルに渡すのは exit 2 のときだけ。
                       command = "test -x '${config.home.profileDirectory}/bin/agent-guard' || { echo 'agent-guard not found; run home-manager switch' >&2; exit 2; }; exec '${config.home.profileDirectory}/bin/agent-guard' codex";
+                      onFailure = "block";
                       type = "command";
                     }
                   ];
