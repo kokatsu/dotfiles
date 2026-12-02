@@ -103,7 +103,6 @@ function command(
 }
 
 const branchArgs = ['branch', '--show-current'];
-const localBranchPrefix = 'refs/heads/';
 const gitInfo = cachedLookup(
   2_000,
   async (cwd: string, showChanges: boolean) => {
@@ -111,31 +110,11 @@ const gitInfo = cachedLookup(
     const branch = await gitOutput(...branchArgs);
     if (branch === undefined || !showChanges) return { branch };
 
-    const remotes =
-      (await gitOutput('remote'))?.split('\n').filter(Boolean) ?? [];
-    const refs = remotes
-      .toSorted((a, b) => Number(b === 'origin') - Number(a === 'origin'))
-      .map((remote) => `refs/remotes/${remote}/HEAD`);
-    refs.push('refs/heads/main', 'refs/heads/master');
-    let base: string | undefined;
-    let comparison: string | undefined;
-    for (const ref of refs) {
-      base = await gitOutput('merge-base', 'HEAD', ref);
-      if (!base) continue;
-      comparison = ref.startsWith(localBranchPrefix)
-        ? ref.slice(localBranchPrefix.length)
-        : ((await gitOutput('symbolic-ref', '--short', ref)) ??
-          ref.slice('refs/remotes/'.length));
-      break;
-    }
-    if (!base || !comparison) return { branch };
-
     const stats = await gitOutput(
       'diff',
       '--no-ext-diff',
       '--no-textconv',
       '--numstat',
-      base,
       'HEAD',
       '--',
     );
@@ -156,7 +135,7 @@ const gitInfo = cachedLookup(
     }
     return {
       branch,
-      changes: { added, removed, comparison, hasEntries: stats !== '' },
+      changes: { added, removed, hasEntries: stats !== '' },
     };
   },
 );
@@ -274,12 +253,11 @@ function render(state: Record<string, unknown>) {
             coloredText(`+${changes.added}`, 'branch-additions', 'green'),
             ' ',
             coloredText(`-${changes.removed}`, 'branch-deletions', 'red'),
-            coloredText(` vs ${changes.comparison}`, 'branch-changes'),
           ],
         } satisfies TextNode)
-      : `${
-          changes.hasEntries ? 'No line changes' : 'No committed changes'
-        } vs ${changes.comparison}`);
+      : changes.hasEntries
+        ? 'No line changes'
+        : 'No uncommitted changes');
   const inputTokens = number(total.total_input_tokens);
   const outputTokens = number(total.output_tokens);
   const tokens = (inputTokens ?? 0) + (outputTokens ?? 0);

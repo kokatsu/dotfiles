@@ -107,12 +107,8 @@
         "git-branch"
         "pull-request-number"
         "branch-changes"
-        "context-remaining"
         "context-used"
         "context-window-size"
-        # "used-tokens"
-        # "total-input-tokens"
-        # "total-output-tokens"
         "weekly-limit"
         "codex-version"
       ];
