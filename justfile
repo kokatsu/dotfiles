@@ -402,10 +402,15 @@ reliability-test:
 renovate-patterns-test:
     node tests/test-renovate-patterns.ts
 
-# Build karabiner.json from karabiner.ts
-karabiner-build: _node-deps
-    node karabiner-config/karabiner.ts
+# Apply the generated Default profile to karabiner.json
+karabiner-build:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    profile=$(mktemp)
+    trap 'rm -f "$profile"' EXIT
+    just karabiner-dry-run > "$profile"
+    bash scripts/apply-karabiner-profile.sh "$profile" "${XDG_CONFIG_HOME:-$HOME/.config}/karabiner/karabiner.json"
 
-# Dry-run karabiner.json generation (no write)
-karabiner-dry-run: _node-deps
-    node karabiner-config/karabiner.ts --dry-run
+# Print the generated Default profile
+karabiner-dry-run:
+    @nix eval --json --file karabiner-config/profile.nix

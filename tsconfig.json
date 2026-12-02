@@ -14,8 +14,7 @@
   "include": [
     "scripts/**/*.ts",
     "tests/**/*.ts",
-    ".config/pi/extensions/**/*.ts",
-    "karabiner-config/**/*.ts"
+    ".config/pi/extensions/**/*.ts"
   ],
   "exclude": [
     "scripts/fetch-deno-deps.ts",

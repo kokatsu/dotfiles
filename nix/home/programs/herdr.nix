@@ -195,7 +195,7 @@ in {
         move_tab_previous = "alt+shift+left";
         move_tab_next = "alt+shift+right";
         # macOS では Karabiner が物理 Ctrl を Cmd に入れ替えているため、
-        # karabiner.ts のターミナル向けルールで Cmd+Option+Shift+矢印 を Ctrl に戻している
+        # Karabiner のターミナル向けルールで Cmd+Option+Shift+矢印 を Ctrl に戻している
         resize_pane_left = "ctrl+shift+alt+left";
         resize_pane_down = "ctrl+shift+alt+down";
         resize_pane_up = "ctrl+shift+alt+up";

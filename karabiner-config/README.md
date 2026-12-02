@@ -1,22 +1,20 @@
 # Karabiner-Elements Configuration
 
-[karabiner.ts](https://github.com/evan-liu/karabiner.ts) を使用した
-Karabiner-Elements の設定管理。
+Karabiner-Elements の Default プロファイルを Nix で管理する。
 
 ## 使い方
 
-`karabiner.ts` を編集したら `home-manager switch` で
+`profile.nix` を編集したら `home-manager switch` で
 `~/.config/karabiner/karabiner.json` に反映される。
 
-Nix のビルド
-([nix/overlays/karabiner-config.nix](../nix/overlays/karabiner-config.nix)) が
-Node.js で Default プロファイルを生成し、activation script
-([nix/home/programs/karabiner.nix](../nix/home/programs/karabiner.nix) の
-`buildKarabinerConfig`) がそれを既存の JSON にマージする。
+[Nix のビルド](../nix/overlays/karabiner-config.nix)がプロファイルの JSON を生成し、
+[Home Manager の activation script](../nix/home/programs/karabiner.nix) が
+既存の設定にマージする。Karabiner の設定だけを反映する場合は
+`just karabiner-build` を実行する。
 
 ## ドライラン
 
-適用せずに生成 JSON を確認したい場合:
+適用せずに Default プロファイルへマージする JSON を確認する。
 
 ```bash
 just karabiner-dry-run
