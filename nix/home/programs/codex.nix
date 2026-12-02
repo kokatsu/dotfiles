@@ -52,10 +52,10 @@
             branch-changes = palette.subtext0.hex;
             branch-additions = palette.green.hex;
             branch-deletions = palette.red.hex;
-            context-remaining = palette.lavender.hex;
-            context-used = palette.lavender.hex;
             context-window-size = palette.subtext0.hex;
-            weekly-limit = palette.yellow.hex;
+            usage-low = palette.green.hex;
+            usage-medium = palette.yellow.hex;
+            usage-high = palette.red.hex;
             codex-version = palette.subtext0.hex;
           };
           CODEX_STATUSLINE_ICONS = builtins.toJSON {

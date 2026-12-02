@@ -185,11 +185,7 @@ function compactTokens(count: number) {
   return String(count);
 }
 
-function limitLabel(
-  account: Record<string, unknown>,
-  minutes: number,
-  label: string,
-) {
+function limitRemaining(account: Record<string, unknown>, minutes: number) {
   const limits = account.rate_limits;
   if (!Array.isArray(limits)) return;
   const snapshot = limits
@@ -204,7 +200,7 @@ function limitLabel(
   const usedPercent = number(window?.used_percent);
   if (usedPercent !== undefined) {
     const remaining = 100 - Math.min(100, Math.max(0, usedPercent));
-    return `${label} ${remaining.toFixed(0)}% left`;
+    return Number(remaining.toFixed(0));
   }
 }
 
@@ -238,6 +234,11 @@ function coloredText(
   };
 }
 
+function usageColor(usedPercent: number, redThreshold: number) {
+  if (usedPercent < 50) return 'usage-low';
+  return usedPercent < redThreshold ? 'usage-medium' : 'usage-high';
+}
+
 function render(state: Record<string, unknown>) {
   const configured = record(state.config).statusline_items;
   const items = Array.isArray(configured)
@@ -251,6 +252,8 @@ function render(state: Record<string, unknown>) {
   const total = record(usage.total);
   const used = number(context.used_percentage);
   const usedPercent = used === undefined ? undefined : Math.round(used);
+  const fiveHourRemaining = limitRemaining(account, 300);
+  const weeklyRemaining = limitRemaining(account, 10_080);
   const window = number(context.context_window_size);
   const cwd = string(record(thread.workspace).cwd);
   const showChanges = items.includes('branch-changes');
@@ -265,12 +268,15 @@ function render(state: Record<string, unknown>) {
   const changeLabel =
     changes &&
     (changes.added || changes.removed
-      ? [
-          coloredText(`+${changes.added}`, 'branch-additions', 'green'),
-          ' ',
-          coloredText(`-${changes.removed}`, 'branch-deletions', 'red'),
-          coloredText(` vs ${changes.comparison}`, 'branch-changes'),
-        ]
+      ? ({
+          type: 'text',
+          children: [
+            coloredText(`+${changes.added}`, 'branch-additions', 'green'),
+            ' ',
+            coloredText(`-${changes.removed}`, 'branch-deletions', 'red'),
+            coloredText(` vs ${changes.comparison}`, 'branch-changes'),
+          ],
+        } satisfies TextNode)
       : `${
           changes.hasEntries ? 'No line changes' : 'No committed changes'
         } vs ${changes.comparison}`);
@@ -285,7 +291,7 @@ function render(state: Record<string, unknown>) {
     .filter(Boolean)
     .join(' ');
 
-  const values: Record<string, string | TextNode['children'] | undefined> = {
+  const values: Record<string, string | TextNode | undefined> = {
     'model-with-reasoning': modelLabel,
     'current-dir': cwd ? displayPath(cwd) : undefined,
     'git-branch': info?.branch,
@@ -294,9 +300,17 @@ function render(state: Record<string, unknown>) {
     'context-remaining':
       usedPercent === undefined
         ? undefined
-        : `Context ${100 - usedPercent}% left`,
+        : coloredText(
+            `Context ${100 - usedPercent}% left`,
+            usageColor(usedPercent, 75),
+          ),
     'context-used':
-      usedPercent === undefined ? undefined : `Context ${usedPercent}% used`,
+      usedPercent === undefined
+        ? undefined
+        : coloredText(
+            `Context ${usedPercent}% used`,
+            usageColor(usedPercent, 75),
+          ),
     'context-window-size':
       window === undefined ? undefined : `${compactTokens(window)} window`,
     'used-tokens': tokens ? `${compactTokens(tokens)} used` : undefined,
@@ -308,8 +322,17 @@ function render(state: Record<string, unknown>) {
       outputTokens === undefined
         ? undefined
         : `${compactTokens(outputTokens)} out`,
-    'five-hour-limit': limitLabel(account, 300, '5h'),
-    'weekly-limit': limitLabel(account, 10_080, 'Weekly'),
+    'five-hour-limit':
+      fiveHourRemaining === undefined
+        ? undefined
+        : `5h ${fiveHourRemaining}% left`,
+    'weekly-limit':
+      weeklyRemaining === undefined
+        ? undefined
+        : coloredText(
+            `Weekly ${weeklyRemaining}% left`,
+            usageColor(100 - weeklyRemaining, 80),
+          ),
     'codex-version': string(record(state.app).cli_version),
   };
 
@@ -322,10 +345,12 @@ function render(state: Record<string, unknown>) {
     if (children.length) children.push('·');
     const icon = string(icons[item]);
     const prefix = icon ? `${icon} ` : '';
-    const text: TextNode =
+    const text =
       typeof value === 'string'
         ? coloredText(prefix + value, item)
-        : { type: 'text', children: prefix ? [prefix, ...value] : value };
+        : prefix
+          ? { ...value, children: [prefix, ...value.children] }
+          : value;
     children.push(
       item === 'pull-request-number' && pr
         ? { type: 'link', props: { href: pr.href }, children: [text] }
