@@ -589,6 +589,7 @@ test('Deno and Node select only the nearest workspace', function()
   local function check(name, markers, expected_deno, expected_node, shebang)
     local root = dir .. '/' .. name
     vim.fn.mkdir(root .. '/child/src', 'p')
+    local real_root = assert(vim.uv.fs_realpath(root))
     for _, marker in ipairs(markers) do
       vim.fn.writefile({ '{}' }, root .. '/' .. marker)
     end
@@ -599,7 +600,7 @@ test('Deno and Node select only the nearest workspace', function()
       server[1](buf, function(path)
         selected = path
       end)
-      assert(selected == (server[2] and root .. server[2]), name .. ': unexpected root ' .. tostring(selected))
+      assert(selected == (server[2] and real_root .. server[2]), name .. ': unexpected root ' .. tostring(selected))
     end
     vim.api.nvim_buf_delete(buf, { force = true })
   end
