@@ -723,9 +723,17 @@ if [[ ! -e "$test_dir/locked/s.jsonl" ]]; then
     expect_explained "pick: container log behind an unsearchable directory ($log)" "devcontainer のセッションの会話ログを取得できません"
   done
 fi
-# 祖先ごと未作成のログや、リンク先が未作成のログも同じ扱いにする
+# 祖先ごと未作成のログも同じ扱いにする
+missing_logs=("$test_dir/no-project/s.jsonl")
 ln -s no-project/s.jsonl "$test_dir/dangling.jsonl"
-for log in "$test_dir/no-project/s.jsonl" "$test_dir/dangling.jsonl"; do
+# devcontainer exec のモックはホストの stat を使う。macOS 標準の stat -L は
+# リンク先に到達できないとリンク自体の情報を返す。
+if ! stat -L -- "$test_dir/dangling.jsonl" >/dev/null 2>&1; then
+  missing_logs+=("$test_dir/dangling.jsonl")
+else
+  printf '%s\n' 'pick: skipping dangling log case because stat -L falls back to the symlink'
+fi
+for log in "${missing_logs[@]}"; do
   printf '%s\n' "$log" >"$container_ref/session"
   start_case <<<"$container_case"
   expect_explained "pick: container log not created yet ($log)" "セッションの会話ログが見つかりません"
