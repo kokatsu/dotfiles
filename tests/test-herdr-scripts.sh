@@ -442,7 +442,7 @@ respond() {
   esac
 }
 EOF
-expect_explained "pick: no agent" "Claude Code / Codex のペインではありません"
+expect_explained "pick: no agent" "Claude Code / Codex / Pi のペインではありません"
 expect_calls "pick: no agent" <<<"pane get p1"
 
 start_case <<'EOF'
@@ -514,8 +514,237 @@ respond() {
   esac
 }
 EOF
-FZF_PICK='c4\.jsonl|justfile' FZF_KEY=ctrl-y run_pick </dev/null
+FZF_PICK='^c4[[:space:]]|justfile' FZF_KEY=ctrl-y run_pick </dev/null
 [[ $(<"$test_dir/clipboard") == "$repo/justfile" ]]
+
+pi_log="$test_dir/pi session.jsonl"
+jq -cn --arg cwd "$repo" '
+  {type: "session", version: 3, cwd: $cwd},
+  {type: "message", message: {role: "user", content: [{type: "text", text: "src/tool.ts"}]}},
+  {type: "message", message: {role: "assistant", content: [
+    {type: "thinking", thinking: "src/thinking.ts"},
+    {type: "text", text: "src/a.ts:17"}]}}
+' >"$pi_log"
+[[ $(bash "$scripts/pick-agent-path.sh" --list pi "$pi_log") == "$(printf '%s\t17\tsrc/a.ts:17' "$repo/src/a.ts")" ]]
+
+start_case <<'EOF'
+respond() {
+  [[ $1 == "pane get p1" ]] || exit 9
+  jq -cn --arg path "$TEST_DIR/pi session.jsonl" '
+    {result: {pane: {agent: "pi", agent_session: {agent: "pi", kind: "path", value: $path}}}}'
+}
+EOF
+FZF_PICK='a\.ts' FZF_KEY=ctrl-y run_pick </dev/null
+[[ $(<"$test_dir/clipboard") == "$repo/src/a.ts:17" ]]
+
+# devcontainer のペインでは、ホストとコンテナで共有ワークスペースのパスが違う。
+# repo がホスト側、cws がコンテナ側のマウント先で、偽 devcontainer exec の中ではコンテナ側の
+# ファイルとして cws を見る。cws の下の overlay は別の場所 (stage) の bind mount、vol は volume で、
+# どちらもホストの repo の同名のファイルとは別物になる。link.ts は共有ディレクトリから
+# マウントの外 (outside) を指すリンク、h.ts はホスト側だけマウント元の外へ出るリンク。
+# cws-other は名前の先頭がマウント先と同じだけのマウント外のディレクトリ。
+# volume の元もホストに置き、ホストのパスが実在しても読み替えないことを確かめる。
+# read-configuration は Compose の構成と同じく workspaceMount を返さない
+real_test_dir=$(realpath "$test_dir")
+cws=$real_test_dir/cws
+mkdir -p "$cws/src" "$cws/overlay" "$cws/vol" "$cws/dist" "$cws-other" "$repo/overlay" "$repo/vol" "$repo/dist" \
+  "$test_dir/stage" "$test_dir/outside" "$test_dir/volume" \
+  "$test_dir/container-codex/sessions/2026/10/13"
+touch "$cws/src/a.ts" "$cws/overlay/x.ts" "$cws/vol/c.ts" "$cws/h.ts" "$cws-other/b.ts" \
+  "$repo/overlay/x.ts" "$repo/vol/c.ts" "$test_dir/stage/x.ts" "$test_dir/outside/l.ts" \
+  "$test_dir/volume/c.ts" "$cws/dist/build.js" "$repo/dist/build.js"
+ln -s "$real_test_dir/outside/l.ts" "$cws/link.ts"
+ln -s "$real_test_dir/outside/l.ts" "$repo/link.ts"
+ln -s "$real_test_dir/outside/l.ts" "$repo/h.ts"
+cat >"$test_dir/bin/devcontainer" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $2 == --workspace-folder && $3 == "$TEST_DIR/repo" ]]
+if [[ $1 == read-configuration ]]; then
+  jq -n --arg ws "$(realpath "$TEST_DIR")/cws" --arg cfg "$TEST_DIR/repo/.devcontainer/devcontainer.json" \
+    '{workspace: {workspaceFolder: $ws}, configuration: {configFilePath: {fsPath: $cfg}}}'
+  exit
+fi
+[[ $1 == exec && $4 == --container-id && $5 == dc1 ]]
+shift 5
+[[ $* == 'env DOTFILES_PICK_REALPATH=1 bash -s -- --codex-'* ||
+  $* == 'env DOTFILES_PICK_REALPATH=1 bash -s -- --container-paths '* ]]
+CODEX_HOME="$TEST_DIR/container-codex" exec "$@"
+EOF
+cat >"$test_dir/bin/docker" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+case "$*" in
+"ps -q --filter label=devcontainer.local_folder=$TEST_DIR/repo --filter label=devcontainer.config_file=$TEST_DIR/repo/.devcontainer/devcontainer.json")
+  [[ -n ${PICKER_TEST_LEGACY:-} ]] || printf 'dc1\ndc2\n'
+  ;;
+"ps --filter label=devcontainer.local_folder=$TEST_DIR/repo --format {{.ID}}\t{{.Label \"devcontainer.config_file\"}}")
+  if [[ $PICKER_TEST_LEGACY == other-first ]]; then
+    printf 'dc0\t/other/devcontainer.json\ndc1\t\n'
+  else
+    printf 'dc1\t\ndc0\t/other/devcontainer.json\n'
+  fi
+  ;;
+"inspect dc1")
+  case "${PICKER_TEST_MOUNTS:-}" in
+  none) printf '[{"Mounts":[]}]\n' && exit ;;
+  fail) exit 1 ;;
+  esac
+  jq -n --arg t "$TEST_DIR" --arg r "$(realpath "$TEST_DIR")" '[{Mounts: [
+    {Type: "bind", Source: "\($t)/repo", Destination: "\($r)/cws"},
+    {Type: "volume", Source: "\($t)/volume", Destination: "\($r)/cws/vol"},
+    {Type: "bind", Source: "\($t)/stage", Destination: "\($r)/cws/overlay"}],
+    HostConfig: {Tmpfs: {("\($r)/cws/dist"): ""}}}]'
+  ;;
+*) exit 9 ;;
+esac
+EOF
+chmod +x "$test_dir/bin/devcontainer" "$test_dir/bin/docker"
+
+container_text="src/a.ts:LINE と overlay/x.ts と vol/c.ts と dist/build.js と link.ts と h.ts と $cws-other/b.ts"
+jq -cn --arg cwd "$cws" --arg text "${container_text/LINE/3}" '
+  {type: "session_meta", payload: {id: "c1", cwd: $cwd}},
+  {type: "response_item", payload: {type: "message", role: "assistant", content: [
+    {type: "output_text", text: $text}]}}
+' >"$test_dir/container-codex/sessions/2026/10/13/rollout-2026-10-13T00-00-00-c1.jsonl"
+cp "$test_dir/codex/session_index.jsonl" "$test_dir/container-codex/"
+container_claude_log="$test_dir/container-claude.jsonl"
+jq -cn --arg cwd "$cws" --arg text "${container_text/LINE/12}" \
+  '{type: "assistant", cwd: $cwd, message: {content: [{type: "text", text: $text}]}}' >"$container_claude_log"
+container_pi_log="$test_dir/container-pi.jsonl"
+jq -cn --arg cwd "$cws" --arg text "${container_text/LINE/17}" '
+  {type: "session", version: 3, cwd: $cwd},
+  {type: "message", message: {role: "assistant", content: [{type: "text", text: $text}]}}
+' >"$container_pi_log"
+
+token=$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')
+container_ref="/tmp/herdr-path-picker-$token"
+mkdir -m 700 -- "$container_ref"
+trap 'if [[ -d "$test_dir/locked" ]]; then chmod u+x "$test_dir/locked"; fi
+  rm -rf -- "$test_dir" "$container_ref"' EXIT
+export PICKER_TEST_TOKEN=$token
+# dc-agent が報告した PID 4242 が、PICKER_TEST_FOREGROUND (既定 4242) の foreground にいるかで判定する
+container_case=$(
+  cat <<'EOF'
+respond() {
+  case "$1" in
+  "pane get p1")
+    jq -cn --arg agent "$PICKER_TEST_AGENT" --arg token "$PICKER_TEST_TOKEN" --arg cwd "$TEST_DIR/repo" '
+      {result: {pane: {agent: $agent, cwd: $cwd, terminal_title_stripped: "Open target thread",
+        tokens: {path_picker_session: $token, dc_agent_pid: "4242"}}}}'
+    ;;
+  "pane process-info --pane p1")
+    case "${PICKER_TEST_FOREGROUND:-4242}" in
+    fail) return 1 ;;
+    invalid) printf '{}\n'; return ;;
+    esac
+    jq -cn --argjson pid "${PICKER_TEST_FOREGROUND:-4242}" '
+      {result: {process_info: {foreground_processes: [{pid: $pid, name: "bash"}]}}}'
+    ;;
+  *) exit 9 ;;
+  esac
+}
+EOF
+)
+expect_copied() {
+  : >"$test_dir/clipboard"
+  FZF_PICK=$2 FZF_KEY=ctrl-y run_pick </dev/null
+  [[ $(<"$test_dir/clipboard") == "$3" ]] || {
+    printf 'pick: container %s %s\n--- expected\n%s\n--- actual\n%s\n' \
+      "$PICKER_TEST_AGENT" "$1" "$3" "$(<"$test_dir/clipboard")" >&2
+    exit 1
+  }
+}
+for agent in claude codex pi; do
+  export PICKER_TEST_AGENT=$agent
+  case "$agent" in
+  claude) line=12 && printf '%s\n' "$container_claude_log" >"$container_ref/session" ;;
+  codex) line=3 ;;
+  pi) line=17 && printf '%s\n' "$container_pi_log" >"$container_ref/session" ;;
+  esac
+  start_case <<<"$container_case"
+  expect_copied "shared path" 'a\.ts' "$repo/src/a.ts:$line"
+  expect_copied "bind mount over the workspace" 'x\.ts' "$test_dir/stage/x.ts"
+  expect_copied "label of a shared path" $'\t'"src/a\\.ts:$line\$" "$repo/src/a.ts:$line"
+  expect_copied "label of another bind mount" $'\t'"$test_dir/stage/x\\.ts\$" "$test_dir/stage/x.ts"
+  expect_copied "volume" 'c\.ts' "$cws/vol/c.ts"
+  expect_copied "link out of the mounts" 'link\.ts' "$real_test_dir/outside/l.ts"
+  expect_copied "host link out of the bind source" 'h\.ts' "$cws/h.ts"
+  expect_copied "path outside the mounts" 'b\.ts' "$cws-other/b.ts"
+done
+HOME=$test_dir/sta expect_copied "label beside a HOME prefix" $'\t'"$test_dir/stage/x\\.ts\$" "$test_dir/stage/x.ts"
+: >"$test_dir/calls.jsonl"
+FZF_PICK='c\.ts' expect_explained "pick: container volume" "ホストから開けないコンテナ内のパスです"
+expect_copied "tmpfs over the workspace" 'dist/build\.js' "$cws/dist/build.js"
+: >"$test_dir/calls.jsonl"
+FZF_PICK='dist/build\.js' expect_explained "pick: container tmpfs" "ホストから開けないコンテナ内のパスです"
+
+export PICKER_TEST_AGENT=claude
+printf '%s\n' "$container_claude_log" >"$container_ref/session"
+start_case <<<"$container_case"
+# マウントがなければ、どのパスもコンテナ内のパスとして出す
+PICKER_TEST_MOUNTS=none expect_copied "no mounts" 'a\.ts' "$cws/src/a.ts:12"
+# config_file ラベルのない古い形式のコンテナも探す。devcontainer exec と同じく先頭の候補だけを見て、
+# それが別の設定のコンテナ (dc0) なら後ろの候補は選ばない
+start_case <<<"$container_case"
+PICKER_TEST_LEGACY=1 expect_copied "legacy labels" 'a\.ts' "$repo/src/a.ts:12"
+start_case <<<"$container_case"
+PICKER_TEST_LEGACY=other-first expect_explained "pick: legacy labels behind another config" "devcontainer のコンテナが動いていません"
+start_case <<<"$container_case"
+PICKER_TEST_MOUNTS=fail expect_explained "pick: container inspect failure" "devcontainer のマウントを読めません"
+# dc-agent が SIGKILL で終わり、残ったトークンの PID が foreground にいなければホストのエージェントとして扱う
+start_case <<<"$container_case"
+PICKER_TEST_FOREGROUND=99 expect_explained "pick: stale dc-agent token" "セッションの会話ログが見つかりません"
+expect_calls "pick: stale dc-agent token" <<<"pane get p1
+pane process-info --pane p1"
+for failure in fail invalid; do
+  start_case <<<"$container_case"
+  PICKER_TEST_FOREGROUND=$failure expect_explained "pick: process-info $failure" "ペインのプロセス情報を取得できません"
+  expect_calls "pick: process-info $failure" <<<"pane get p1
+pane process-info --pane p1"
+done
+# SessionStart でまだ参照が書かれていない場合と、参照先のログが未作成の場合
+rm -- "$container_ref/session"
+start_case <<<"$container_case"
+expect_explained "pick: container log reference not registered yet" "セッションの会話ログが見つかりません"
+printf '%s\n' "$test_dir/not-yet.jsonl" >"$container_ref/session"
+start_case <<<"$container_case"
+expect_explained "pick: container log not created yet" "セッションの会話ログが見つかりません"
+# 親ディレクトリを探索できず見えないだけのログは、未作成ではなく取得の失敗にする。
+# root は権限を無視して読めるので、見えなくなったときだけ確かめる
+mkdir "$test_dir/locked"
+cp "$container_claude_log" "$test_dir/locked/s.jsonl"
+chmod a-x "$test_dir/locked"
+ln -s locked/s.jsonl "$test_dir/locked-link.jsonl"
+if [[ ! -e "$test_dir/locked/s.jsonl" ]]; then
+  for log in "$test_dir/locked/s.jsonl" "$test_dir/locked-link.jsonl"; do
+    printf '%s\n' "$log" >"$container_ref/session"
+    start_case <<<"$container_case"
+    expect_explained "pick: container log behind an unsearchable directory ($log)" "devcontainer のセッションの会話ログを取得できません"
+  done
+fi
+# 祖先ごと未作成のログや、リンク先が未作成のログも同じ扱いにする
+ln -s no-project/s.jsonl "$test_dir/dangling.jsonl"
+for log in "$test_dir/no-project/s.jsonl" "$test_dir/dangling.jsonl"; do
+  printf '%s\n' "$log" >"$container_ref/session"
+  start_case <<<"$container_case"
+  expect_explained "pick: container log not created yet ($log)" "セッションの会話ログが見つかりません"
+done
+mkfifo "$test_dir/fifo.jsonl"
+printf '%s\n' "$test_dir/fifo.jsonl" >"$container_ref/session"
+start_case <<<"$container_case"
+expect_explained "pick: container log is a FIFO" "devcontainer のセッションの会話ログを取得できません"
+mkdir "$test_dir/unreadable.jsonl"
+printf '%s\n' "$test_dir/unreadable.jsonl" >"$container_ref/session"
+start_case <<<"$container_case"
+expect_explained "pick: container log unreadable" "devcontainer のセッションの会話ログを取得できません" 2>/dev/null
+[[ $(bash "$scripts/pick-agent-path.sh" --preview "$repo/vol/c.ts" "" container) == *'コンテナ内のパス'* ]]
+# コンテナに jq がないことを、取得の失敗と区別できるよう stderr に出す
+mkdir "$test_dir/no-jq"
+no_jq_status=0
+no_jq_out=$(PATH="$test_dir/no-jq" "$BASH" "$scripts/pick-agent-path.sh" --container-paths claude "$token" 2>&1) ||
+  no_jq_status=$?
+[[ $no_jq_status == 3 && $no_jq_out == 'jq が見つかりません' ]]
 
 # 省略されたタイトルは前方一致で探す。同じタブに nvim がなければ herdr-nvim の
 # サイドバーで開き、新規タブは作らない
