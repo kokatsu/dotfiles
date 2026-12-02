@@ -229,9 +229,9 @@ in {
     pname = "upmd";
     version = "0.2.8";
     hashes = {
-      "aarch64-darwin" = "sha256-HpIBnGEUQudaLAHw06QNBpn8gDb4i+b8s1M+AIH8irc=";
-      "aarch64-linux" = "sha256-ITx3pgLTNihQj96pzEuy5iOAMOV1KLdIylE39wVC56A=";
-      "x86_64-linux" = "sha256-EBM216j0ZIo7+JTVY2h18d89IZcZ1HAJbFYuDPTWuao=";
+      "aarch64-darwin" = "sha256-q4F5qnKKV1WZnvrXxAQLnDi579a0MKAqHn/DwhLMKtE=";
+      "aarch64-linux" = "sha256-FxSMfu+aqWrszg+3nR3uxFmrRubshWYSbrTNOj9faGk=";
+      "x86_64-linux" = "sha256-m++yvQB+hCVgLBRPA5Mm3CqUoRcBmsoSyVm5uevJguo=";
     };
     platformMap = appleGnuPlatformMap;
     url = platform: "https://github.com/rezigned/upmd/releases/download/v${version}/upmd-${platform}.tar.xz";
