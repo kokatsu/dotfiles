@@ -227,7 +227,7 @@ in {
   # Renovate: datasource=github-releases depName=rezigned/upmd
   upmd = mkBinaryRelease rec {
     pname = "upmd";
-    version = "0.2.7";
+    version = "0.2.8";
     hashes = {
       "aarch64-darwin" = "sha256-HpIBnGEUQudaLAHw06QNBpn8gDb4i+b8s1M+AIH8irc=";
       "aarch64-linux" = "sha256-ITx3pgLTNihQj96pzEuy5iOAMOV1KLdIylE39wVC56A=";
