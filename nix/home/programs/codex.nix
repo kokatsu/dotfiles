@@ -61,7 +61,8 @@
           CODEX_STATUSLINE_ICONS = builtins.toJSON {
             model-with-reasoning = "🤖";
             current-dir = "📁";
-            context-remaining = "🧠";
+            git-branch = "🌿";
+            context-used = "🧠";
             weekly-limit = "📅";
           };
           XDG_CACHE_HOME = config.xdg.cacheHome;
