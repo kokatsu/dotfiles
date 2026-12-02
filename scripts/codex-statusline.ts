@@ -5,6 +5,12 @@ import { argv, env, stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
 
 const uri = 'ui://dotfiles-statusline/footer';
+const workspaceItems = new Set([
+  'current-dir',
+  'git-branch',
+  'pull-request-number',
+  'branch-changes',
+]);
 const tool = {
   name: 'statusline',
   title: 'Dotfiles status line',
@@ -209,7 +215,22 @@ function displayPath(cwd: string) {
     : cwd;
 }
 
-function coloredText(value: string, item: string, fallback = 'primary') {
+type TextNode = {
+  type: 'text';
+  props?: { color: string };
+  children: (string | TextNode)[];
+};
+
+type StatusLineItem =
+  | string
+  | TextNode
+  | { type: 'link'; props: { href: string }; children: TextNode[] };
+
+function coloredText(
+  value: string,
+  item: string,
+  fallback = 'primary',
+): TextNode {
   return {
     type: 'text',
     props: { color: string(colors[item]) ?? fallback },
@@ -264,10 +285,7 @@ function render(state: Record<string, unknown>) {
     .filter(Boolean)
     .join(' ');
 
-  const values: Record<
-    string,
-    string | (string | ReturnType<typeof coloredText>)[] | undefined
-  > = {
+  const values: Record<string, string | TextNode['children'] | undefined> = {
     'model-with-reasoning': modelLabel,
     'current-dir': cwd ? displayPath(cwd) : undefined,
     'git-branch': info?.branch,
@@ -295,14 +313,16 @@ function render(state: Record<string, unknown>) {
     'codex-version': string(record(state.app).cli_version),
   };
 
-  const children = [];
+  const left: StatusLineItem[] = [];
+  const right: StatusLineItem[] = [];
   for (const item of items) {
     const value = Object.hasOwn(values, item) ? values[item] : undefined;
     if (!value) continue;
+    const children = workspaceItems.has(item) ? left : right;
     if (children.length) children.push('·');
     const icon = string(icons[item]);
     const prefix = icon ? `${icon} ` : '';
-    const text =
+    const text: TextNode =
       typeof value === 'string'
         ? coloredText(prefix + value, item)
         : { type: 'text', children: prefix ? [prefix, ...value] : value };
@@ -312,8 +332,21 @@ function render(state: Record<string, unknown>) {
         : text,
     );
   }
-  return children.length
-    ? { type: 'row', props: { gap: 1, wrap: 'wrap' }, children }
+  const groups = [left, right].filter((children) => children.length);
+  return groups.length
+    ? {
+        type: 'row',
+        props: {
+          gap: 2,
+          wrap: 'wrap',
+          justify: left.length ? 'between' : 'end',
+        },
+        children: groups.map((children) => ({
+          type: 'row',
+          props: { gap: 1, wrap: 'wrap' },
+          children,
+        })),
+      }
     : null;
 }
 
