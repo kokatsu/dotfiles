@@ -153,11 +153,9 @@ deno-check:
 
 # List git-tracked shell scripts (shfmt -f detects them by extension or shebang)
 # 手書きのリストだと拡張子なしの bin/* や新規ディレクトリのスクリプトを取りこぼすため動的に列挙する。
-# 除外: *.zsh は shfmt/shellcheck 非対応 (lefthook の zsh-lint が `zsh -n` で見る)、
-# wezterm-integration.sh は WezTerm 由来の vendored ファイル。
+# *.zsh は zsh-lint で検査する。
 _sh-files:
-    @git ls-files -z | xargs -0 shfmt -f \
-      | grep -v -e '\.zsh$' -e '^\.config/zsh/wezterm-integration\.sh$'
+    @git ls-files -z | xargs -0 shfmt -f | grep -v '\.zsh$'
 
 # Lint shell scripts
 shellcheck:
@@ -308,7 +306,7 @@ pi-guard-test:
 pi-ai-writing-test:
     node --test .config/pi/extensions/ai-writing.test.ts
 
-# Verify update-hashes.ts rewrites each overlay hash in place, and the detect script against fixtures
+# Verify update-hashes.ts rewrites overlay hashes and detects updates against fixtures
 hash-patterns-test:
     node --test tests/test-hash-updates.ts
     bash tests/test-detect-hash-updates.sh

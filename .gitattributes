@@ -1,0 +1,7 @@
+tests/** -linguist-detectable
+**/*.test.ts -linguist-detectable
+**/*.test.tsx -linguist-detectable
+**/*_test.go -linguist-detectable
+
+.config/yazi/plugins/ansi-preview.yazi/** linguist-vendored
+.config/yazi/plugins/githead.yazi/** linguist-vendored

@@ -1,6 +1,3 @@
 {
-  "exclude": [
-    "\\.config/yazi/plugins/",
-    "\\.config/zsh/wezterm-integration\\.sh"
-  ]
+  "exclude": ["\\.config/yazi/plugins/"]
 }

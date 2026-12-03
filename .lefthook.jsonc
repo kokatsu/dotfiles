@@ -76,12 +76,10 @@
       },
       "shellcheck": {
         // 拡張子なしの bin/* も対象にするため glob ではなく shfmt -f (shebang 検出) で絞る
-        "exclude": [".config/zsh/wezterm-integration.sh"],
         "run": "echo {staged_files} | xargs shfmt -f | grep -v '\\.zsh$' | xargs -r shellcheck -x"
       },
       "shfmt": {
         // 拡張子なしの bin/* も対象にするため glob ではなく shfmt -f (shebang 検出) で絞る
-        "exclude": [".config/zsh/wezterm-integration.sh"],
         "run": "echo {staged_files} | xargs shfmt -f | grep -v '\\.zsh$' | xargs -r shfmt -w && git update-index --again"
       },
       "zsh-lint": {
@@ -201,12 +199,10 @@
       },
       "shellcheck": {
         // 拡張子なしの bin/* も対象にするため glob ではなく shfmt -f (shebang 検出) で絞る
-        "exclude": [".config/zsh/wezterm-integration.sh"],
         "run": "echo {push_files} | xargs shfmt -f | grep -v '\\.zsh$' | xargs -r shellcheck -x"
       },
       "shfmt": {
         // 拡張子なしの bin/* も対象にするため glob ではなく shfmt -f (shebang 検出) で絞る
-        "exclude": [".config/zsh/wezterm-integration.sh"],
         "run": "echo {push_files} | xargs shfmt -f | grep -v '\\.zsh$' | xargs -r shfmt -d"
       },
       "zsh-lint": {

@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# test-detect-hash-updates.sh — scripts/detect-hash-updates.sh を fixture で検証する。
+# scripts/update-hashes.ts の detect サブコマンドを fixture で検証する。
 # 実際の overlay を一時 Git リポジトリにコピーして base コミットを作り、作業ツリーを
 # 書き換えてから detect を走らせ、出力の has_* / version_* / packages を照合する。
 
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-detect="$repo_root/scripts/detect-hash-updates.sh"
 
 tmp=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "$tmp"' EXIT
@@ -33,7 +32,7 @@ git -C "$tmp" -c user.name=test -c user.email=test@example.com add -A
 git -C "$tmp" -c user.name=test -c user.email=test@example.com commit -q -m base
 
 run_detect() {
-  (cd "$tmp" && bash "$detect" main)
+  (cd "$tmp" && node "$repo_root/scripts/update-hashes.ts" detect "${1:-main}")
 }
 
 reset_tree() {
@@ -110,7 +109,7 @@ else
 fi
 reset_tree
 
-if (cd "$tmp" && bash "$detect" no-such-base) >/dev/null 2>&1; then
+if run_detect no-such-base >/dev/null 2>&1; then
   fail "invalid base should make detect fail"
 else
   pass "invalid base makes detect fail"

@@ -73,7 +73,7 @@ jobs:
       - name: Detect changed packages
         id: detect
         shell: bash
-        run: bash scripts/detect-hash-updates.sh "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/update-hashes.ts detect "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
 
       - name: Update package hashes
         id: update_prefetch

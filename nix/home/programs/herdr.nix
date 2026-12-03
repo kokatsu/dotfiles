@@ -200,6 +200,10 @@ in {
         resize_pane_down = "ctrl+shift+alt+down";
         resize_pane_up = "ctrl+shift+alt+up";
         resize_pane_right = "ctrl+shift+alt+right";
+        swap_pane_left = "prefix+shift+left";
+        swap_pane_down = "prefix+shift+down";
+        swap_pane_up = "prefix+shift+up";
+        swap_pane_right = "prefix+shift+right";
         # prefix+x は close-pane-confirm.sh (custom command) に譲る。
         # 無効化しないとデフォルトの close_pane が勝ち custom command 側が捨てられる
         close_pane = "";
@@ -285,30 +289,6 @@ in {
             command = "${scriptsDir}/three-pane-layout.sh full-right";
             description = "3ペイン作業レイアウト (右を全高)";
           }
-          {
-            key = "prefix+shift+left";
-            type = "shell";
-            command = "${scriptsDir}/swap-pane.sh left";
-            description = "ペインを左と入れ替え";
-          }
-          {
-            key = "prefix+shift+down";
-            type = "shell";
-            command = "${scriptsDir}/swap-pane.sh down";
-            description = "ペインを下と入れ替え";
-          }
-          {
-            key = "prefix+shift+up";
-            type = "shell";
-            command = "${scriptsDir}/swap-pane.sh up";
-            description = "ペインを上と入れ替え";
-          }
-          {
-            key = "prefix+shift+right";
-            type = "shell";
-            command = "${scriptsDir}/swap-pane.sh right";
-            description = "ペインを右と入れ替え";
-          }
           # キーは tmux の break-pane (prefix+!) から
           {
             key = "prefix+!";
@@ -341,7 +321,7 @@ in {
           {
             key = "prefix+alt+y";
             type = "popup";
-            command = "${scriptsDir}/yazi-pane.sh";
+            command = ''cd "''${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}" && exec yazi'';
             description = "Yazi";
             width = "90%";
             height = "90%";
@@ -373,7 +353,7 @@ in {
           {
             key = "prefix+l";
             type = "popup";
-            command = "${scriptsDir}/lazygit-pane.sh";
+            command = ''cd "''${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}" && exec lazygit'';
             description = "Lazygit";
             width = "90%";
             height = "90%";

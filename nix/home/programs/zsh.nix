@@ -75,7 +75,10 @@ in {
         };
         "${config.xdg.configHome}/zsh/darwin.zsh".source = ../../../.config/zsh/darwin.zsh;
         "${config.xdg.configHome}/zsh/linux.zsh".source = ../../../.config/zsh/linux.zsh;
-        "${config.xdg.configHome}/zsh/wezterm-integration.sh".source = ../../../.config/zsh/wezterm-integration.sh;
+        "${config.xdg.configHome}/zsh/wezterm-integration.sh".source = pkgs.fetchurl {
+          url = "https://raw.githubusercontent.com/wezterm/wezterm/50056b5fbe20d95b72a54a808ef8ab6b31504134/assets/shell-integration/wezterm.sh";
+          hash = "sha256-GQGDcxMHv04TEaFguHXi0dOoOX5VUR2He4XjTxPuuaw=";
+        };
 
         # $ZDOTDIR/.zshenv - Nix環境とZDOTDIR設定
         # ~/.zshenv は使用せず、$ZDOTDIR/.zshenv に全ての設定を集約

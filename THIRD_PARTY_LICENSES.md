@@ -44,11 +44,7 @@ SOFTWARE.
 
 ## WezTerm
 
-File vendored from [wez/wezterm](https://github.com/wez/wezterm):
-
-| Path | Upstream |
-| --- | --- |
-| `.config/zsh/wezterm-integration.sh` | [wez/wezterm `assets/shell-integration/wezterm.sh`](https://github.com/wez/wezterm/blob/main/assets/shell-integration/wezterm.sh) |
+Home Manager installs the [pinned WezTerm shell integration](https://github.com/wezterm/wezterm/blob/50056b5fbe20d95b72a54a808ef8ab6b31504134/assets/shell-integration/wezterm.sh) as `$ZDOTDIR/wezterm-integration.sh`.
 
 ```text
 MIT License
