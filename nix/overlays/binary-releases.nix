@@ -223,23 +223,4 @@ in {
       mainProgram = "deck-slides";
     };
   };
-
-  # Renovate: datasource=github-releases depName=rezigned/upmd
-  upmd = mkBinaryRelease rec {
-    pname = "upmd";
-    version = "0.2.8";
-    hashes = {
-      "aarch64-darwin" = "sha256-q4F5qnKKV1WZnvrXxAQLnDi579a0MKAqHn/DwhLMKtE=";
-      "aarch64-linux" = "sha256-FxSMfu+aqWrszg+3nR3uxFmrRubshWYSbrTNOj9faGk=";
-      "x86_64-linux" = "sha256-m++yvQB+hCVgLBRPA5Mm3CqUoRcBmsoSyVm5uevJguo=";
-    };
-    platformMap = appleGnuPlatformMap;
-    url = platform: "https://github.com/rezigned/upmd/releases/download/v${version}/upmd-${platform}.tar.xz";
-    format = "tar";
-    meta = {
-      description = "Run tasks and workflows from Markdown";
-      homepage = "https://github.com/rezigned/upmd";
-      license = "mit";
-    };
-  };
 }

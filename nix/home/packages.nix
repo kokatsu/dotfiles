@@ -67,8 +67,6 @@ in {
       entr # ファイル変更監視 → コマンド実行
       # https://github.com/funtoo/keychain
       keychain # SSH/GPG エージェント管理
-      # https://github.com/duckdb/duckdb
-      duckdb # OLAP DB
       # https://github.com/Wilfred/difftastic
       difftastic # 構文を理解する構造的 diff (tree-sitter ベース, difft)
       # https://github.com/bootandy/dust
@@ -107,8 +105,6 @@ in {
       termshot # ターミナルスクリーンショット (PNG)
       # https://gitlab.com/OldManProgrammer/unix-tree
       tree # ディレクトリツリー表示
-      # https://github.com/soimort/translate-shell
-      translate-shell # 多言語翻訳 CLI (trans)
       # https://github.com/sharkdp/vivid
       vivid # LS_COLORS ジェネレーター
       # https://infozip.sourceforge.net/UnZip.html
@@ -217,8 +213,6 @@ in {
       nixd # Nix LSP (補完強化)
       # https://github.com/supabase-community/postgres-language-server
       postgres-language-server # PostgreSQL LSP (nvim-lspconfig の postgres_lsp / kakehashi ブリッジ)
-      # https://github.com/sveltejs/language-tools
-      svelte-language-server # Svelte LSP
       # https://github.com/tailwindlabs/tailwindcss-intellisense
       tailwindcss-language-server # Tailwind CSS LSP
       # https://github.com/apple/pkl
@@ -263,8 +257,6 @@ in {
 
       # https://github.com/jdx/mise
       mise # タスクランナー + プロジェクトごとのツールバージョン管理
-      # https://github.com/rezigned/upmd
-      upmd # Markdown に書いたタスク・ワークフローの実行
 
       # https://github.com/biomejs/biome
       biome # Web ツールチェーン (formatter + linter)

@@ -11,13 +11,6 @@ vim.keymap.set('n', '<leader>D', function()
   require('utils.daily').open()
 end, { noremap = true, desc = 'Open today diary' })
 
-vim.keymap.set('n', '<leader>R', function()
-  require('utils.translate').translate_comment()
-end, { desc = 'Translate comment under cursor' })
-vim.keymap.set('v', '<leader>R', function()
-  require('utils.translate').translate_visual()
-end, { desc = 'Translate visual selection' })
-
 -- 現在の visual 選択の行範囲 (昇順) を返し、visual モードを抜ける
 local function visual_line_range()
   local line1, line2 = vim.fn.line('v'), vim.fn.line('.')
