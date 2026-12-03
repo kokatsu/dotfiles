@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# bin/ime-watch と bin/slack-watch が共有する、Windows 側の常駐の配備と起動停止。
+# bin/ime-watch が使う、Windows 側の常駐の配備と起動停止。
 # 呼び出し元は source の前に NAME、ASSEMBLY、DOTNET、CONFIRM_TIMEOUT を決める
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

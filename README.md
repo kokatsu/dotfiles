@@ -91,7 +91,7 @@ configuration on Windows.
 ├── scripts/           # CI and development scripts, helpers for bin/, and files embedded in Nix packages
 ├── tests/             # Tests run by just and Nix, shared test helpers, and fixtures
 ├── tools/             # Sources of tools built in this repository (packaged by nix/overlays/)
-├── windows/           # Windows-side listeners driven from WSL (IME and Slack notification watchers)
+├── windows/           # Windows-side listeners driven from WSL (IME watcher)
 ├── karabiner-config/  # Karabiner-Elements rules written in Nix
 └── .config/           # Dotfile sources linked by Home Manager
     ├── zsh/           # Zsh shell configuration

@@ -1,23 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# bin/ime-watch と bin/slack-watch の install が、失敗しても旧版を失わないことを、
+# bin/ime-watch の install が、失敗しても旧版を失わないことを、
 # 偽の dotnet、cmd.exe、reg.exe、tasklist.exe、wslpath で確かめる。
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 test_root=$(mktemp -d)
 ime_pid=''
-slack_pid=''
 cleanup() {
-  local pid log
+  local log
   trap '' INT TERM
-  for pid in "$ime_pid" "$slack_pid"; do
-    if [[ -n "$pid" ]]; then kill -TERM -- "-$pid" 2>/dev/null || true; fi
-  done
-  for pid in "$ime_pid" "$slack_pid"; do
-    if [[ -n "$pid" ]]; then wait "$pid" 2>/dev/null || true; fi
-  done
-  if [[ -n "$ime_pid$slack_pid" ]]; then
+  if [[ -n "$ime_pid" ]]; then
+    kill -TERM -- "-$ime_pid" 2>/dev/null || true
+    wait "$ime_pid" 2>/dev/null || true
     for log in "$test_root"/*.log; do
       if [[ -f "$log" ]]; then cat "$log" >&2; fi
     done
@@ -35,8 +30,7 @@ mkdir -p "$bin"
 REAL_MV=$(command -v mv)
 REAL_SLEEP=$(command -v sleep)
 export REAL_MV REAL_SLEEP
-export IME_WATCH_DOTNET="$bin/dotnet" SLACK_WATCH_DOTNET="$bin/dotnet"
-export SLACK_WATCH_INTERVAL=1
+export IME_WATCH_DOTNET="$bin/dotnet"
 export WINDOWS_WATCH_CMD_EXE="$bin/cmd.exe"
 export WINDOWS_WATCH_REG_EXE="$bin/reg.exe"
 export WINDOWS_WATCH_TASKLIST_EXE="$bin/tasklist.exe"
@@ -382,15 +376,13 @@ test_watcher() {
   ((failures == 0))
 }
 
-# Defer shutdown until both group IDs are known, even if interrupted during launch.
+# Defer shutdown until the group ID is known, even if interrupted during launch.
 interrupted=0
 trap 'interrupted=130' INT
 trap 'interrupted=143' TERM
 set -m
 test_watcher ime-watch ImeWatch >"$test_root/ime.log" &
 ime_pid=$!
-test_watcher slack-watch SlackWatch >"$test_root/slack.log" &
-slack_pid=$!
 set +m
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -398,8 +390,6 @@ trap 'exit 143' TERM
 result=0
 wait "$ime_pid" || result=1
 ime_pid=''
-wait "$slack_pid" || result=1
-slack_pid=''
-cat "$test_root/ime.log" "$test_root/slack.log"
+cat "$test_root/ime.log"
 ((result == 0)) || exit 1
 echo "windows-watch install tests passed"

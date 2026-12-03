@@ -12,7 +12,7 @@ Nix + Home Manager (with Flakes) で macOS/Linux のシェル・ツール設定�
 - `scripts/` は CI・開発用の補助スクリプト、`bin/` が使う実装、および Nix パッケージに組み込むファイル
 - `tests/` は `just` や Nix が実行するテストと共通ヘルパー・検証データ
 - `tools/` はこのリポジトリでビルドする自作ツールのソース (`nix/overlays/` がパッケージ化する)
-- `windows/` は WSL から操作する Windows 側の常駐ツール (IME と Slack 通知の監視) のソース
+- `windows/` は WSL から操作する Windows 側の常駐ツール (IME の監視) のソース
 - `.codex/rules/*.rules` はこのリポジトリ専用の Codex コマンド承認ルール
 
 ## Apply Changes

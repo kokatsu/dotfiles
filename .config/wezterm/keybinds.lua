@@ -192,30 +192,6 @@ local function request_ime_off(pane)
 end
 
 local windows_specific_keys = {
-  -- `Ctrl + Shift + u` で Slack の未読バッジをクリアする。
-  -- 常駐リスナー (windows/slack-watch) がこのマーカーを見つけて通知センターから
-  -- Slack のトーストを消すので、Windows の通知センター側も同時に空になる
-  {
-    key = 'U',
-    mods = 'CTRL',
-    action = wezterm.action_callback(function()
-      local userprofile = os.getenv('USERPROFILE')
-      if not userprofile then
-        return
-      end
-
-      local dir = userprofile .. '\\.cache\\slack-watch\\'
-      local tmp = dir .. 'clear.request.tmp'
-      local file = io.open(tmp, 'w')
-      if not file then
-        return
-      end
-
-      file:close()
-      -- 常駐はファイル監視で即座に反応する。書き込み途中を消されないよう rename で置く
-      os.rename(tmp, dir .. 'clear.request')
-    end),
-  },
   -- `Ctrl + Space` (herdr prefix) で日本語 IME をオフにしてから prefix を送る。
   -- herdr の switch_ascii_input_source_in_prefix は WSL 内の Linux プロセスからは
   -- Windows の IME に届かないため、Windows 側で動く WezTerm が代行する。
