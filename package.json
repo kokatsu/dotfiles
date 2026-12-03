@@ -1,9 +1,0 @@
-{
-  "name": "dotfiles",
-  "version": "1.0.0",
-  "private": true,
-  "devDependencies": {
-    "@types/node": "^24.0.0"
-  },
-  "type": "module"
-}

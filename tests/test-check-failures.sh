@@ -20,12 +20,16 @@ if [[ "$PWD $*" == *"$DENO_FAIL_TARGET"* ]]; then
   exit 23
 fi
 MOCK
-for tool in npm tsc; do
+for tool in nix tsc; do
   cat >"$test_dir/$tool" <<'MOCK'
 #!/usr/bin/env bash
 tool=${0##*/}
 echo "$tool" >>"$TYPE_CHECK_TRACE"
-[[ $tool != "$FAIL_TOOL" ]]
+[[ $tool != "$FAIL_TOOL" ]] || exit 23
+case "$tool" in
+nix) printf '%s\n' /nix/store/mock-node-types ;;
+tsc) [[ "$*" == '-p tsconfig.json --typeRoots /nix/store/mock-node-types/node_modules/@types' ]] ;;
+esac
 MOCK
   chmod +x "$test_dir/$tool"
 done
@@ -54,13 +58,16 @@ for recipe in lua-lint deno-lint deno-fmt-check deno-check; do
     exit 1
   fi
 done
-# npm ci must succeed before tsc runs. Deno must run after either Node failure.
-for tool in npm tsc; do
+# Nix must supply the types before tsc runs. Deno must run after either Node failure.
+trace="$test_dir/type-check.trace"
+TYPE_CHECK_TRACE="$trace" FAIL_TOOL='' just type-check >"$test_dir/output" 2>&1
+printf '%s\n' nix tsc deno | diff - "$trace"
+for tool in nix tsc; do
   trace="$test_dir/$tool.trace"
   if TYPE_CHECK_TRACE="$trace" FAIL_TOOL="$tool" just type-check >"$test_dir/output" 2>&1; then
     unexpected_success "$LINENO"
   fi
-  expected=(npm)
+  expected=(nix)
   if [[ $tool == tsc ]]; then expected+=(tsc); fi
   expected+=(deno)
   printf '%s\n' "${expected[@]}" | diff - "$trace"

@@ -137,14 +137,19 @@ deno-lint:
 # Claude mods use types supplied by the host and run through mods-test.
 type-check: (_run-all "node-check deno-check")
 
-node-check: _node-deps
-    tsc -p tsconfig.json
+node-check:
+    type_package=$(nix build --no-link --print-out-paths .#node-types) && \
+        tsc -p tsconfig.json --typeRoots "$type_package/node_modules/@types"
+
+# Editors read tsconfig.json alone and miss node-check's --typeRoots.
+# A plain symlink is not a GC root, so rerun this after garbage collection.
+link-node-types:
+    test ! -e node_modules -o -L node_modules || { echo "node_modules exists and is not a symlink" >&2; exit 1; }
+    type_package=$(nix build --no-link --print-out-paths .#node-types) && \
+        ln -sfn "$type_package/node_modules" node_modules
 
 deno-check:
     deno check --no-config --no-lock --node-modules-dir=none {{ deno_files }}
-
-_node-deps:
-    npm ci --include=dev --ignore-scripts --no-audit --no-fund --prefer-offline >&2
 
 # List git-tracked shell scripts (shfmt -f detects them by extension or shebang)
 # 手書きのリストだと拡張子なしの bin/* や新規ディレクトリのスクリプトを取りこぼすため動的に列挙する。

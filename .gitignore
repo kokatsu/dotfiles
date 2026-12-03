@@ -20,6 +20,8 @@ logs
 
 # Nix npm package build artifacts (nix/npm-locks/*/node_modules)
 node_modules/
+# `just link-node-types` creates a symlink, which `node_modules/` does not match
+/node_modules
 
 # Local-only overrides (lefthook / gitleaks)
 /.lefthook-local.jsonc

@@ -384,6 +384,27 @@
         darwin = (mkDarwinConfig "ci").system;
       });
 
+    packages = forAllSystems (system: let
+      pkgs = devPkgs.${system};
+      # Renovate は追わないので手で上げる。@types/node を上げたら、その
+      # package.json が要求する undici-types の範囲に合わせて下も見直す
+      nodeTypes = pkgs.fetchurl {
+        url = "https://registry.npmjs.org/@types/node/-/node-24.19.2.tgz";
+        hash = "sha512-93d49wCWJkCyN87MxLpNN6KXPCwFw7bVUg79mGUV1OS40JGWwVCr8n61DXCSqz7CV6/VfPkb7xec7uP2M+QHWQ==";
+      };
+      undiciTypes = pkgs.fetchurl {
+        url = "https://registry.npmjs.org/undici-types/-/undici-types-7.24.6.tgz";
+        hash = "sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==";
+      };
+    in {
+      node-types = pkgs.runCommand "dotfiles-node-types" {} ''
+        modules=$out/node_modules
+        mkdir -p "$modules/@types/node" "$modules/undici-types"
+        tar -xzf ${nodeTypes} --strip-components=1 -C "$modules/@types/node"
+        tar -xzf ${undiciTypes} --strip-components=1 -C "$modules/undici-types"
+      '';
+    });
+
     devShells = forAllSystems (system: let
       pkgs = devPkgs.${system};
     in {
