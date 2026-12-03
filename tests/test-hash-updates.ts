@@ -465,7 +465,6 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
     for (const name of [
       'cssmodules-language-server',
       'textlint-rule-preset-ai-writing',
-      'mermaid-ascii',
     ]) {
       const pkg = packages.find((pkg) => pkg.name === name);
       ok(pkg, name);
@@ -488,10 +487,6 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
       section(source, 'cssmodules-language-server').match(
         /sha256-[A-Za-z0-9+/]{43}=/g,
       ),
-      [newHash, newHash],
-    );
-    equal(
-      section(source, 'mermaid-ascii').match(/sha256-[A-Za-z0-9+/]{43}=/g),
       [newHash, newHash],
     );
     for (const name of goModules) {
@@ -523,16 +518,6 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
         'v9.9.9',
         'https://github.com/antonk52/cssmodules-language-server.git',
       ],
-    );
-    equal(
-      calls.some(
-        (c) =>
-          c.command === 'nix-prefetch-url' &&
-          c.args.includes('--unpack') &&
-          c.args.at(-1) ===
-            'https://github.com/AlexanderGrooff/mermaid-ascii/archive/refs/tags/9.9.9.tar.gz',
-      ),
-      true,
     );
     const updatedVendor = await readFile(vendorFile, 'utf8');
     await rejects(

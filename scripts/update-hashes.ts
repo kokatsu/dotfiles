@@ -249,48 +249,37 @@ export async function update(
         );
       } else {
         const hash = await prefetch(
-          `https://github.com/${pkg.repository}/archive/refs/tags/${pkg.tagPrefix}${current}.tar.gz`,
+          `https://github.com/${pkg.repository}/archive/refs/tags/v${current}.tar.gz`,
           true,
           runCommand,
         );
         await change(pkg.file, pkg.name, { hash });
-        if (pkg.kind === 'source-npm') {
-          await checked(runCommand, 'git', [
-            'clone',
-            '--depth',
-            '1',
-            '--branch',
-            `${pkg.tagPrefix}${current}`,
-            `https://github.com/${pkg.repository}.git`,
-            directory,
-          ]);
-          await checked(
-            runCommand,
-            'npm',
-            ['install', '--package-lock-only', '--ignore-scripts'],
-            directory,
-          );
-          const npmDepsHash = sri(
-            await checked(runCommand, 'nix', [
-              'run',
-              '--inputs-from',
-              root,
-              'nixpkgs#prefetch-npm-deps',
-              '--',
-              `${directory}/package-lock.json`,
-            ]),
-          );
-          await change(pkg.file, pkg.name, { npmDepsHash });
-        } else {
-          await change(pkg.file, pkg.name, {
-            vendorHash: await vendorHash(
-              pkg.file,
-              pkg.name,
-              await read(pkg.file),
-              runCommand,
-            ),
-          });
-        }
+        await checked(runCommand, 'git', [
+          'clone',
+          '--depth',
+          '1',
+          '--branch',
+          `v${current}`,
+          `https://github.com/${pkg.repository}.git`,
+          directory,
+        ]);
+        await checked(
+          runCommand,
+          'npm',
+          ['install', '--package-lock-only', '--ignore-scripts'],
+          directory,
+        );
+        const npmDepsHash = sri(
+          await checked(runCommand, 'nix', [
+            'run',
+            '--inputs-from',
+            root,
+            'nixpkgs#prefetch-npm-deps',
+            '--',
+            `${directory}/package-lock.json`,
+          ]),
+        );
+        await change(pkg.file, pkg.name, { npmDepsHash });
       }
     }
     for (const name of goModules) {

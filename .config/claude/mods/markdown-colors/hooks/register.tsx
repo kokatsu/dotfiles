@@ -264,8 +264,8 @@ export const register: Register = (on) => {
       </Text>
     );
 
-    // Same layout as mermaid-ascii: only the first block carries the bullet,
-    // so later blocks take its width as padding.
+    // Only the first block carries the bullet, so later blocks take its
+    // width as padding.
     const drawn = await Promise.all(
       parts.map(async (p, i) => {
         const isFirst = e.props.isFirstOfReply && i === 0;
