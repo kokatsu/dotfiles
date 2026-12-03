@@ -68,7 +68,6 @@ local languages = {
   'markdown',
   'markdown_inline',
   'mermaid',
-  'moonbit',
   'nix',
   'pascal',
   'perl',

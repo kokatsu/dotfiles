@@ -61,20 +61,10 @@
       ln -s ${tmuxGrammar}/parser "$out/parser/tmux.so"
       ln -s ${inputs.tmux-grammar}/queries "$out/queries/tmux"
     '';
-    moonbitGrammar = prev.tree-sitter.buildGrammar {
-      language = "moonbit";
-      version = "0.1.0";
-      src = inputs.moonbit-grammar;
-    };
-    moonbit = prev.runCommand "moonbit-neovim-grammar" {} ''
-      mkdir -p "$out/parser" "$out/queries"
-      ln -s ${moonbitGrammar}/parser "$out/parser/moonbit.so"
-      ln -s ${inputs.moonbit-grammar}/queries "$out/queries/moonbit"
-    '';
   in {
     treesitter-nvim = prev.symlinkJoin {
       name = "nvim-treesitter-with-grammars";
-      paths = [treesitter moonbit] ++ treesitter.dependencies;
+      paths = [treesitter] ++ treesitter.dependencies;
     };
     kakehashi-grammars = prev.symlinkJoin {
       name = "kakehashi-grammars";

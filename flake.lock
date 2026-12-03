@@ -168,44 +168,6 @@
         "type": "github"
       }
     },
-    "moonbit-grammar": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1794983934,
-        "narHash": "sha256-z912UtIX8619N3rVlX0xhCv3vB0M+xc+e+pgn9UUyGU=",
-        "owner": "moonbitlang",
-        "repo": "tree-sitter-moonbit",
-        "rev": "dd8c9ebab659cf5cd039342704e42aca88b2b34a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "moonbitlang",
-        "ref": "main",
-        "repo": "tree-sitter-moonbit",
-        "type": "github"
-      }
-    },
-    "moonbit-overlay": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "treefmt-nix": "treefmt-nix"
-      },
-      "locked": {
-        "lastModified": 1796041912,
-        "narHash": "sha256-0doWcDrZuu1K2rao0UoXa4mHzMMxcejB2LlD0CqlmfE=",
-        "owner": "moonbit-community",
-        "repo": "moonbit-overlay",
-        "rev": "be597cf50087d0a530b1b8eb10afa97d578d7fa2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "moonbit-community",
-        "repo": "moonbit-overlay",
-        "type": "github"
-      }
-    },
     "naersk": {
       "flake": false,
       "locked": {
@@ -322,8 +284,6 @@
         "home-manager": "home-manager",
         "latuicon": "latuicon",
         "lazy-nvim": "lazy-nvim",
-        "moonbit-grammar": "moonbit-grammar",
-        "moonbit-overlay": "moonbit-overlay",
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs_2",
@@ -374,27 +334,6 @@
       "original": {
         "owner": "Freed-Wu",
         "repo": "tree-sitter-tmux",
-        "type": "github"
-      }
-    },
-    "treefmt-nix": {
-      "inputs": {
-        "nixpkgs": [
-          "moonbit-overlay",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795894162,
-        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
-        "owner": "numtide",
-        "repo": "treefmt-nix",
-        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "treefmt-nix",
         "type": "github"
       }
     },

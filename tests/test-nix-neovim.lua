@@ -100,7 +100,6 @@ for _, language in ipairs({
   'vue',
   'yaml',
   'pkl',
-  'moonbit',
 }) do
   assert(vim.treesitter.language.add(language), 'missing parser: ' .. language)
   local parser = vim.treesitter.get_string_parser('', language)

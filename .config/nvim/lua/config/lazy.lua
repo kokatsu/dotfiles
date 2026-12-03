@@ -20,7 +20,6 @@ require('lazy').setup({
     require('plugins.lang.lazydev'),
     require('plugins.ui.lualine'),
     require('plugins.editor.mini'),
-    require('plugins.lang.moonbit'),
     require('plugins.ui.noice'),
     require('plugins.editor.nvim-autopairs'),
     require('plugins.lang.nvim-lspconfig'),

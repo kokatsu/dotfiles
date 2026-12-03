@@ -74,15 +74,6 @@
       flake = false;
     };
 
-    # MoonBit ツールチェーン (公式 nixpkgs 未収録のためコミュニティ overlay を使用)
-    # https://github.com/moonbit-community/moonbit-overlay
-    # overlay 自体は master 追従 (パッケージング修正を取り込む) だが、
-    # MoonBit のバージョンは nix/home/packages.nix の属性パスでピン留めする
-    moonbit-overlay = {
-      url = "github:moonbit-community/moonbit-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -124,10 +115,6 @@
     };
     lazy-nvim = {
       url = "github:folke/lazy.nvim/main";
-      flake = false;
-    };
-    moonbit-grammar = {
-      url = "github:moonbitlang/tree-sitter-moonbit/main";
       flake = false;
     };
     tmux-grammar = {
@@ -206,12 +193,7 @@
         ];
       });
 
-    commonOverlays =
-      [
-        # upstream overlay (pkgs.moonbit-bin.* を生やす)
-        inputs.moonbit-overlay.overlays.default
-      ]
-      ++ builtins.attrValues customOverlays;
+    commonOverlays = builtins.attrValues customOverlays;
 
     # Home Manager 構成の共通ビルダー (CI と実ユーザーの両方が使う)。
     # system は必ず引数で受け取り、内部で builtins.currentSystem を参照しない。
@@ -313,7 +295,7 @@
     # 新しい binary ツールを追加しても、ここと CI の編集は不要 (overlay 定義だけで完結)。
     hashUpdateManifest = let
       # binary-releases.nix の overlay 群は nixpkgs (prev) のみに依存し相互依存も
-      # ないため、moonbit-overlay 等の input を巻き込まず最小構成で評価できる。
+      # ないため、他の input を巻き込まず最小構成で評価できる。
       binaryReleaseOverlays = import ./nix/overlays/binary-releases.nix;
       manifestPkgs = import nixpkgs {
         system = "x86_64-linux";

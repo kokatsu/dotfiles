@@ -263,13 +263,6 @@ in {
 
       agent-hooks # Claude Code / Codex のフック: agent-guard, report-agent-session (tools/agent-hooks)
     ]
-    ++ lib.optionals (builtins.elem system ["x86_64-linux" "aarch64-darwin"]) [
-      # https://github.com/moonbit-community/moonbit-overlay
-      # overlay は Linux ARM に未対応。0.10.0 未満の版も公開しない。
-      # 更新時は overlay の versions/toolchains/ から版を選び、ここの属性名を差し替える。
-      # 必要なら `nix flake update moonbit-overlay` で overlay 側も追従させる。
-      moonbit-bin."v0.10.14+7d59c7ec9+914d7da"
-    ]
     ++ lib.optionals (!isCI) [
       # CI ではスキップ (ビルド時間短縮)
 
