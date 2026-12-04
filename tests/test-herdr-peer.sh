@@ -42,7 +42,7 @@ sent_already() {
 
 session_id() {
   case $FAKE_SCENARIO in
-  stable | marker-ok | marker-sidebar | marker-suffix | marker-missing | marker-late | blocked-peer | read-fail | settle-reset | budget-spent | \
+  stable | marker-ok | marker-busy | marker-second | marker-then-blocked | marker-sidebar | marker-suffix | marker-missing | marker-late | blocked-peer | read-fail | settle-reset | budget-spent | \
     prompt-stalled | prompt-timeout | prompt-error-other | prompt-error-garbage | kind-changed-after-send)
     printf '%s\n' '"stable-session"'
     ;;
@@ -99,6 +99,17 @@ agent_status_value() {
       # Post-answer hook keeps the peer working for a while, so the settle loop
       # cannot start counting immediately.
       ((count > 4)) && printf 'idle\n' || printf 'working\n'
+    else
+      printf 'idle\n'
+    fi
+    ;;
+  marker-then-blocked)
+    [[ -f $FAKE_STATE/read-count ]] && printf 'blocked\n' || printf 'idle\n'
+    ;;
+  marker-busy)
+    if sent_already; then
+      bump status-count >/dev/null
+      printf 'working\n'
     else
       printf 'idle\n'
     fi
@@ -217,9 +228,12 @@ case "$1 $2" in
     printf 'fake read failure\n' >&2
     exit 3
     ;;
-  marker-ok | settle-reset | budget-spent | prompt-stalled | prompt-timeout | \
+  marker-ok | marker-busy | marker-then-blocked | settle-reset | budget-spent | prompt-stalled | prompt-timeout | \
     replaced-after-send | cleared-after-send | kind-changed-after-send | no-session)
     printf '%s\n' "$marker"
+    ;;
+  marker-second)
+    ((read_count < 2)) || printf '%s\n' "$marker"
     ;;
   marker-late)
     count=$read_count
@@ -249,7 +263,9 @@ chmod +x "$test_dir/bin/herdr"
 
 cat >"$test_dir/bin/sleep" <<'EOF'
 #!/usr/bin/env bash
-exit 0
+count=0
+[[ ! -f $FAKE_STATE/sleep-count ]] || read -r count <"$FAKE_STATE/sleep-count"
+printf '%s\n' "$((count + 1))" >"$FAKE_STATE/sleep-count"
 EOF
 chmod +x "$test_dir/bin/sleep"
 
@@ -299,6 +315,7 @@ reset_state() {
     "$test_dir/read-count" \
     "$test_dir/status-count" \
     "$test_dir/clock-count" \
+    "$test_dir/sleep-count" \
     "$test_dir/session-created" \
     "$test_dir/get-count"
 }
@@ -626,5 +643,122 @@ run_wrapper marker-missing prompt --no-marker 'verbatim prompt' >"$test_dir/no-m
 [[ $(prompt_count) == 1 ]]
 [[ $(<"$test_dir/prompt-text") == 'verbatim prompt' ]]
 tail -n 1 "$test_dir/no-marker.out" | jq -e '.completion == "unconfirmed" and .marker == null' >/dev/null
+
+# observe: the saved marker on the peer recorded in peer.json, never a new prompt.
+repo="$test_dir/repo"
+git init -q "$repo"
+printf '.kokatsu/\n' >"$repo/.gitignore"
+task="$repo/.kokatsu/herdr-peer/task-1"
+mkdir -p "$task"
+marker=HERDRPEEREND0123abcd
+saved_verdict() {
+  printf 'raw herdr output\n'
+  jq -nc --arg session "${1:-initialized}" --arg marker "$marker" \
+    '{type: "herdr_peer_prompt", completion: "unconfirmed", readiness: "unconfirmed", session: $session, marker: $marker, full_answer_capture: "unverified"}'
+}
+record_peer() {
+  jq -nc --argjson session "${1:-\"stable-session\"}" --arg pane "${2:-peer-pane}" --arg kind "${3:-codex}" \
+    '{agent: $kind, pane_id: $pane, tab_id: "tab-1", workspace_id: "workspace-1", cwd: "/repo", agent_session_id: $session}' >"$task/peer.json"
+}
+observe_case() {
+  local scenario=$1
+  shift
+  reset_state
+  printf '%s\n' "$marker" >"$test_dir/marker"
+  (cd "$repo" && run_wrapper "$scenario" observe "$@" "$task")
+}
+expect_observe_stop() {
+  local want=$1 scenario=$2
+  shift 2
+  if observe_case "$scenario" "$@" >"$test_dir/observe.out" 2>"$test_dir/observe.err"; then
+    printf 'expected observe to stop: %s\n' "$want" >&2
+    exit 1
+  fi
+  grep -qF -- "$want" "$test_dir/observe.err"
+  [[ $(prompt_count) == 0 ]]
+}
+
+saved_verdict >"$task/transport.out"
+record_peer
+observe_case marker-ok --timeout 60000 >"$test_dir/observe.out"
+[[ $(prompt_count) == 0 ]]
+jq -e '.type == "herdr_peer_observe" and .completion == "confirmed" and .readiness == "confirmed" and .marker == "HERDRPEEREND0123abcd"' "$test_dir/observe.out" >/dev/null
+grep -qxF -- 'visible' "$test_dir/read-argv"
+
+# A peer recorded before its first prompt may have initialized since.
+record_peer null
+observe_case marker-ok --timeout 60000 | jq -e '.completion == "confirmed"' >/dev/null
+
+record_peer '"other-session"'
+expect_observe_stop 'peer session no longer matches peer.json' marker-ok
+record_peer '"stable-session"' other-pane
+expect_observe_stop 'peer no longer matches peer.json' marker-ok
+record_peer '"stable-session"' peer-pane claude
+expect_observe_stop 'peer no longer matches peer.json' marker-ok
+record_peer
+
+saved_verdict changed >"$task/transport.out"
+expect_observe_stop 'session: changed' marker-ok
+for broken in 'no verdict line' '{"type":"herdr_peer_prompt","marker":null}' '{"type":"other","marker":"HERDRPEEREND1"}'; do
+  printf '%s\n' "$broken" >"$task/transport.out"
+  expect_observe_stop 'does not end in a verdict with a marker' marker-ok
+done
+saved_verdict >"$task/transport.out"
+
+# blocked-peer reports blocked once a prompt has gone out.
+reset_state
+printf '1\n' >"$test_dir/prompt-count"
+printf '%s\n' "$marker" >"$test_dir/marker"
+if (cd "$repo" && run_wrapper blocked-peer observe "$task") >/dev/null 2>"$test_dir/observe.err"; then
+  echo 'expected observe to stop on a blocked peer' >&2
+  exit 1
+fi
+grep -qF 'peer is blocked' "$test_dir/observe.err"
+if grep -qF 'already delivered' "$test_dir/observe.err"; then
+  echo 'observe sends nothing, so it must not warn about a delivered prompt' >&2
+  exit 1
+fi
+[[ $(<"$test_dir/prompt-count") == 1 ]]
+
+reset_state
+if (cd "$repo" && run_wrapper_release marker-missing read-count:2 observe --timeout 1000 "$task") >"$test_dir/observe.out" 2>"$test_dir/observe.err"; then
+  echo 'expected observe to fail when the marker never appears' >&2
+  exit 1
+fi
+grep -qF 'did not appear within the observation budget' "$test_dir/observe.err"
+jq -e '.completion == "unconfirmed" and .readiness == "unconfirmed"' "$test_dir/observe.out" >/dev/null
+[[ $(<"$test_dir/read-count") -ge 2 ]]
+
+# Marker found, but the peer keeps working past the budget.
+reset_state
+printf '1\n' >"$test_dir/prompt-count"
+printf '%s\n' "$marker" >"$test_dir/marker"
+(cd "$repo" && run_wrapper_release marker-busy status-count:3 observe --timeout 1000 "$task") >"$test_dir/observe.out"
+jq -e '.completion == "confirmed" and .readiness == "unconfirmed"' "$test_dir/observe.out" >/dev/null
+
+# A marker that first shows after the budget ran out during the wait is not taken.
+reset_state
+printf '%s\n' "$marker" >"$test_dir/marker"
+if (cd "$repo" && run_wrapper_release marker-second sleep-count:1 observe --timeout 1000 "$task") >"$test_dir/observe.out" 2>/dev/null; then
+  echo 'expected observe to ignore a marker read after the deadline' >&2
+  exit 1
+fi
+jq -e '.completion == "unconfirmed"' "$test_dir/observe.out" >/dev/null
+[[ $(<"$test_dir/read-count") == 1 ]]
+
+# A peer that turns blocked after the marker ends the settle wait at once.
+reset_state
+printf '%s\n' "$marker" >"$test_dir/marker"
+(cd "$repo" && run_wrapper marker-then-blocked observe --timeout 60000 "$task") >"$test_dir/observe.out"
+jq -e '.completion == "confirmed" and .readiness == "unconfirmed" and .peer_status == "blocked"' "$test_dir/observe.out" >/dev/null
+[[ $(<"$test_dir/sleep-count") == 1 ]]
+
+mkdir -p "$repo/elsewhere"
+cp "$task/transport.out" "$task/peer.json" "$repo/elsewhere/"
+if (cd "$repo" && run_wrapper marker-ok observe "$repo/elsewhere") >/dev/null 2>"$test_dir/observe.err"; then
+  echo 'expected observe to refuse a directory outside .kokatsu/herdr-peer' >&2
+  exit 1
+fi
+grep -qF 'outside .kokatsu/herdr-peer' "$test_dir/observe.err"
 
 printf 'herdr-peer session tests passed\n'

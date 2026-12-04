@@ -23,11 +23,15 @@ Usage:
   herdr-peer resolve
   herdr-peer prompt [--timeout MILLISECONDS] [--no-marker] [--] "PROMPT"
   herdr-peer read [--lines COUNT] [--source visible|recent|recent-unwrapped|detection]
+  herdr-peer observe [--timeout MILLISECONDS] TASK_DIRECTORY
   herdr-peer check-result TASK_DIRECTORY research|implement|review
 
 --no-marker sends the prompt unchanged and skips completion confirmation. The
 verdict then reports completion "unconfirmed"; nothing else is used to infer that
 the reply finished.
+
+observe never sends. It looks for the marker saved in TASK_DIRECTORY/transport.out
+on the peer recorded in TASK_DIRECTORY/peer.json, then waits for the peer to settle.
 EOF
   exit 64
 }
@@ -216,16 +220,16 @@ validate_peer_after_delivery() {
 # reported as an absent marker. `blocked` is a dead end instead: the peer is waiting
 # on a person, so burning the whole budget would only delay the report.
 #
-# The screen is read at least once even when the deadline has already passed: a send
-# that ends in herdr's own timeout has spent the whole budget, yet the reply may have
-# finished.
+# The screen is read once even when the deadline has already passed: a send that ends
+# in herdr's own timeout has spent the whole budget, yet the reply may have finished.
+# Later reads stay inside the budget.
 wait_for_marker() {
-  local marker=$1 deadline=$2 seen
+  local marker=$1 deadline=$2 validator=$3 seen
 
   while :; do
-    validate_peer_after_delivery
+    "$validator"
     [[ $TARGET_STATUS != blocked ]] ||
-      die 'peer is blocked and cannot finish the reply; the prompt was delivered, so inspect with herdr-peer read and do not retry automatically'
+      die 'peer is blocked and cannot finish the reply; inspect with herdr-peer read'
 
     seen=0
     marker_seen "$marker" || seen=$?
@@ -233,21 +237,24 @@ wait_for_marker() {
 
     [[ $(date +%s) -lt $deadline ]] || return 1
     sleep 2
+    [[ $(date +%s) -lt $deadline ]] || return 1
   done
 }
 
 # The peer runs post-answer hooks, so it can still report `working` right after the
 # marker lands. Waiting for a short idle streak keeps the next send from tripping
 # the pre-send readiness guard. Best effort: that guard still runs before the send.
+# A blocked peer waits on a person, so it ends the wait at once.
 wait_for_settled() {
-  local deadline=$1 streak=0
+  local deadline=$1 validator=$2 streak=0
 
   while [[ $streak -lt 2 ]]; do
     [[ $(date +%s) -lt $deadline ]] || return 1
     sleep 1
-    validate_peer_after_delivery
+    "$validator"
     case $TARGET_STATUS in
     idle | done) streak=$((streak + 1)) ;;
+    blocked) return 1 ;;
     *) streak=0 ;;
     esac
   done
@@ -329,14 +336,20 @@ print_peer() {
   }' <<<"$TARGET_JSON"
 }
 
-check_result() {
-  [[ $# -eq 2 ]] || usage
-  local directory kind=$2 root result task_id field section header
-  case $kind in research | implement | review) ;; *) usage ;; esac
+task_directory() {
+  local root directory
   root=$(git rev-parse --show-toplevel) || die 'not in a Git worktree'
   root=$(cd "$root" && pwd -P)
-  directory=$(cd "$1" && pwd -P) || die 'result directory does not exist'
-  case $directory in "$root/.kokatsu/herdr-peer/"*) ;; *) die 'result directory is outside .kokatsu/herdr-peer' ;; esac
+  directory=$(cd "$1" && pwd -P) || die 'task directory does not exist'
+  case $directory in "$root/.kokatsu/herdr-peer/"*) ;; *) die 'task directory is outside .kokatsu/herdr-peer' ;; esac
+  printf '%s\n' "$directory"
+}
+
+check_result() {
+  [[ $# -eq 2 ]] || usage
+  local directory kind=$2 result task_id field section header
+  case $kind in research | implement | review) ;; *) usage ;; esac
+  directory=$(task_directory "$1")
   task_id=${directory##*/}
   result="$directory/result.md"
   [[ -f $result && ! -L $result ]] || die 'result.md must be a regular file, not a symlink'
@@ -361,6 +374,58 @@ check_result() {
   done
   jq -nc --arg file "$result" --arg task_id "$task_id" --arg kind "$kind" \
     '{file: $file, task_id: $task_id, kind: $kind, format: "valid", completion: "unverified"}'
+}
+
+# The peer recorded in peer.json, not whichever opposite agent the tab holds now. A
+# recorded session id must stay; a recorded null may initialize once and then stay.
+# Unlike the polling after a send, a session change stops here: nothing confirmed
+# this reply yet, so the id is the only evidence the occupant is the same.
+validate_recorded_peer() {
+  load_target_context
+  [[ $TARGET_PANE_ID == "$PEER_PANE_ID" && $TARGET_TAB_ID == "$RECORDED_TAB_ID" &&
+    $TARGET_WORKSPACE_ID == "$RECORDED_WORKSPACE_ID" && $TARGET_KIND == "$RECORDED_KIND" ]] ||
+    die 'peer no longer matches peer.json; stop and report the replacement'
+  if [[ -z $PEER_SESSION_ID ]]; then
+    PEER_SESSION_ID=$TARGET_SESSION_ID
+  elif [[ $TARGET_SESSION_ID != "$PEER_SESSION_ID" ]]; then
+    die 'peer session no longer matches peer.json; stop and report the replacement'
+  fi
+}
+
+observe() {
+  local timeout_ms=300000 directory verdict fields deadline completion=unconfirmed readiness=unconfirmed
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+    --timeout)
+      [[ $# -ge 2 && ${2:-} =~ ^[1-9][0-9]*$ ]] || usage
+      timeout_ms=$2
+      shift 2
+      ;;
+    *) break ;;
+    esac
+  done
+  [[ $# -eq 1 ]] || usage
+  directory=$(task_directory "$1")
+  deadline=$(($(date +%s) + (timeout_ms + 999) / 1000))
+
+  verdict=$(tail -n 1 "$directory/transport.out" 2>/dev/null) || verdict=''
+  VERDICT_MARKER=$(jq -er 'select(.type == "herdr_peer_prompt") | .marker | select(type == "string" and length > 0)' <<<"$verdict" 2>/dev/null) ||
+    die 'transport.out does not end in a verdict with a marker'
+  [[ $(jq -r '.session' <<<"$verdict") != changed ]] ||
+    die 'the saved verdict reports session: changed; stop and report the replacement'
+
+  fields=$(jq -er '[.pane_id, .tab_id, .workspace_id, .agent, (.agent_session_id // "")] | @tsv' "$directory/peer.json" 2>/dev/null) ||
+    die 'peer.json is missing or lacks the peer identity'
+  IFS=$'\t' read -r PEER_PANE_ID RECORDED_TAB_ID RECORDED_WORKSPACE_ID RECORDED_KIND PEER_SESSION_ID <<<"$fields"
+
+  if wait_for_marker "$VERDICT_MARKER" "$deadline" validate_recorded_peer; then
+    completion=confirmed
+    ! wait_for_settled "$deadline" validate_recorded_peer || readiness=confirmed
+  fi
+  jq -nc --arg completion "$completion" --arg readiness "$readiness" --arg marker "$VERDICT_MARKER" \
+    --arg peer_status "$TARGET_STATUS" --arg observed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{type: "herdr_peer_observe", completion: $completion, readiness: $readiness, peer_status: $peer_status, marker: $marker, read_source: "visible", observed_at: $observed_at}'
+  [[ $completion == confirmed ]] || die 'the completion marker did not appear within the observation budget'
 }
 
 main() {
@@ -457,9 +522,9 @@ Finish your reply with a final line containing only the concatenation of HERDRPE
       wait_for_initialized_session "$deadline" || true
     fi
 
-    if [[ $use_marker == true ]] && wait_for_marker "$VERDICT_MARKER" "$deadline"; then
+    if [[ $use_marker == true ]] && wait_for_marker "$VERDICT_MARKER" "$deadline" validate_peer_after_delivery; then
       VERDICT_COMPLETION=confirmed
-      if wait_for_settled "$deadline"; then
+      if wait_for_settled "$deadline" validate_peer_after_delivery; then
         VERDICT_READINESS=confirmed
       fi
     fi
@@ -469,6 +534,7 @@ Finish your reply with a final line containing only the concatenation of HERDRPE
       die 'peer prompt was delivered, but the completion marker never appeared; inspect with herdr-peer read and do not retry automatically'
     fi
     ;;
+  observe) observe "$@" ;;
   read)
     local line_count=120 source=visible
     while [[ $# -gt 0 ]]; do

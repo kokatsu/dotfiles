@@ -55,7 +55,7 @@ Wait for the original process to exit before interpreting its final verdict. A t
 
 ## Interpret the verdict and read the result
 
-The wrapper supplies a unique marker as two separate tokens and asks the peer to concatenate them on its own final line. The complete marker never appears in the appended request instruction, so even a wrapped echo cannot match it. Completion polling uses `visible`, which does not scroll the peer. A captured row may include a right-hand UI column after at least two whitespace characters; the marker must occupy the start of the answer line, with only whitespace before it. Inline mentions and attached suffixes are rejected. After delivery, including delivery-unknown exits that run its exit trap, the wrapper emits a final JSON line with `type: herdr_peer_prompt`, `completion`, `readiness`, `session`, `marker`, and `full_answer_capture`. Earlier stdout is raw Herdr output; do not assume the entire file is JSON Lines. Forced termination or output-write failure may leave no verdict.
+After delivery, including delivery-unknown exits that run its exit trap, the wrapper emits a final JSON line with `type: herdr_peer_prompt`, `completion`, `readiness`, `session`, `marker`, and `full_answer_capture`. Earlier stdout is raw Herdr output; do not assume the entire file is JSON Lines. Forced termination or output-write failure may leave no verdict.
 
 - `completion: confirmed` means the reply's terminal marker was observed. Herdr's own exit code reports delivery, not reply completion: `agent prompt --wait` can return while a long reply is still streaming, and the agent can report `idle` throughout.
 - `session` is `initialized`, `uninitialized`, or `changed`. Neither of the latter invalidates an already confirmed reply, because its unique marker is stronger evidence than the reported session ID. Report either value to the user. `changed` counts as replacement before another request and blocks the timeout-recovery procedure below.
@@ -71,21 +71,16 @@ For a nonzero exit after delivery or uncertain delivery, inspect the verdict and
 | Confirmed terminal marker and valid result file | Read the full file; verify task-specific claims separately |
 | Confirmed terminal marker but absent or invalid result file | Report saving failure; retrieval-only may recover the previous answer |
 | Unconfirmed terminal marker but a result file exists | Treat as intermediate evidence; do not infer completion or resume conflicting editing |
-| Timeout with original process exited | Use saved-marker observation below without sending again |
+| Timeout with original process exited | Run `herdr-peer observe` below without sending again |
 | Missing verdict, unreadable marker, lost process handle, or replaced peer | Report unconfirmed state, retain artifacts, and stop automatic continuation |
 
 Check the implementation diff and reported commands, or review findings and their evidence, before adopting the result. Follow the canonical skill's review loop using the [delta template](tasks.md#delta-review) when appropriate. A partial or unconfirmed reply is never a zero-finding result or peer agreement.
 
 ## Observe completion after timeout
 
-This procedure uses only `resolve` and `read`, never another `prompt`. It applies after the original process has exited with a saved marker and unconfirmed completion. Keep the original verdict unchanged.
+After the original process exits with `completion: unconfirmed`, run `herdr-peer observe TASK_DIRECTORY >"$task_dir/recovery.md"` instead of another `prompt`, and keep the original verdict unchanged. When `peer.json` records a null session, `observe` accepts the first ID the peer reports, because no record holds the initialized one.
 
-1. Verify the last line of `transport.out` is a verdict with `type: herdr_peer_prompt` and a nonempty `marker`. Stop and report if the verdict or marker is unavailable; do not reconstruct one from unrelated text.
-2. Start one five-minute observation budget. Re-resolve and compare the peer against `peer.json` and any recorded initial session initialization. Require the same pane, tab, workspace, and kind; allow only the initial null-to-initialized session transition. Stop on replacement or a saved verdict with `session: changed`. Herdr has misattributed Codex session IDs; this conservative stop can reject an unchanged peer, but avoids continuing with an uncertain occupant.
-3. Read with `herdr-peer read --source visible --lines 1000`. Match the saved marker using the answer-line rule above, never as a substring in the echoed request. Do not poll history sources: they can scroll an idle alternate-screen app. Recheck identity around reads; comparisons are best effort, not atomic with socket reads.
-4. If absent, observe at intervals of at least two seconds, rechecking identity. Stop on `blocked`, replacement, or exhaustion of the five-minute observation budget. Do not send any prompt.
-5. If present, read and validate `result.md` separately. Record the timestamp, peer identity, read source, marker evidence, and result checks in `recovery.md`. Report completion confirmed by a later read, without rewriting the original `completion: unconfirmed` verdict.
-6. Before another request or conflicting edit, observe the same peer as `idle` / `done` twice at least one second apart. Include this readiness check in the same five-minute budget, starting at step 2. If it does not settle in that budget, report reply completion and next-operation readiness separately.
+On `completion: confirmed`, read and validate `result.md` separately and report completion confirmed by a later read. Report reply completion and next-operation readiness separately when `readiness` stays unconfirmed.
 
 Missing screen history cannot be repaired by assuming a result-file footer, `status: completed`, or an idle pane proves reply completion. Preserve the unconfirmed state and editing hold, and report it when observation cannot settle it.
 

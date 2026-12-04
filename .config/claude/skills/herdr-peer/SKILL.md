@@ -50,7 +50,7 @@ After receiving findings, verify each one against the local files before changin
 
 Read [transport and saved results](references/transport.md) before sending a request or interpreting a verdict. It covers execution handles, completion markers, delivery uncertainty, readiness, result files, and observation after a timeout. Request templates are maintained in [tasks.md](references/tasks.md).
 
-Use `herdr-peer resolve` to select the peer, `herdr-peer prompt` to send, and `herdr-peer read` to observe the reply. Confirm reply completion through the wrapper's `completion: confirmed` or the saved-marker observation procedure in the transport reference, and read the full result file separately. A verdict `session` other than `initialized` does not void a confirmed reply but must be reported; `changed` stops further requests and timeout recovery. Never automatically resend after delivery or uncertain delivery.
+Use `herdr-peer resolve` to select the peer, `herdr-peer prompt` to send, and `herdr-peer read` to observe the reply. Confirm reply completion through the wrapper's `completion: confirmed` or, after a timeout, `herdr-peer observe`, and read the full result file separately. A verdict `session` other than `initialized` does not void a confirmed reply but must be reported; `changed` stops further requests and timeout recovery. Never automatically resend after delivery or uncertain delivery.
 
 ## Coordination rules
 
