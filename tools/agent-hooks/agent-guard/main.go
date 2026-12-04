@@ -3,7 +3,7 @@
 // 出して exit 2 で終わる。
 //
 //	agent-guard banned         Claude Code の Bash と Monitor 用。Herdr 入力ガードと禁止コマンド
-//	agent-guard codex          Codex の Bash 用。Herdr 入力ガードと禁止コマンド (GREP_R を除く)
+//	agent-guard codex          Codex の Bash と apply_patch 用。Bash は Herdr 入力ガードと禁止コマンド (GREP_R を除く)、apply_patch は Home Manager の管理下を守る
 //	agent-guard pi             Pi の Bash 用。禁止コマンドと、GitHub への書き込み (gh、git push) と gh の認証・エイリアス・拡張を止める
 //	agent-guard managed-paths  Claude Code の Edit/Write 用。Home Manager の管理下を守る
 //	agent-guard gh-api         Claude Code の `gh api` 用。読み取りだけを自動で許可する
@@ -60,6 +60,7 @@ var piSkipped = []verdict{"GH_API_METHOD", "GIT_OUTPUT"}
 
 type toolCall struct {
 	name    string // 文字列の tool_name がなければ空
+	cwd     string // 文字列の cwd がなければ空
 	value   string
 	present bool
 }
@@ -74,6 +75,7 @@ func readToolInput(r io.Reader, field string) (toolCall, error) {
 	}
 	var payload struct {
 		ToolName  json.RawMessage            `json:"tool_name"`
+		Cwd       json.RawMessage            `json:"cwd"`
 		ToolInput map[string]json.RawMessage `json:"tool_input"`
 	}
 	if err := json.Unmarshal(data, &payload); err != nil {
@@ -83,6 +85,7 @@ func readToolInput(r io.Reader, field string) (toolCall, error) {
 	// tool_name を見るのは codex モードだけなので、文字列でなくてもここでは
 	// 失敗にせず、空のまま返す。
 	_ = json.Unmarshal(payload.ToolName, &call.name)
+	_ = json.Unmarshal(payload.Cwd, &call.cwd)
 	raw, ok := payload.ToolInput[field]
 	if !ok || string(raw) == "null" {
 		return call, nil
@@ -221,10 +224,19 @@ func run(mode string) {
 			block(managedMessage)
 		}
 	case "codex":
-		// matcher は ^Bash$ だが、広げたときに Bash 以外を誤って判定しないよう
-		// ここでも tool_name を見る。
+		// matcher を広げたときに想定外のツールを誤って判定しないよう、ここでも
+		// tool_name を見る。
 		if call.name == "" {
 			refuse("received no tool_name string")
+		}
+		if call.name == "apply_patch" {
+			if !present {
+				refuse("received no tool_input.command patch")
+			}
+			if patchTouchesManaged(call.cwd, value) {
+				block(managedMessage)
+			}
+			return
 		}
 		if call.name != "Bash" {
 			return

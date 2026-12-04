@@ -59,9 +59,24 @@ for command_text in "${allowed_commands[@]}"; do
   expect_status 0 "$command_text" "$(bash_payload "$command_text")"
 done
 
-# Bash 以外は素通しし、Bash なのにコマンドを読めない入力と tool_name のない
-# 入力は判定に届かないのでブロックする。
-expect_status 0 'non-Bash tool' '{"tool_name":"apply_patch","tool_input":{"command":"rm -rf build"}}'
+# apply_patch は見出しのパスが /nix/store へ解決されるときだけ止める。相対パスは
+# payload の cwd の下で解く。
+ln -s /nix/store/zzzz-nonexistent "$work/storelink"
+ln -s /nix/store "$work/storedir"
+mkdir "$work/repo"
+patch_payload() {
+  jq -cn --arg patch "$1" --arg cwd "$2" '{tool_name: "apply_patch", cwd: $cwd, tool_input: {command: $patch}}'
+}
+expect_status 2 'apply_patch updating a store link' "$(patch_payload $'*** Begin Patch\n*** Update File: '"$work"$'/storelink\n@@\n-a\n+b\n*** End Patch' /)"
+expect_status 2 'apply_patch with a relative store path' "$(patch_payload $'*** Begin Patch\n*** Add File: storedir/new.txt\n+x\n*** End Patch' "$work")"
+expect_status 2 'apply_patch moving into the store' "$(patch_payload $'*** Begin Patch\n*** Update File: repo/a.txt\n*** Move to: storelink\n@@\n-a\n+b\n*** End Patch' "$work")"
+expect_status 0 'apply_patch inside the repository' "$(patch_payload $'*** Begin Patch\n*** Add File: repo/new.txt\n+x\n*** End Patch' "$work")"
+expect_status 2 'apply_patch without a patch' '{"tool_name":"apply_patch","tool_input":{}}'
+
+# Bash と apply_patch 以外は素通しし、Bash なのにコマンドを読めない入力と
+# tool_name のない入力は判定に届かないのでブロックする。
+expect_status 0 'apply_patch without headers' '{"tool_name":"apply_patch","tool_input":{"command":"rm -rf build"}}'
+expect_status 0 'other tool' '{"tool_name":"WebSearch","tool_input":{"command":"rm -rf build"}}'
 expect_status 2 'Bash without command' '{"tool_name":"Bash","tool_input":{}}'
 expect_status 2 'Bash with null command' '{"tool_name":"Bash","tool_input":{"command":null}}'
 expect_status 2 'Bash with non-string command' '{"tool_name":"Bash","tool_input":{"command":42}}'
