@@ -3125,5 +3125,85 @@
   {
     "want": "allow",
     "command": "npm install --location=global --location=project foo"
+  },
+  {
+    "want": "block",
+    "command": "git commit --no-verify -m x"
+  },
+  {
+    "want": "block",
+    "command": "git commit -nm x"
+  },
+  {
+    "want": "block",
+    "command": "git commit -an -m x"
+  },
+  {
+    "want": "block",
+    "command": "git commit -m x --no-veri"
+  },
+  {
+    "want": "block",
+    "command": "git -C repo commit --no-verify -m x"
+  },
+  {
+    "want": "block",
+    "command": "git push --no-verify origin main"
+  },
+  {
+    "want": "block",
+    "command": "git merge --no-verify topic"
+  },
+  {
+    "want": "block",
+    "command": "git rebase --no-verify main"
+  },
+  {
+    "want": "allow",
+    "command": "git commit -m \"--no-verify\""
+  },
+  {
+    "want": "allow",
+    "command": "git commit -m --no-verify"
+  },
+  {
+    "want": "allow",
+    "command": "git commit -m \"docs: explain --no-verify\""
+  },
+  {
+    "want": "allow",
+    "command": "git commit -mn"
+  },
+  {
+    "want": "allow",
+    "command": "git commit --no-verbose -m x"
+  },
+  {
+    "want": "allow",
+    "command": "git commit -m x -- --no-verify"
+  },
+  {
+    "want": "allow",
+    "command": "git push -n origin main"
+  },
+  {
+    "want": "allow",
+    "command": "git log --grep=--no-verify"
+  },
+  {
+    "want": "block",
+    "command": "git commit -nS -m x"
+  },
+  {
+    "want": "block",
+    "command": "git commit -anuno -m x"
+  },
+  {
+    "want": "allow",
+    "command": "git commit --dry-run -uno"
+  },
+  {
+    "want": "allow",
+    "command": "git commit -Sjohn -m \"fix: update settings\""
   }
 ]

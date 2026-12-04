@@ -41,3 +41,5 @@ RM	zsh -c 'foreach f (a b) rm $f; end'
 GLOB_EXEC	echo *(e:'rm x':)
 GLOB_EXEC	rm x && echo *(e:'y':)
 GLOB_EXEC	zsh -c 'echo x(e{rm y})'
+# --no-verify はフックを飛ばす
+NO_VERIFY	git commit --no-verify -m x

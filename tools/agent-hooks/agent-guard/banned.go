@@ -30,6 +30,7 @@ var verdictMessages = map[verdict]string{
 	"CHMOD_R_777":      "Refuse chmod -R 777. Use a tighter mode.",
 	"CHMOD_777_ROOT":   "Refuse chmod 777 /. Scope the path.",
 	"GREP_R":           "Use rg instead of grep -r/-R (recursive grep). rg respects .gitignore and ~/.config/ripgrep/ripgreprc glob excludes.",
+	"NO_VERIFY":        "Refuse git --no-verify: the hooks are the repository's checks. If a hook fails, fix the cause, or ask the user.",
 	"FORCE_PUSH":       "Refuse force pushes, including --force-with-lease. Keep the published commits: add a commit or merge the base branch, or ask the user.",
 	"GIT_PUSH":         "Pi cannot request approval for git commands that send data or read credentials (push, send-pack, subtree, send-email, credential). Ask the user to run it.",
 	"GIT_SUBCOMMAND":   "git: aliases, external commands and commands run through xargs cannot be checked in Pi. Use the built-in command an alias expands to, or ask the user to run it.",
@@ -393,6 +394,14 @@ func valueOptsFor(sub string) ([]string, string) {
 		}, "jo"
 	case "push":
 		return []string{"--receive-pack", "--exec", "--repo", "-o", "--push-option"}, "o"
+	case "commit":
+		return []string{
+			"-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c", "--reedit-message",
+			"--author", "--date", "--cleanup", "--fixup", "--squash", "-t", "--template", "--trailer",
+			"--pathspec-from-file",
+		}, "mFCct"
+	case "merge":
+		return []string{"-m", "--message", "-F", "--file", "-s", "--strategy", "-X", "--strategy-option", "--cleanup", "--into-name"}, "mFsX"
 	default:
 		return nil, ""
 	}
@@ -424,6 +433,17 @@ func gitVerdict(args []string) verdict {
 			strings.HasPrefix(a, "+")
 	}) || slices.ContainsFunc(tail, func(a string) bool { return strings.HasPrefix(a, "+") })) {
 		return "FORCE_PUSH"
+	}
+
+	// "--no-veri" より短いと --no-verbose と区別できない。-n が --no-verify なのは
+	// commit だけで、push -n は --dry-run である。commit の -u と -S は値を同じ語に
+	// 付けて取る ("-uno"、"-Sjohn") ので、そこで束の走査を止める。
+	if slices.Contains([]string{"commit", "push", "merge", "rebase"}, sub) &&
+		slices.ContainsFunc(opts, func(a string) bool {
+			return isAbbrevOf(a, "--no-verify", 9) ||
+				sub == "commit" && shortOpt.MatchString(a) && strings.Contains(clusterFlags(a[1:], valChars+"uS"), "n")
+		}) {
+		return "NO_VERIFY"
 	}
 
 	if sub == "clean" {

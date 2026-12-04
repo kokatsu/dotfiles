@@ -156,6 +156,28 @@ local cases: Listing<Case> = new {
   block(#"npm install -g foo"#)
   block(#"pip install foo"#)
   allow(#"npm install"#)
+
+  // フックを飛ばす --no-verify は止める。-m の値や push -n (dry-run) は通す
+  block(#"git commit --no-verify -m x"#)
+  block(#"git commit -nm x"#)
+  block(#"git commit -an -m x"#)
+  block(#"git commit -m x --no-veri"#)
+  block(#"git -C repo commit --no-verify -m x"#)
+  block(#"git push --no-verify origin main"#)
+  block(#"git merge --no-verify topic"#)
+  block(#"git rebase --no-verify main"#)
+  allow(#"git commit -m "--no-verify""#)
+  allow(#"git commit -m --no-verify"#)
+  allow(#"git commit -m "docs: explain --no-verify""#)
+  allow(#"git commit -mn"#)
+  allow(#"git commit --no-verbose -m x"#)
+  allow(#"git commit -m x -- --no-verify"#)
+  allow(#"git push -n origin main"#)
+  allow(#"git log --grep=--no-verify"#)
+  block(#"git commit -nS -m x"#)
+  block(#"git commit -anuno -m x"#)
+  allow(#"git commit --dry-run -uno"#)
+  allow(#"git commit -Sjohn -m "fix: update settings""#)
 }
 
 output {
