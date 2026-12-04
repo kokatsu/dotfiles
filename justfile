@@ -70,7 +70,7 @@ lua-fmt-check:
 
 # Lint Lua files with selene
 # tests/test-nvim-config.lua と tests/test-wezterm-links.lua は vim グローバルを使うので nvim の設定で検査する
-# .config/yazi/init.lua はリポジトリ直下の selene.toml で検査する (Yazi のグローバルはファイル側で許可)
+# .config/yazi/init.lua と .config/rex/init.lua はリポジトリ直下の selene.toml で検査する (各アプリのグローバルはファイル側で許可)
 lua-lint:
     @for dir in {{ lua_dirs }}; do \
       echo "selene: $dir"; \
@@ -82,6 +82,8 @@ lua-lint:
     @selene --config .config/nvim/selene.toml tests/test-wezterm-links.lua
     @echo "selene: .config/yazi/init.lua"
     @selene .config/yazi/init.lua
+    @echo "selene: .config/rex/init.lua"
+    @selene .config/rex/init.lua
 
 # Format Nix files
 nix-fmt:

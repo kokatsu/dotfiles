@@ -74,6 +74,13 @@
       flake = false;
     };
 
+    # Rex の公式 flake (release binary を包んだもの)。GUI アプリは含まない。
+    # 更新: nix flake update rex
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";

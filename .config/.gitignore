@@ -28,6 +28,10 @@
 !pi/
 !pi/**
 
+# Rex (https://www.superlogical.com/rex)
+!rex/
+!rex/**
+
 # WezTerm (https://github.com/wezterm/wezterm)
 !wezterm/
 !wezterm/**

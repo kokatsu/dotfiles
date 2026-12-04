@@ -45,6 +45,7 @@ in {
     ./programs/pi.nix
     ./programs/psql.nix
     ./programs/readline.nix
+    ./programs/rex.nix
     ./programs/ripgrep.nix
     ./programs/starship.nix
     ./programs/taplo.nix

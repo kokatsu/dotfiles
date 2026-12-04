@@ -48,6 +48,7 @@ let
   terminalCommandToControl = commandToControl (frontmostApplication [
     "^com\\.github\\.wez\\.wezterm$"
     "^com\\.mitchellh\\.ghostty$"
+    "^com\\.superlogical\\.rex$"
     "^com\\.apple\\.Terminal$"
     "^com\\.googlecode\\.iterm2$"
   ]);
