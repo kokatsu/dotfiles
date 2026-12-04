@@ -12,7 +12,7 @@ check: (_run-all "check-static nix-eval")
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
 test_group_one := "banned-commands-test codex-guard-test codex-rules-test gh-api-guard-test agent-guard-cases-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test nono-agent-test report-agent-session-test mods-test"
-test_group_two := "reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test ai-writing-hook-test textlint-response-config-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test pi-ai-writing-test"
+test_group_two := "reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test ai-writing-hook-test textlint-response-config-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test pi-ai-writing-test nix-injection-hint-test"
 test_recipes := test_group_one + " " + test_group_two
 
 # Run every test recipe
@@ -337,6 +337,10 @@ codex-rules-test:
 # Verify `gh api` is auto-allowed only when it is provably read-only
 gh-api-guard-test:
     bash tests/test-gh-api-guard.sh
+
+# Verify `''` strings' language hint comments stay one word
+nix-injection-hint-test:
+    bash tests/test-nix-injection-hints.sh
 
 # Verify edits are refused only when the path resolves into /nix/store
 managed-paths-test:
