@@ -12,8 +12,3 @@ reviews:
     # Lua is linted by selene with per-directory configs; luacheck lacks them and flags vim/wezterm globals.
     luacheck:
       enabled: false
-
-knowledge_base:
-  code_guidelines:
-    filePatterns:
-      - ".claude/rules/*.md"
