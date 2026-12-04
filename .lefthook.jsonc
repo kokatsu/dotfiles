@@ -240,6 +240,9 @@
       "commitlint": {
         "run": "commitlint --edit {1}"
       },
+      "english": {
+        "run": "bash scripts/check-commit-english.sh {1}"
+      },
       "textlint": {
         "run": "sed '1s/([^)]*)//' < {1} | textlint --config .textlintrc-commit.json --stdin --stdin-filename commit.md"
       }
