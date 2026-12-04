@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { homedir } from 'node:os';
-import { sep } from 'node:path';
+import { basename, parse } from 'node:path';
 import { argv, env, stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
 
@@ -41,7 +41,6 @@ function number(value: unknown) {
 }
 
 const colors = record(JSON.parse(env.CODEX_STATUSLINE_COLORS ?? '{}'));
-const icons = record(JSON.parse(env.CODEX_STATUSLINE_ICONS ?? '{}'));
 
 function cachedLookup<Key extends unknown[], Value>(
   refreshMs: number,
@@ -184,38 +183,56 @@ function limitRemaining(account: Record<string, unknown>, minutes: number) {
 }
 
 function displayPath(cwd: string) {
-  const home = homedir();
-  return cwd === home || cwd.startsWith(home + sep)
-    ? `~${cwd.slice(home.length)}`
-    : cwd;
+  return cwd === homedir() ? '~' : basename(cwd) || parse(cwd).root;
 }
+
+type IconNode = {
+  type: 'icon';
+  props: { name: 'branch' | 'code' | 'timer' };
+};
 
 type TextNode = {
   type: 'text';
   props?: { color: string };
-  children: (string | TextNode)[];
+  children: (string | TextNode | IconNode)[];
+};
+
+type BadgeNode = {
+  type: 'badge';
+  props: { color: 'success' | 'warning' | 'danger' };
+  children: [string] | [IconNode, string];
 };
 
 type StatusLineItem =
   | string
   | TextNode
+  | BadgeNode
   | { type: 'link'; props: { href: string }; children: TextNode[] };
 
 function coloredText(
-  value: string,
+  value: string | TextNode['children'],
   item: string,
   fallback = 'primary',
 ): TextNode {
   return {
     type: 'text',
     props: { color: string(colors[item]) ?? fallback },
-    children: [value],
+    children: typeof value === 'string' ? [value] : value,
   };
 }
 
-function usageColor(usedPercent: number, redThreshold: number) {
-  if (usedPercent < 50) return 'usage-low';
-  return usedPercent < redThreshold ? 'usage-medium' : 'usage-high';
+function usageBadge(
+  children: BadgeNode['children'],
+  usedPercent: number,
+  redThreshold: number,
+): BadgeNode {
+  const color =
+    usedPercent < 50
+      ? 'success'
+      : usedPercent < redThreshold
+        ? 'warning'
+        : 'danger';
+  return { type: 'badge', props: { color }, children };
 }
 
 function render(state: Record<string, unknown>) {
@@ -269,26 +286,30 @@ function render(state: Record<string, unknown>) {
     .filter(Boolean)
     .join(' ');
 
-  const values: Record<string, string | TextNode | undefined> = {
-    'model-with-reasoning': modelLabel,
+  const values: Record<string, string | TextNode | BadgeNode | undefined> = {
+    'model-with-reasoning': modelLabel
+      ? coloredText(
+          [{ type: 'icon', props: { name: 'code' } }, ` ${modelLabel}`],
+          'model-with-reasoning',
+        )
+      : undefined,
     'current-dir': cwd ? displayPath(cwd) : undefined,
-    'git-branch': info?.branch,
+    'git-branch': info?.branch
+      ? coloredText(
+          [{ type: 'icon', props: { name: 'branch' } }, ` ${info.branch}`],
+          'git-branch',
+        )
+      : undefined,
     'pull-request-number': pr?.label,
     'branch-changes': changeLabel,
     'context-remaining':
       usedPercent === undefined
         ? undefined
-        : coloredText(
-            `Context ${100 - usedPercent}% left`,
-            usageColor(usedPercent, 75),
-          ),
+        : usageBadge([`Context ${100 - usedPercent}% left`], usedPercent, 75),
     'context-used':
       usedPercent === undefined
         ? undefined
-        : coloredText(
-            `Context ${usedPercent}% used`,
-            usageColor(usedPercent, 75),
-          ),
+        : usageBadge([`Context ${usedPercent}% used`], usedPercent, 75),
     'context-window-size':
       window === undefined ? undefined : `${compactTokens(window)} window`,
     'used-tokens': tokens ? `${compactTokens(tokens)} used` : undefined,
@@ -307,9 +328,13 @@ function render(state: Record<string, unknown>) {
     'weekly-limit':
       weeklyRemaining === undefined
         ? undefined
-        : coloredText(
-            `Weekly ${weeklyRemaining}% left`,
-            usageColor(100 - weeklyRemaining, 80),
+        : usageBadge(
+            [
+              { type: 'icon', props: { name: 'timer' } },
+              `Weekly ${weeklyRemaining}% left`,
+            ],
+            100 - weeklyRemaining,
+            80,
           ),
     'codex-version': string(record(state.app).cli_version),
   };
@@ -321,18 +346,16 @@ function render(state: Record<string, unknown>) {
     if (!value) continue;
     const children = workspaceItems.has(item) ? left : right;
     if (children.length) children.push('·');
-    const icon = string(icons[item]);
-    const prefix = icon ? `${icon} ` : '';
-    const text =
-      typeof value === 'string'
-        ? coloredText(prefix + value, item)
-        : prefix
-          ? { ...value, children: [prefix, ...value.children] }
-          : value;
     children.push(
       item === 'pull-request-number' && pr
-        ? { type: 'link', props: { href: pr.href }, children: [text] }
-        : text,
+        ? {
+            type: 'link',
+            props: { href: pr.href },
+            children: [coloredText(pr.label, item)],
+          }
+        : typeof value === 'string'
+          ? coloredText(value, item)
+          : value,
     );
   }
   const groups = [left, right].filter((children) => children.length);

@@ -53,17 +53,7 @@
             branch-additions = palette.green.hex;
             branch-deletions = palette.red.hex;
             context-window-size = palette.subtext0.hex;
-            usage-low = palette.green.hex;
-            usage-medium = palette.yellow.hex;
-            usage-high = palette.red.hex;
             codex-version = palette.subtext0.hex;
-          };
-          CODEX_STATUSLINE_ICONS = builtins.toJSON {
-            model-with-reasoning = "🤖";
-            current-dir = "📁";
-            git-branch = "🌿";
-            context-used = "🧠";
-            weekly-limit = "📅";
           };
           XDG_CACHE_HOME = config.xdg.cacheHome;
         };
@@ -104,10 +94,10 @@
       ];
       status_line = [
         "model-with-reasoning"
+        "branch-changes"
         "current-dir"
         "git-branch"
         "pull-request-number"
-        "branch-changes"
         "context-used"
         "context-window-size"
         "weekly-limit"
