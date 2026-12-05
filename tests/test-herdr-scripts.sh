@@ -1062,19 +1062,60 @@ prompt_handler() {
   start_case <<EOF
 respond() {
   case "\$1" in
-  "pane get p1") printf '{"result":{"pane":{"agent":${1}}}}\n' ;;
+  "pane get p1") printf '{"result":{"pane":{"agent":${1},"agent_status":"${3:-idle}"}}}\n' ;;
   "agent prompt p1 "*) ${2:-:} ;;
   *) return 1 ;;
   esac
 }
 EOF
 }
+# 最後の herdr / rex 呼び出しを JSON 配列で出力する
+last_call() { jq -sc 'last' "$1"; }
+expect_last_call() {
+  local actual
+  actual=$(last_call "$2")
+  [[ "$actual" == "$3" ]] || {
+    printf '%s: unexpected last call\n--- expected\n%s\n--- actual\n%s\n' "$1" "$3" "$actual" >&2
+    exit 1
+  }
+}
+paste_of() { jq -cn --arg text $'\e[200~'"$1"$'\e[201~' '$text'; }
 
 # サブディレクトリからでもリポジトリ直下の定義を読み、複数行のまま送る
 prompt_handler '"claude"'
 run_prompt review
-jq -se '.[1] == ["agent", "prompt", "p1", "レビューして\n2 行目"]' "$test_dir/calls.jsonl" >/dev/null
+expect_last_call 'prompt: send' "$test_dir/calls.jsonl" '["agent","prompt","p1","レビューして\n2 行目"]'
 expect_no_notification 'prompt: send'
+
+prompt_handler '"claude"' : blocked
+if run_prompt review; then exit 1; fi
+expect_calls 'prompt: blocked' <<<$'pane get p1\npane get p1\npane get p1'
+expect_notified 'prompt: blocked' 'エージェントが確認待ちです'
+
+# 一覧を開いている間にエージェントが終了してシェルに戻ったら、シェルに送らない
+start_case <<'EOF'
+respond() {
+  case "$1" in
+  "pane get p1")
+    if [[ -e "$TEST_DIR/agent-exited" ]]; then
+      printf '{"result":{"pane":{"agent":null,"agent_status":"unknown"}}}\n'
+    else
+      touch "$TEST_DIR/agent-exited"
+      printf '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}\n'
+    fi
+    ;;
+  "agent prompt p1 "*) : ;;
+  *) return 1 ;;
+  esac
+}
+EOF
+rm -f "$test_dir/agent-exited"
+if run_prompt review; then exit 1; fi
+if jq -se 'any(.[]; .[0:2] == ["agent", "prompt"])' "$test_dir/calls.jsonl" >/dev/null; then
+  printf 'prompt: agent exited: sent to the shell\n' >&2
+  exit 1
+fi
+expect_notified 'prompt: agent exited' '起動元ペインのエージェントが見つかりません'
 
 prompt_handler '"claude"'
 run_prompt nomatch
@@ -1103,10 +1144,134 @@ if run_prompt test; then exit 1; fi
 jq -se 'any(.[]; .[0:5] == ["notification", "show", "プロンプトを送信できませんでした", "--body", "{\"error\":{}}"])' \
   "$test_dir/calls.jsonl" >/dev/null
 
-prompt_handler '"claude"' "printf '{\"error\":{\"message\":\"agent p1 is blocked\"}}\n' >&2; return 1"
+prompt_handler '"claude"' "printf '{\"error\":{\"message\":\"pane p1 not found\"}}\n' >&2; return 1"
 if run_prompt test; then exit 1; fi
-expect_notified 'prompt: rejected' 'プロンプトを送信できませんでした'
-jq -se 'any(.[]; . == ["notification", "show", "プロンプトを送信できませんでした", "--body", "agent p1 is blocked", "--sound", "none"])' \
+jq -se 'any(.[]; . == ["notification", "show", "プロンプトを送信できませんでした", "--body", "pane p1 not found", "--sound", "none"])' \
   "$test_dir/calls.jsonl" >/dev/null
+
+# --- send-agent-command.sh ---
+
+run_agent_command() { HERDR_ACTIVE_PANE_ID=p1 bash "$scripts/send-agent-command.sh" "$1"; }
+agent_command_handler() {
+  start_case <<EOF
+respond() {
+  case "\$1" in
+  "pane get p1") printf '{"result":{"pane":{"agent":${1},"agent_status":"${2:-idle}"}}}\n' ;;
+  "agent prompt p1 "* | "pane send-keys p1 "*) : ;;
+  *) return 1 ;;
+  esac
+}
+EOF
+}
+
+agent_command_handler '"pi"'
+run_agent_command new
+expect_last_call 'agent command: pi new' "$test_dir/calls.jsonl" '["agent","prompt","p1","/new"]'
+
+# Claude Code の /clear は書きかけを残したまま実行できるキーで送る
+agent_command_handler '"claude"'
+run_agent_command new
+expect_last_call 'agent command: claude new' "$test_dir/calls.jsonl" '["pane","send-keys","p1","alt+8"]'
+
+# /exit は書きかけを残さず終了するので、キーではなく入力として送る
+agent_command_handler '"claude"'
+run_agent_command quit
+expect_last_call 'agent command: claude quit' "$test_dir/calls.jsonl" '["agent","prompt","p1","/exit"]'
+
+agent_command_handler '"codex"' blocked
+if run_agent_command new; then exit 1; fi
+expect_calls 'agent command: blocked' <<<$'pane get p1\npane get p1\npane get p1'
+expect_notified 'agent command: blocked' 'エージェントが確認待ちです'
+
+# シェルに送ると入力途中のコマンドごと実行されてしまう
+agent_command_handler null
+run_agent_command quit
+expect_calls 'agent command: not agent' <<<'pane get p1'
+expect_notified 'agent command: not agent' 'エージェントのペインではありません'
+
+# --- Rex (REX_ORIGIN_BLOCK) ---
+
+cat >"$test_dir/bin/rex" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+jq -cn --args '$ARGS.positional' -- "$@" >>"$TEST_DIR/rex-calls.jsonl"
+case "$1 $2 ${3:-}" in
+"block call process") printf '%s\n' "$REX_TEST_PROCESS" ;;
+"block call program_status") [[ -n "$REX_TEST_STATUS" ]] && printf '%s\n' "$REX_TEST_STATUS" ;;
+esac
+EOF
+cat >"$test_dir/bin/osascript" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "${@: -2:1}" >>"$TEST_DIR/rex-notified"
+EOF
+chmod +x "$test_dir/bin/rex" "$test_dir/bin/osascript"
+
+# rex_case <foreground name> <argv0> <program status state>
+# state が空なら program_status が失敗し、none なら状態の報告がない (records が空)
+rex_case() {
+  : >"$test_dir/rex-calls.jsonl"
+  : >"$test_dir/rex-notified"
+  REX_TEST_PROCESS=$(jq -cn --arg name "$1" --arg argv0 "$2" '{foreground: {name: $name, argv0: $argv0}}')
+  case "$3" in
+  '') REX_TEST_STATUS='' ;;
+  none) REX_TEST_STATUS='{"records":[]}' ;;
+  *) REX_TEST_STATUS=$(jq -cn --arg state "$3" '{records: [{state: $state}]}') ;;
+  esac
+  export REX_TEST_PROCESS REX_TEST_STATUS
+}
+run_rex_agent_command() {
+  PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 bash "$scripts/send-agent-command.sh" "$1"
+}
+run_rex_copy() { PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 bash "$scripts/copy-last-output.sh"; }
+rex_sent() { jq -sc '[.[] | select(.[0] == "send" or .[0] == "send-key")]' "$test_dir/rex-calls.jsonl"; }
+# 貼り付けてから Enter を送ったことを確かめる
+expect_rex_prompt() {
+  local expected
+  expected="[[\"send\",\"-s\",\"b1\",\"-b\",\"b1\",\"--\",$(paste_of "$2")],[\"send-key\",\"-s\",\"b1\",\"-b\",\"b1\",\"enter\"]]"
+  [[ $(rex_sent) == "$expected" ]] || {
+    printf '%s: unexpected input\n--- expected\n%s\n--- actual\n%s\n' "$1" "$expected" "$(rex_sent)" >&2
+    exit 1
+  }
+}
+
+# Nix の pi ランチャーは node を exec するので、プロセス名ではなく argv0 で判定する
+rex_case node pi idle
+run_rex_agent_command new
+expect_rex_prompt 'rex: pi new' /new
+
+rex_case codex /nix/store/x-codex/bin/codex idle
+run_rex_agent_command quit
+expect_rex_prompt 'rex: codex quit' /exit
+
+rex_case claude claude idle
+run_rex_agent_command new
+expect_last_call 'rex: claude new' "$test_dir/rex-calls.jsonl" '["send-key","-s","b1","-b","b1","alt+8"]'
+
+rex_case claude claude idle
+run_rex_copy
+expect_last_call 'rex: claude copy' "$test_dir/rex-calls.jsonl" '["send-key","-s","b1","-b","b1","alt+7"]'
+
+rex_case node pi idle
+run_rex_copy
+expect_rex_prompt 'rex: pi copy' /copy
+
+rex_case claude claude blocked
+if run_rex_agent_command quit; then exit 1; fi
+[[ $(rex_sent) == '[]' ]] || {
+  printf 'rex: blocked: unexpected input %s\n' "$(rex_sent)" >&2
+  exit 1
+}
+grep -qx 'エージェントが確認待ちです' "$test_dir/rex-notified"
+
+# 状態を取得できなければ、確認待ちかもしれないので送らない
+for status in '' none; do
+  rex_case claude claude "$status"
+  if run_rex_agent_command quit; then exit 1; fi
+  [[ $(rex_sent) == '[]' ]] || {
+    printf 'rex: status %s: unexpected input %s\n' "${status:-failure}" "$(rex_sent)" >&2
+    exit 1
+  }
+  grep -qx 'エージェントの状態を取得できません' "$test_dir/rex-notified"
+done
 
 printf 'herdr script tests passed\n'

@@ -7,11 +7,9 @@ set -euo pipefail
 
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 
-# agent_session は SessionStart フック (.config/herdr/hooks/report-agent-session.sh) が報告する
-session_id=$("$herdr_bin" pane get "$active_pane_id" |
-  jq -r 'select(.result.pane.agent == "claude") | .result.pane.agent_session.value // empty')
+session_id=$(claude_session "$active_pane_id")
 if [[ -z "$session_id" ]]; then
   notify "Claude Code のペインではありません"
   exit 0

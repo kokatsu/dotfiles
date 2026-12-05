@@ -61,6 +61,12 @@ in {
           bindings = {
             "ctrl+s" = null;
             "alt+q" = "chat:stash";
+            # Herdr / Rex のショートカット (.config/herdr/scripts/lib.sh) が送るキー。
+            # 入力欄に打つと書きかけごと送信されるが、キーからなら書きかけを残したまま実行される。
+            # /exit は書きかけを残さず終了するので割り当てない。
+            # 手で押すキーとしては Herdr / Rex の alt+1..9 (focus_agent) に取られて届かない
+            "alt+7" = "command:copy";
+            "alt+8" = "command:clear";
           };
         }
       ];

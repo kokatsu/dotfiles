@@ -7,10 +7,10 @@ set -euo pipefail
 
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 
 # エージェント以外のペインで選ばせてから拒否しないよう、一覧を出す前に判定する
-if ! agent=$("$herdr_bin" pane get "$active_pane_id" | jq -r '.result.pane.agent // ""'); then
+if ! agent=$(pane_agent "$active_pane_id"); then
   notify "ペイン情報を取得できません"
   exit 1
 fi
@@ -19,7 +19,7 @@ if [[ -z "$agent" ]]; then
   exit 0
 fi
 
-if ! root=$(git -C "${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}" \
+if ! root=$(git -C "${REX_ORIGIN_CWD:-${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}}" \
   rev-parse --show-toplevel 2>/dev/null); then
   notify "Git リポジトリの外です"
   exit 0
@@ -50,7 +50,8 @@ if [[ -z "$text" ]]; then
   notify "プロンプトが空です" "$chosen"
   exit 0
 fi
-if ! error=$("$herdr_bin" agent prompt "$active_pane_id" "$text" 2>&1 >/dev/null); then
+ensure_agent_ready "$active_pane_id" "$agent" || exit 1
+if ! error=$(agent_prompt "$active_pane_id" "$text" 2>&1 >/dev/null); then
   message=$(jq -r '.error.message // empty' <<<"$error" 2>/dev/null) || message=""
   notify "プロンプトを送信できませんでした" "${message:-$error}"
   exit 1

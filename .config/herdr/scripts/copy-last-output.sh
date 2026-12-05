@@ -5,29 +5,36 @@
 # フォアグラウンドが psql のときは psql のプロンプトを区切りにし、
 # 貼り付けてそのまま実行できるよう出力を SQL コメントにする。
 # エージェントのペインにはシェルのプロンプトがないので、エージェント自身の /copy に任せる。
+# Claude Code は書きかけを残したまま実行できるキーで送る。
 
 set -euo pipefail
 
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 
 # 取得に失敗しても中断せず、シェルのペインとして扱う
-agent=$("$herdr_bin" pane get "$active_pane_id" | jq -r '.result.pane.agent // ""') || agent=""
+agent=$(pane_agent "$active_pane_id") || agent=""
 case "$agent" in
-claude | codex | pi)
-  exec "$herdr_bin" agent prompt "$active_pane_id" /copy
+claude)
+  ensure_agent_ready "$active_pane_id" "$agent" || exit 1
+  pane_send_key "$active_pane_id" "$claude_copy_key"
+  exit
+  ;;
+codex | pi)
+  ensure_agent_ready "$active_pane_id" "$agent" || exit 1
+  agent_prompt "$active_pane_id" /copy
+  exit
   ;;
 esac
 
-if ! screen=$("$herdr_bin" pane read "$active_pane_id" --source recent-unwrapped --lines 1000 --format text); then
+if ! screen=$(pane_read "$active_pane_id"); then
   notify "ペインの読み取りに失敗しました"
   exit 1
 fi
 
 status=0
-if "$herdr_bin" pane process-info --pane "$active_pane_id" 2>/dev/null |
-  jq -e 'any(.result.process_info.foreground_processes[]; .name == "psql")' >/dev/null; then
+if pane_runs "$active_pane_id" psql; then
   lang="sql"
   # プロンプトの形は nix/home/programs/psql.nix の PROMPT1 / PROMPT2 に合わせている
   out=$(perl -CSD -0777 -ne '

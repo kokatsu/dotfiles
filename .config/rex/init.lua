@@ -18,15 +18,17 @@ rex.bind('ctrl+alt+shift+down', 'pane.resize', { direction = 'down' })
 rex.bind('ctrl+alt+shift+left', 'pane.resize', { direction = 'left' })
 rex.bind('ctrl+alt+shift+right', 'pane.resize', { direction = 'right' })
 rex.bind('ctrl+alt+shift+up', 'pane.resize', { direction = 'up' })
-rex.bind('ctrl+space>shift+down', 'pane.move', { direction = 'down' })
-rex.bind('ctrl+space>shift+left', 'pane.move', { direction = 'left' })
-rex.bind('ctrl+space>shift+right', 'pane.move', { direction = 'right' })
-rex.bind('ctrl+space>shift+up', 'pane.move', { direction = 'up' })
 rex.bind('ctrl+space>shift+b', 'client.sidebar.toggle')
 rex.bind('ctrl+space>[', 'pane.copy_mode.enter')
 rex.bind('ctrl+space>shift+1', 'pane.move_to_new_tab')
 rex.bind('ctrl+space>k', 'pane.go_to')
-rex.bind('ctrl+space>b', 'pane.view_activity')
+rex.bind('ctrl+space>v', 'pane.split.right')
+rex.bind('ctrl+space>-', 'pane.split.down')
+rex.bind('ctrl+space>z', 'pane.zoom')
+rex.bind('ctrl+space>w', 'session.switch')
+for i = 1, 9 do
+  rex.bind('ctrl+space>' .. i, 'client.tab.goto', { index = i })
+end
 rex.bind('ctrl+space>alt+c', 'pane.insert_path')
 rex.bind('ctrl+space>alt+v', 'pane.insert_photo')
 
@@ -35,6 +37,13 @@ local function focused_cwd(ctx)
   return r and r.foreground and r.foreground.cwd
 end
 
+-- herdr/scripts/lib.sh reads these to act on the pane the key was pressed in
+local function origin_command(ctx, cwd, argv)
+  return { 'env', 'REX_ORIGIN_BLOCK=' .. ctx.block_id, 'REX_ORIGIN_CWD=' .. (cwd or ''), unpack(argv) }
+end
+
+local scripts = os.getenv('HOME') .. '/.config/herdr/scripts/'
+
 local function popup(name, title, key, argv)
   rex.action({
     name = name,
@@ -42,14 +51,12 @@ local function popup(name, title, key, argv)
     category = 'Popup',
     run = function(ctx)
       local cwd = focused_cwd(ctx)
-      -- herdr/scripts/path-send-yazi.sh reads these to send paths back to the pane that opened the popup
-      local command = { 'env', 'REX_ORIGIN_BLOCK=' .. ctx.block_id, 'REX_ORIGIN_CWD=' .. (cwd or ''), unpack(argv) }
       local _, err = rex.session.new_layer({
         bounds = { 0.05, 0.05, 0.9, 0.9 },
         focus = true,
         layout = rex.layout.block({
           flavor = 'com.superlogical.terminal.shell',
-          options = { command = command, cwd = cwd },
+          options = { command = origin_command(ctx, cwd, argv), cwd = cwd },
         }),
       })
       if err ~= nil then
@@ -62,6 +69,186 @@ end
 
 popup('lazygit', 'Lazygit', 'ctrl+space>l', { 'lazygit' })
 popup('yazi', 'Yazi', 'ctrl+space>alt+y', { 'yazi' })
+popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
+popup(
+  'copy_claude_response',
+  'Claude Code: 応答を選んでコピー',
+  'ctrl+space>shift+y',
+  { scripts .. 'copy-claude-response.sh' }
+)
+
+-- For scripts that need no terminal of their own.
+-- rex.exec in a config action gets only the system PATH, without rex or the Nix profile, so go through a login shell
+local function script(name, title, key, argv)
+  rex.action({
+    name = name,
+    title = title,
+    category = 'Script',
+    run = function(ctx)
+      local cwd = focused_cwd(ctx)
+      local command = origin_command(ctx, cwd, { '/bin/zsh', '-l', '-c', '"$@"', 'zsh', unpack(argv) })
+      local _, err = rex.exec.start(command, { cwd = cwd, detach = true })
+      if err ~= nil then
+        error(err, 0)
+      end
+    end,
+  })
+  rex.bind(key, name)
+end
+
+script(
+  'copy_last_output',
+  '直前のコマンドと出力をコピー',
+  'ctrl+space>y',
+  { scripts .. 'copy-last-output.sh' }
+)
+script(
+  'agent_new',
+  'エージェントの会話をリセット',
+  'ctrl+space>c',
+  { scripts .. 'send-agent-command.sh', 'new' }
+)
+script('agent_quit', 'エージェントを終了', 'ctrl+space>q', { scripts .. 'send-agent-command.sh', 'quit' })
+script('status_open', '異常のあるサービスの Statuspage を開く', 'alt+i', { scripts .. 'status-open.sh' })
+
+local function call(method, params)
+  local r, err = rex.call(method, params)
+  if r == nil then
+    error(err, 0)
+  end
+  return r
+end
+
+local function focused_block(session_id)
+  local view = call('session.view', { session_id = session_id })
+  for _, window in ipairs(view.windows) do
+    if window.window_id == view.active_window_id then
+      return window.focused_block_id
+    end
+  end
+end
+
+local function swap(direction)
+  local name = 'swap_pane_' .. direction
+  rex.action({
+    name = name,
+    title = 'Swap Pane ' .. direction,
+    category = 'Layout',
+    run = function(ctx)
+      call('session.focus_direction', { session_id = ctx.session_id, direction = direction })
+      local other = focused_block(ctx.session_id)
+      if other == nil or other == ctx.block_id then
+        return
+      end
+      call('session.swap_blocks', { session_id = ctx.session_id, block_id = ctx.block_id, other_block_id = other })
+      call('session.focus_block', { session_id = ctx.session_id, block_id = ctx.block_id })
+    end,
+  })
+  rex.bind('ctrl+space>shift+' .. direction, name)
+end
+
+for _, direction in ipairs({ 'left', 'down', 'up', 'right' }) do
+  swap(direction)
+end
+
+rex.action({
+  name = 'last_pane',
+  title = 'Last Pane',
+  category = 'Layout',
+  run = function(ctx)
+    call('focus_history.reverse', { session_id = ctx.session_id })
+  end,
+})
+rex.bind('ctrl+space>space', 'last_pane')
+
+-- Sessions stand in for Herdr workspaces, in session.list order
+local function sessions()
+  return call('session.list', {}).sessions
+end
+
+local function show(session_id, block_id)
+  rex.client.queue('session.select', { session_id = session_id })
+  call('session.focus_block', { session_id = session_id, block_id = block_id })
+end
+
+-- Blocks whose program reports status to Rex (OSC 7501), the way Herdr lists agents across workspaces
+local function agents()
+  local list = {}
+  for _, s in ipairs(sessions()) do
+    -- A session the client is not attached to cannot be viewed, and the client cannot show it either
+    local view = rex.call('session.view', { session_id = s.session_id }) or { windows = {} }
+    for _, window in ipairs(view.windows) do
+      for _, layer in ipairs(window.layers) do
+        for _, block in ipairs(layer.blocks) do
+          if block.creator_name == 'com.superlogical.terminal' then
+            local r = rex.block.call('com.superlogical.terminal', 'program_status', { block_id = block.block_id })
+            local rec = r and (r.records or {})[1]
+            if rec then
+              table.insert(list, { session_id = s.session_id, block_id = block.block_id, state = rec.state })
+            end
+          end
+        end
+      end
+    end
+  end
+  return list
+end
+
+rex.action({
+  name = 'focus_agent',
+  title = 'Focus Agent',
+  category = 'Agent',
+  args = { index = 'number' },
+  run = function(_, args)
+    local a = agents()[args.index]
+    if a then
+      show(a.session_id, a.block_id)
+    end
+  end,
+})
+
+-- After the focused pane in agent order, wrapping around
+rex.action({
+  name = 'focus_next_blocked_agent',
+  title = '次の blocked エージェントへ移動',
+  category = 'Agent',
+  run = function(ctx)
+    local list = agents()
+    local current = 0
+    for i, a in ipairs(list) do
+      if a.block_id == ctx.block_id then
+        current = i
+      end
+    end
+    for offset = 1, #list do
+      local a = list[(current + offset - 1) % #list + 1]
+      if a.state == 'blocked' then
+        show(a.session_id, a.block_id)
+        return
+      end
+    end
+    error('blocked のエージェントはありません', 0)
+  end,
+})
+rex.bind('ctrl+space>b', 'focus_next_blocked_agent')
+
+rex.action({
+  name = 'switch_session',
+  title = 'Switch Session',
+  category = 'Session',
+  args = { index = 'number' },
+  run = function(_, args)
+    local s = sessions()[args.index]
+    if s then
+      rex.client.queue('session.select', { session_id = s.session_id })
+    end
+  end,
+})
+
+for i = 1, 9 do
+  rex.bind('alt+' .. i, 'focus_agent', { index = i })
+  rex.bind('ctrl+space>alt+' .. i, 'switch_session', { index = i })
+end
 
 -- Any program reporting status to Rex (OSC 7501) counts, even idle: Claude Code reports idle right after a turn ends.
 -- A program that reports nothing, such as a plain shell, closes at once
