@@ -16,6 +16,7 @@ cat >"$result" <<'RESULT'
 task_id: task-one
 kind: review
 status: completed
+unresolved_blocker_or_major: no
 
 ## Outcome
 
@@ -41,7 +42,7 @@ status: partial\
 ```\
 ' "$workdir/valid.md" >"$result"
 bash "$wrapper" check-result "${result%/*}" review | jq -e '.format == "valid"' >/dev/null
-for mode in task kind status footer section empty duplicate symlink missing; do
+for mode in task kind status footer section empty duplicate symlink missing unresolved; do
   cp "$workdir/valid.md" "$result"
   case $mode in
   task) sed 's/task_id: task-one/task_id: other/' "$result" >"$workdir/bad" ;;
@@ -51,6 +52,7 @@ for mode in task kind status footer section empty duplicate symlink missing; do
   section) sed 's/## Verification/## Other/' "$result" >"$workdir/bad" ;;
   empty) sed '/Read the diff./d' "$result" >"$workdir/bad" ;;
   duplicate) sed '/task_id:/p' "$result" >"$workdir/bad" ;;
+  unresolved) sed '/^unresolved_blocker_or_major:/d' "$result" >"$workdir/bad" ;;
   symlink)
     mv "$result" "$workdir/bad"
     ln -s "$workdir/bad" "$result"
@@ -64,4 +66,67 @@ for mode in task kind status footer section empty duplicate symlink missing; do
   fi
   [[ ! -L $result ]] || unlink "$result"
 done
-printf 'peer result: valid file and nine invalid cases passed\n'
+
+# Review findings: the "- F<n> [" lines in Outcome.
+with_outcome() {
+  awk -v body="$1" -v unresolved="$2" '
+    /^unresolved_blocker_or_major:/ { print "unresolved_blocker_or_major: " unresolved; next }
+    $0 == "No findings." { print body; next }
+    { print }
+  ' "$workdir/valid.md" >"$result"
+}
+expect_review() {
+  local want=$1 body=$2 unresolved=$3
+  with_outcome "$body" "$unresolved"
+  if [[ $want == valid ]]; then
+    bash "$wrapper" check-result "${result%/*}" review >/dev/null
+  elif bash "$wrapper" check-result "${result%/*}" review >"$workdir/output" 2>&1; then
+    printf 'accepted invalid review: %s\n' "$want" >&2
+    exit 1
+  else
+    grep -qF -- "$want" "$workdir/output"
+  fi
+}
+two=$'- F1 [major] src/a.sh:12 breaks quoting\n- F2 [nit] README.md:3 typo'
+expect_review valid "$two" yes
+expect_review valid $'- F1 fixed: verified in src/a.sh:12\n- F3 [minor] src/b.sh:4 new issue' no
+expect_review 'needs a severity' '- F1 [critical] src/a.sh:12 bad severity' yes
+expect_review 'needs a severity' '- F1 [major] src/a.sh breaks without a line' yes
+expect_review 'needs a severity' '- F1 [major] src/a.sh:12oops symptom' yes
+expect_review valid '- F1 [major] src/a.sh:12' yes
+# A delta review restates an unresolved earlier finding in the finding format.
+expect_review valid $'- F1 deferred: needs a design decision\n- F1 [major] src/a.sh:12 still breaks quoting' yes
+expect_review 'no finding lines' '- F1 deferred: needs a design decision' yes
+expect_review 'duplicate finding ID' $'- F1 [major] src/a.sh:1 one\n- F1 [minor] src/a.sh:2 two' yes
+expect_review 'both present' $'- F1 [major] src/a.sh:1 one\nNo findings.' yes
+expect_review 'no finding lines' 'Looks fine.' no
+expect_review 'contradicts' 'No findings.' yes
+expect_review 'invalid unresolved' 'No findings.' maybe
+
+# Research and implementation results carry no findings to check.
+sed -e 's/kind: review/kind: research/' -e '/^unresolved_blocker_or_major:/d' -e 's/No findings./Answer./' "$workdir/valid.md" >"$result"
+bash "$wrapper" check-result "${result%/*}" research >/dev/null
+
+# schema prints the layout check-result accepts once the choices are made.
+for kind in research implement review; do
+  bash "$wrapper" schema "${result%/*}" "$kind" >"$result"
+  grep -qxF 'task_id: task-one' "$result"
+  if bash "$wrapper" check-result "${result%/*}" "$kind" >/dev/null 2>&1; then
+    printf 'an unfilled %s schema must not pass\n' "$kind" >&2
+    exit 1
+  fi
+  awk -v kind="$kind" '
+    /^status:/ { print "status: completed"; next }
+    /^unresolved_blocker_or_major:/ { print "unresolved_blocker_or_major: no"; next }
+    { print }
+    $0 == "## Outcome" && kind == "review" { print ""; print "No findings." }
+  ' "$result" >"$workdir/filled"
+  mv "$workdir/filled" "$result"
+  bash "$wrapper" check-result "${result%/*}" "$kind" >/dev/null
+done
+if bash "$wrapper" schema "${result%/*}" other >/dev/null 2>&1; then
+  echo 'schema accepted an unknown kind' >&2
+  exit 1
+fi
+
+printf 'peer result: valid file, ten invalid cases, review findings, and schema passed\n'

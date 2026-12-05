@@ -56,8 +56,8 @@ The caller keeps the assigned paths stable until completion and readiness are co
 ```text
 Read-only review, round 1 of at most 3. Review the declared current-task changes
 comprehensively, including the interfaces, callers, tests, and invariants they
-directly affect. Label every finding with a stable ID (F1, F2, ...), severity
-blocker/major/minor/nit, file and line references, the failure symptom, and evidence.
+directly affect. Report every finding in the result schema's finding format, with
+the failure symptom and evidence.
 Explicitly list any part of the scope you could not examine and why. Say explicitly
 if no findings exist and whether any blocker or major finding remains unresolved.
 Later rounds only verify fixes and rejected-with-evidence dispositions. Do not fix
@@ -81,9 +81,10 @@ Read-only delta re-review. Verify the listed dispositions, including fixes and
 rejected-with-evidence decisions, plus the interfaces, callers, tests, and
 invariants they directly affect and any regression they introduced. Findings caused
 by these changes may be raised at any severity; give them new IDs continuing from
-the last ID. Do not re-review unchanged code. Report an issue outside this delta
-only if it is a severe security or data-loss problem. List unexamined delta or
-impact scope and why. Say explicitly whether any blocker or major remains
+the last ID. List every earlier finding that remains unresolved, including deferred
+ones, in the result schema's finding format under its original ID. Do not re-review
+unchanged code. Report an issue outside this delta only if it is a severe security
+or data-loss problem. List unexamined delta or impact scope and why. Say explicitly whether any blocker or major remains
 unresolved. Do not edit product files or delegate to another agent. Only the
 specified result artifacts may be written.
 ```
@@ -106,9 +107,9 @@ peer identity, execution, transport, and recovery records belong to the caller;
 leave them untouched. The prompt body is the full request; request.md is only the
 caller's record and does not need to be read.
 
-Write the full result in the user's language using the result schema below. Fill
-the task ID and kind exactly, select completed/blocked/partial, and replace the
-section guidance with your actual answer. Include the selected task's required
+Write the full result in the user's language using the result schema below. Keep
+the task ID and kind, select one status (and for a review, yes or no), and replace
+the section guidance with your actual answer. Include the selected task's required
 content. Report limitations explicitly, including none when appropriate.
 
 Write the whole result to the specified result.tmp.md, then use shell mv to move it
@@ -122,32 +123,6 @@ followed by the separate final completion marker requested by the wrapper. The
 result-file end record below does not replace that terminal completion marker.
 ```
 
-Include this schema after the contract, filling the task ID and kind before sending:
-
-```markdown
-# Result
-
-task_id: TASK_ID
-kind: KIND
-status: completed | blocked | partial
-
-## Outcome
-
-Research: conclusion, checked evidence, relevant alternatives and recommendation.
-Implementation: changed paths and reasons, acceptance criteria, remaining work.
-Review: stable finding IDs, severity, file:line, symptoms and evidence; explicitly
-state no findings when applicable and whether any blocker or major remains.
-
-## Verification
-
-Sources actually checked; commands actually run and their results. Do not label
-unperformed checks as successful.
-
-## Limitations
-
-Unexamined scope, incomplete work, or decisions needed; explicitly state none if so.
-
-HERDRPEERRESULTEND:TASK_ID
-```
+After the contract, include the output of `herdr-peer schema TASK_DIRECTORY KIND`. `check-result` validates the same layout, including a review's finding lines.
 
 `completed` is the peer's report, not proof of correct code, successful tests, or zero findings. The caller checks the file and task outcome separately from transport completion. Keep partial work and saved results when blocked; never restart the original assignment just to retrieve its answer.

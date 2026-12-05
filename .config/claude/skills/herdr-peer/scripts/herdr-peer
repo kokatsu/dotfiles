@@ -25,6 +25,7 @@ Usage:
   herdr-peer prompt [--timeout MILLISECONDS] [--no-marker] [--expect PEER_JSON] [--] "PROMPT"
   herdr-peer read [--lines COUNT] [--source visible|recent|recent-unwrapped|detection]
   herdr-peer observe [--timeout MILLISECONDS] TASK_DIRECTORY
+  herdr-peer schema TASK_DIRECTORY research|implement|review
   herdr-peer check-result TASK_DIRECTORY research|implement|review
 
 --no-marker sends the prompt unchanged and skips completion confirmation. The
@@ -355,6 +356,70 @@ task_directory() {
   printf '%s\n' "$directory"
 }
 
+# The result layout check_result accepts, with the task ID and kind filled in.
+schema() {
+  [[ $# -eq 2 ]] || usage
+  local directory kind=$2 task_id outcome unresolved=''
+  directory=$(task_directory "$1")
+  task_id=${directory##*/}
+  case $kind in
+  research) outcome='Conclusion, checked evidence, relevant alternatives and recommendation.' ;;
+  implement) outcome='Changed paths and reasons, acceptance criteria, remaining work.' ;;
+  review)
+    unresolved=$'\nunresolved_blocker_or_major: yes | no'
+    outcome='List each finding on its own line as "- F1 [major] path/to/file:42 symptom and
+evidence", with severity blocker, major, minor, or nit and an ID that is unique in
+this file. In a delta review, list every earlier finding that remains unresolved
+this way too, under its original ID; write other dispositions as free text. Write
+"No findings." on its own line when there are none.'
+    ;;
+  *) usage ;;
+  esac
+  cat <<EOF
+# Result
+
+task_id: $task_id
+kind: $kind
+status: completed | blocked | partial$unresolved
+
+## Outcome
+
+$outcome
+
+## Verification
+
+Sources actually checked; commands actually run and their results. Do not label
+unperformed checks as successful.
+
+## Limitations
+
+Unexamined scope, incomplete work, or decisions needed; explicitly state none if so.
+
+HERDRPEERRESULTEND:$task_id
+EOF
+}
+
+# Finding lines are the "- F<n> [" ones in Outcome; other lines there, such as a
+# delta review's dispositions, are free text.
+check_findings() {
+  local result=$1 header=$2 outcome findings
+  [[ $(grep -c '^unresolved_blocker_or_major:' <<<"$header") == 1 ]] ||
+    die 'expected one unresolved_blocker_or_major field'
+  grep -Eq '^unresolved_blocker_or_major: (yes|no)$' <<<"$header" || die 'invalid unresolved_blocker_or_major'
+  outcome=$(awk '$0 == "## Outcome" { active = 1; next } /^## / { active = 0 } active' "$result")
+  findings=$(grep -E '^- F[0-9]+ \[' <<<"$outcome") || findings=''
+  if [[ -n $findings ]]; then
+    ! grep -qxF 'No findings.' <<<"$outcome" || die 'findings and "No findings." both present'
+    ! grep -Evq '^- F[0-9]+ \[(blocker|major|minor|nit)\] [^[:space:]]+:[0-9]+([[:space:]]|$)' <<<"$findings" ||
+      die 'a finding needs a severity of blocker, major, minor, or nit and a file:line'
+    [[ -z $(sed -E 's/^- (F[0-9]+) .*/\1/' <<<"$findings" | sort | uniq -d) ]] || die 'duplicate finding ID'
+  else
+    grep -qxF 'No findings.' <<<"$outcome" || die 'no finding lines and no "No findings." line'
+    grep -qxF 'unresolved_blocker_or_major: no' <<<"$header" ||
+      die '"No findings." contradicts unresolved_blocker_or_major: yes'
+  fi
+}
+
 check_result() {
   [[ $# -eq 2 ]] || usage
   local directory kind=$2 result task_id field section header
@@ -373,6 +438,7 @@ check_result() {
   grep -qxF "kind: $kind" <<<"$header" || die 'result kind does not match'
   grep -Eq '^status: (completed|blocked|partial)$' <<<"$header" || die 'invalid result status'
   [[ $(tail -n 1 "$result") == "HERDRPEERRESULTEND:$task_id" ]] || die 'missing result end record'
+  [[ $kind != review ]] || check_findings "$result" "$header"
   for section in Outcome Verification Limitations; do
     [[ $(grep -cxF "## $section" "$result") == 1 ]] || die "missing or duplicated $section section"
     awk -v heading="## $section" '
@@ -506,10 +572,16 @@ main() {
   }
   shift
 
-  if [[ $subcommand == check-result ]]; then
+  case $subcommand in
+  check-result)
     check_result "$@"
     return
-  fi
+    ;;
+  schema)
+    schema "$@"
+    return
+    ;;
+  esac
 
   require_runtime
 
