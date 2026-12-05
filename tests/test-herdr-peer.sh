@@ -133,13 +133,13 @@ agent_json() {
   id=$(session_id)
   status=$(agent_status_value)
   [[ $FAKE_SCENARIO != kind-changed-after-send ]] || ! sent_already || kind=claude
-  jq -cn --argjson session_id "$id" --arg status "$status" --arg kind "$kind" '{
+  jq -cn --argjson session_id "$id" --arg status "$status" --arg kind "$kind" --argjson cwd "${FAKE_CWD_JSON:-\"/repo\"}" '{
     pane_id: "peer-pane",
     tab_id: "tab-1",
     workspace_id: "workspace-1",
     agent: $kind,
     agent_status: $status,
-    cwd: "/repo",
+    cwd: $cwd,
     agent_session: {value: $session_id}
   }'
 }
@@ -165,13 +165,13 @@ case "$1 $2" in
   else
     listed_id=$(session_id)
   fi
-  jq -cn --argjson session_id "$listed_id" --arg status "$(agent_status_value)" '{result: {agents: [{
+  jq -cn --argjson session_id "$listed_id" --arg status "$(agent_status_value)" --argjson cwd "${FAKE_CWD_JSON:-\"/repo\"}" '{result: {agents: [{
     pane_id: "peer-pane",
     tab_id: "tab-1",
     workspace_id: "workspace-1",
     agent: "codex",
     agent_status: $status,
-    cwd: "/repo",
+    cwd: $cwd,
     agent_session: {value: $session_id}
   }]}}'
   ;;
@@ -760,5 +760,129 @@ if (cd "$repo" && run_wrapper marker-ok observe "$repo/elsewhere") >/dev/null 2>
   exit 1
 fi
 grep -qF 'outside .kokatsu/herdr-peer' "$test_dir/observe.err"
+
+# prepare: every refusal leaves nothing behind. The user's global excludes may
+# already ignore .kokatsu, so only the repository's own rules count here.
+export GIT_CONFIG_GLOBAL=/dev/null XDG_CONFIG_HOME="$test_dir/xdg"
+prep="$test_dir/prep"
+other="$test_dir/other"
+outside="$test_dir/outside"
+git init -q "$prep"
+git init -q "$other"
+mkdir -p "$prep/sub" "$outside"
+prep_case() {
+  local cwd=$1 dir=$2
+  shift 2
+  reset_state
+  (cd "$dir" && FAKE_CWD_JSON=$cwd run_wrapper stable prepare "$@")
+}
+expect_prepare_stop() {
+  local want=$1 cwd=$2
+  if prep_case "$cwd" "$prep" >"$test_dir/prep.out" 2>"$test_dir/prep.err"; then
+    printf 'expected prepare to stop: %s\n' "$want" >&2
+    exit 1
+  fi
+  grep -qF -- "$want" "$test_dir/prep.err"
+  [[ ! -s $test_dir/prep.out ]]
+  [[ -z $(find "$outside" -mindepth 1) ]]
+}
+prep_json=$(jq -n --arg p "$prep" '$p')
+
+expect_prepare_stop 'is not ignored' "$prep_json"
+# Ignoring the result alone would leave peer.json and request.md untracked.
+printf 'result.md\n' >"$prep/.gitignore"
+expect_prepare_stop 'request.md is not ignored' "$prep_json"
+# A rule for a fixed directory name says nothing about the generated one.
+printf '/.kokatsu/herdr-peer/task/\n' >"$prep/.gitignore"
+expect_prepare_stop 'is not ignored' "$prep_json"
+[[ ! -e $prep/.kokatsu ]]
+printf '.kokatsu/\n' >"$prep/.gitignore"
+
+ln -s "$outside" "$prep/.kokatsu"
+expect_prepare_stop 'is a symlink' "$prep_json"
+unlink "$prep/.kokatsu"
+mkdir "$prep/.kokatsu"
+ln -s "$outside" "$prep/.kokatsu/herdr-peer"
+expect_prepare_stop 'is a symlink' "$prep_json"
+unlink "$prep/.kokatsu/herdr-peer"
+rmdir "$prep/.kokatsu"
+
+expect_prepare_stop 'must be this Git root' "$(jq -n --arg p "$prep/sub" '$p')"
+expect_prepare_stop 'must be this Git root' "$(jq -n --arg p "$other" '$p')"
+expect_prepare_stop 'does not exist here' "$(jq -n --arg p "$test_dir/missing" '$p')"
+expect_prepare_stop 'reports no cwd' null
+[[ ! -e $prep/.kokatsu ]]
+
+# The caller may sit in a subdirectory; the peer may not.
+prep_case "$prep_json" "$prep/sub" >"$test_dir/prep1.out"
+prep_case "$prep_json" "$prep" >"$test_dir/prep2.out"
+task_a=$(jq -er '.task_dir' "$test_dir/prep1.out")
+task_b=$(jq -er '.task_dir' "$test_dir/prep2.out")
+[[ $task_a != "$task_b" && $task_a == "$prep/.kokatsu/herdr-peer/"* ]]
+[[ $(jq -er '.task_id' "$test_dir/prep1.out") == "${task_a##*/}" ]]
+[[ $(ls -ld "$task_a") == drwx------* ]]
+jq -e '.pane_id == "peer-pane" and .agent == "codex" and .agent_session_id == "stable-session"' "$task_a/peer.json" >/dev/null
+[[ $(git -C "$prep" ls-files --others --exclude-standard) == .gitignore ]]
+[[ $(prompt_count) == 0 ]]
+
+# Round trip: prepare, prompt --expect on its file, observe on its directory.
+reset_state
+(cd "$prep" && run_wrapper marker-ok prompt --expect "$task_a/peer.json" --timeout 60000 'expected peer') >"$task_a/transport.out"
+[[ $(prompt_count) == 1 ]]
+tail -n 1 "$task_a/transport.out" | jq -e '.completion == "confirmed"' >/dev/null
+(cd "$prep" && FAKE_STATE="$test_dir" FAKE_SCENARIO=marker-ok HERDR_ENV=1 PATH="$test_dir/bin:$PATH" "$wrapper" observe "$task_a") |
+  jq -e '.completion == "confirmed"' >/dev/null
+[[ $(prompt_count) == 1 ]]
+
+expect_send() {
+  local file=$1
+  reset_state
+  run_wrapper stable prompt --timeout 60000 --expect "$file" --no-marker 'expect accepted' >/dev/null
+  [[ $(prompt_count) == 1 ]]
+}
+expect_refused() {
+  local want=$1 file=$2
+  reset_state
+  if run_wrapper stable prompt --expect "$file" 'must not send' >"$test_dir/expect.out" 2>"$test_dir/expect.err"; then
+    printf 'expected --expect to refuse: %s\n' "$want" >&2
+    exit 1
+  fi
+  grep -qF -- "$want" "$test_dir/expect.err"
+  if grep -qF 'already delivered' "$test_dir/expect.err"; then
+    echo 'a refused --expect sent nothing, so it must not warn about delivery' >&2
+    exit 1
+  fi
+  [[ $(prompt_count) == 0 ]]
+  [[ ! -s $test_dir/expect.out ]]
+}
+recorded="$test_dir/recorded.json"
+record() {
+  jq -c "$1" "$task_a/peer.json" >"$recorded"
+}
+record '.agent_session_id = null'
+expect_send "$recorded"
+record '.'
+expect_send "$recorded"
+expect_refused 'lacks the peer identity' "$test_dir/no-such.json"
+printf 'not json\n' >"$recorded"
+expect_refused 'lacks the peer identity' "$recorded"
+for filter in 'del(.tab_id)' '.tab_id = ""' '.agent_session_id = ""'; do
+  record "$filter"
+  expect_refused 'lacks the peer identity' "$recorded"
+done
+for filter in '.pane_id = "other-pane"' '.tab_id = "tab-2"' '.workspace_id = "workspace-2"' '.agent = "claude"'; do
+  record "$filter"
+  expect_refused 'peer no longer matches peer.json' "$recorded"
+done
+record '.agent_session_id = "other-session"'
+expect_refused 'peer session no longer matches peer.json' "$recorded"
+reset_state
+record '.'
+if run_wrapper uninitialized prompt --expect "$recorded" 'session cleared' >/dev/null 2>"$test_dir/expect.err"; then
+  echo 'expected --expect to refuse a recorded session that is now null' >&2
+  exit 1
+fi
+grep -qF 'peer session no longer matches peer.json' "$test_dir/expect.err"
+[[ $(prompt_count) == 0 ]]
 
 printf 'herdr-peer session tests passed\n'

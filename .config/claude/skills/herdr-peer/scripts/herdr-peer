@@ -21,7 +21,8 @@ usage() {
   cat >&2 <<'EOF'
 Usage:
   herdr-peer resolve
-  herdr-peer prompt [--timeout MILLISECONDS] [--no-marker] [--] "PROMPT"
+  herdr-peer prepare
+  herdr-peer prompt [--timeout MILLISECONDS] [--no-marker] [--expect PEER_JSON] [--] "PROMPT"
   herdr-peer read [--lines COUNT] [--source visible|recent|recent-unwrapped|detection]
   herdr-peer observe [--timeout MILLISECONDS] TASK_DIRECTORY
   herdr-peer check-result TASK_DIRECTORY research|implement|review
@@ -29,6 +30,11 @@ Usage:
 --no-marker sends the prompt unchanged and skips completion confirmation. The
 verdict then reports completion "unconfirmed"; nothing else is used to infer that
 the reply finished.
+
+prepare creates a private task directory under the Git root's ignored
+.kokatsu/herdr-peer/ and saves the resolved peer there as peer.json.
+
+--expect refuses to send unless the peer still matches PEER_JSON.
 
 observe never sends. It looks for the marker saved in TASK_DIRECTORY/transport.out
 on the peer recorded in TASK_DIRECTORY/peer.json, then waits for the peer to settle.
@@ -170,11 +176,15 @@ validate_peer() {
 # long reply happens while the text is still streaming, so the marker is what
 # actually says the reply ended.
 generate_marker() {
+  printf 'HERDRPEEREND%s' "$(random_hex)"
+}
+
+random_hex() {
   local raw=''
 
   raw=$(od -An -N8 -tx1 /dev/urandom 2>/dev/null | tr -d ' \n') || raw=''
   [[ -n $raw ]] || raw=$(date +%s)$$
-  printf 'HERDRPEEREND%s' "$raw"
+  printf '%s' "$raw"
 }
 
 # History reads can inject mouse-wheel events into an idle alternate-screen app.
@@ -376,15 +386,34 @@ check_result() {
     '{file: $file, task_id: $task_id, kind: $kind, format: "valid", completion: "unverified"}'
 }
 
-# The peer recorded in peer.json, not whichever opposite agent the tab holds now. A
-# recorded session id must stay; a recorded null may initialize once and then stay.
+# The fields are checked inside jq: `read` with a tab IFS collapses an empty middle
+# field and shifts the rest.
+load_recorded_peer() {
+  local fields
+  fields=$(jq -er '
+    [.pane_id, .tab_id, .workspace_id, .agent] as $ids |
+    if all($ids[]; type == "string" and length > 0) and (.agent_session_id | . == null or (type == "string" and length > 0))
+    then $ids + [.agent_session_id // ""] | @tsv
+    else error("incomplete") end
+  ' "$1" 2>/dev/null) || die "$1 is missing or lacks the peer identity"
+  IFS=$'\t' read -r RECORDED_PANE_ID RECORDED_TAB_ID RECORDED_WORKSPACE_ID RECORDED_KIND RECORDED_SESSION_ID <<<"$fields"
+}
+
+# A recorded session id must still be there; a recorded null accepts any, since no
+# record holds the id it initialized to.
+check_recorded_peer() {
+  [[ $TARGET_PANE_ID == "$RECORDED_PANE_ID" && $TARGET_TAB_ID == "$RECORDED_TAB_ID" &&
+    $TARGET_WORKSPACE_ID == "$RECORDED_WORKSPACE_ID" && $TARGET_KIND == "$RECORDED_KIND" ]] ||
+    die 'peer no longer matches peer.json; stop and report the replacement'
+  [[ -z $RECORDED_SESSION_ID || $TARGET_SESSION_ID == "$RECORDED_SESSION_ID" ]] ||
+    die 'peer session no longer matches peer.json; stop and report the replacement'
+}
+
 # Unlike the polling after a send, a session change stops here: nothing confirmed
 # this reply yet, so the id is the only evidence the occupant is the same.
 validate_recorded_peer() {
   load_target_context
-  [[ $TARGET_PANE_ID == "$PEER_PANE_ID" && $TARGET_TAB_ID == "$RECORDED_TAB_ID" &&
-    $TARGET_WORKSPACE_ID == "$RECORDED_WORKSPACE_ID" && $TARGET_KIND == "$RECORDED_KIND" ]] ||
-    die 'peer no longer matches peer.json; stop and report the replacement'
+  check_recorded_peer
   if [[ -z $PEER_SESSION_ID ]]; then
     PEER_SESSION_ID=$TARGET_SESSION_ID
   elif [[ $TARGET_SESSION_ID != "$PEER_SESSION_ID" ]]; then
@@ -393,7 +422,7 @@ validate_recorded_peer() {
 }
 
 observe() {
-  local timeout_ms=300000 directory verdict fields deadline completion=unconfirmed readiness=unconfirmed
+  local timeout_ms=300000 directory verdict deadline completion=unconfirmed readiness=unconfirmed
   while [[ $# -gt 0 ]]; do
     case $1 in
     --timeout)
@@ -414,9 +443,9 @@ observe() {
   [[ $(jq -r '.session' <<<"$verdict") != changed ]] ||
     die 'the saved verdict reports session: changed; stop and report the replacement'
 
-  fields=$(jq -er '[.pane_id, .tab_id, .workspace_id, .agent, (.agent_session_id // "")] | @tsv' "$directory/peer.json" 2>/dev/null) ||
-    die 'peer.json is missing or lacks the peer identity'
-  IFS=$'\t' read -r PEER_PANE_ID RECORDED_TAB_ID RECORDED_WORKSPACE_ID RECORDED_KIND PEER_SESSION_ID <<<"$fields"
+  load_recorded_peer "$directory/peer.json"
+  PEER_PANE_ID=$RECORDED_PANE_ID
+  PEER_SESSION_ID=$RECORDED_SESSION_ID
 
   if wait_for_marker "$VERDICT_MARKER" "$deadline" validate_recorded_peer; then
     completion=confirmed
@@ -426,6 +455,46 @@ observe() {
     --arg peer_status "$TARGET_STATUS" --arg observed_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '{type: "herdr_peer_observe", completion: $completion, readiness: $readiness, peer_status: $peer_status, marker: $marker, read_source: "visible", observed_at: $observed_at}'
   [[ $completion == confirmed ]] || die 'the completion marker did not appear within the observation budget'
+}
+
+# Every check runs before anything is written. A symlinked .kokatsu would make mkdir
+# create directories outside the root before task_directory could refuse them.
+prepare() {
+  [[ $# -eq 0 ]] || usage
+  local root peer_cwd peer_root parent directory dir file
+  resolve_peer
+  validate_peer false false
+
+  root=$(git rev-parse --show-toplevel) || die 'not in a Git worktree'
+  root=$(cd "$root" && pwd -P)
+  peer_cwd=$(jq -er '.cwd | select(type == "string" and length > 0)' <<<"$TARGET_JSON") ||
+    die 'peer reports no cwd'
+  peer_cwd=$(cd "$peer_cwd" 2>/dev/null && pwd -P) || die "peer cwd does not exist here: $peer_cwd"
+  peer_root=$(git -C "$peer_cwd" rev-parse --show-toplevel 2>/dev/null) || die 'peer cwd is not in a Git worktree'
+  peer_root=$(cd "$peer_root" && pwd -P)
+  [[ $peer_cwd == "$peer_root" && $peer_root == "$root" ]] ||
+    die "peer cwd $peer_cwd must be this Git root, $root"
+
+  parent=$root/.kokatsu/herdr-peer
+  for dir in "$root/.kokatsu" "$parent"; do
+    [[ ! -L $dir ]] || die "$dir is a symlink"
+  done
+  # The name is picked first so the ignore rules are checked on the real paths; mkdir
+  # refuses a name that appeared in between. Not mktemp -u: macOS creates and removes
+  # the file, which fails while the parent is missing. The files are the ones
+  # transport.md lays out for a task directory.
+  directory=$parent/$(random_hex)
+  for file in request.md peer.json execution.md transport.out transport.err result.tmp.md result.md recovery.md; do
+    git check-ignore -q -- "$directory/$file" || die "${directory#"$root"/}/$file is not ignored; add an ignore rule first"
+  done
+  for dir in "$root/.kokatsu" "$parent"; do
+    [[ -d $dir ]] || mkdir -m 700 "$dir" || die "cannot create $dir"
+  done
+  mkdir -m 700 "$directory" || die 'cannot create the task directory'
+  directory=$(task_directory "$directory")
+  print_peer >"$directory/peer.json"
+  jq -nc --arg task_dir "$directory" --arg task_id "${directory##*/}" \
+    '{type: "herdr_peer_prepare", task_dir: $task_dir, task_id: $task_id}'
 }
 
 main() {
@@ -445,6 +514,7 @@ main() {
   require_runtime
 
   case $subcommand in
+  prepare) prepare "$@" ;;
   resolve)
     [[ $# -eq 0 ]] || usage
     resolve_peer
@@ -453,7 +523,7 @@ main() {
     ;;
   prompt)
     local prompt_error prompt_error_code prompt_rc timeout_ms=300000 use_marker=true sent_text
-    local deadline send_timeout_ms
+    local deadline send_timeout_ms expect_file=''
     while [[ $# -gt 0 ]]; do
       case ${1:-} in
       --timeout)
@@ -464,6 +534,11 @@ main() {
       --no-marker)
         use_marker=false
         shift
+        ;;
+      --expect)
+        [[ $# -ge 2 && -n ${2:-} ]] || usage
+        expect_file=$2
+        shift 2
         ;;
       --)
         shift
@@ -490,6 +565,10 @@ Finish your reply with a final line containing only the concatenation of HERDRPE
 
     resolve_peer
     validate_peer true true
+    if [[ -n $expect_file ]]; then
+      load_recorded_peer "$expect_file"
+      check_recorded_peer
+    fi
 
     # Nothing has been sent yet, so an exhausted budget stops here cleanly and the
     # caller is free to try again rather than starting a fresh send it cannot wait
