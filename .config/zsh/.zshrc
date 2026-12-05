@@ -37,6 +37,20 @@ bindkey '^[q' push-line-or-edit
 autoload -Uz copy-earlier-word && zle -N copy-earlier-word
 bindkey '^[,' copy-earlier-word
 
+# Rex のレイアウト操作 (rex/init.lua の start_agents) が ^X^A<エージェント名> を送る。
+# PS1 では下書きを push-line で退避してから起動し (終了後に戻る)、
+# PS2 などでは下書きを実行しないよう何もしない
+_rex-start-agent() {
+  [[ $CONTEXT == start ]] || return 0
+  zle push-line
+  # 先頭の空白で履歴に残さない (hist_ignore_space)
+  BUFFER=" ${KEYS#$'\C-x\C-a'}"
+  zle accept-line
+}
+zle -N _rex-start-agent
+bindkey '^X^Aclaude' _rex-start-agent
+bindkey '^X^Acodex' _rex-start-agent
+
 # 遅延読み込み（初回プロンプト後に読み込み）
 # -a +1 +2: 全フラグ無効 → stdout/stderr リダイレクトのみ有効
 # 個別タスクにすることで、タスク間で KEYS_QUEUED_COUNT チェックが入り

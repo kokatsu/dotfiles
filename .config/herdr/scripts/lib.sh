@@ -85,16 +85,11 @@ start_agent_if_needed() {
   fi
 }
 
-# 標準入力の改行区切りのパスを、起動元ペインのエージェントに合わせた形で送る。
-# herdr は 1 キー = 1 コマンド固定で bind 時点の振り分けができないため、
-# 送信時に herdr pane get の .result.pane.agent (なしは null) で判定する。
+# 標準入力の改行区切りのパスを、送信先のエージェント ($1、なしは空) に合わせた形で出力する。
 # Codex CLI と Pi は入力欄で "@" を打つと内蔵のファイル検索が開くため "@" を付けない。
 # $PWD 配下のパスは $PWD からの相対パスにする
-send_paths() {
-  local pane_id=$1 agent p payload=""
-  # 取得に失敗しても中断せず、シェル向けの形式にフォールバックする
-  agent=$("$herdr_bin" pane get "$pane_id" |
-    jq -r '.result.pane.agent // ""') || agent=""
+format_paths() {
+  local agent=$1 p payload=""
   # 最終行が改行で終わらない場合にも読み取れるよう `|| [[ -n "$p" ]]` を付ける
   while IFS= read -r p || [[ -n "$p" ]]; do
     [[ -z "$p" ]] && continue
@@ -110,6 +105,18 @@ send_paths() {
     *) payload+="$(printf '%q' "$p") " ;;
     esac
   done
+  printf '%s' "$payload"
+}
+
+# 標準入力の改行区切りのパスを、起動元ペインのエージェントに合わせた形で送る。
+# herdr は 1 キー = 1 コマンド固定で bind 時点の振り分けができないため、
+# 送信時に herdr pane get の .result.pane.agent (なしは null) で判定する
+send_paths() {
+  local pane_id=$1 agent payload
+  # 取得に失敗しても中断せず、シェル向けの形式にフォールバックする
+  agent=$("$herdr_bin" pane get "$pane_id" |
+    jq -r '.result.pane.agent // ""') || agent=""
+  payload=$(format_paths "$agent")
   [[ -n "$payload" ]] || return 0
   "$herdr_bin" pane send-text "$pane_id" "$payload"
 }
