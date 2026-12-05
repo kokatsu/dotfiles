@@ -131,7 +131,35 @@ in {
       ''))
     ];
     file = {
-      ".config/codex/AGENTS.md".source = ../../../.config/codex/.AGENTS.md;
+      ".config/codex/AGENTS.md".source = import ../agent-instructions.nix {inherit lib pkgs;} "codex-AGENTS.md" {
+        title = ''
+          # Codex Configuration
+
+        '';
+        memory = ''
+          ## Memory
+
+          When saving memories or context to files, write in English regardless of the
+          conversation language. Follow the session's rules for when saving is allowed.
+
+        '';
+        afterEnvironment = "";
+        testingHeading = ''
+          ## Testing and delegation
+
+        '';
+        afterTesting = ''
+          When subagent delegation is authorized, use it for independent work that
+          benefits from parallel execution. Give each agent a bounded task and integrate
+          its results before reporting completion. Keep simple edits with one agent.
+
+          ## pstack
+
+          When a `pstack:` skill tells you to read the Claude Code adapter, read
+          `$CODEX_HOME/pstack-adapter.md` instead and follow its mappings.
+
+        '';
+      };
       ".config/codex/pstack-adapter.md".source = ../../../.config/codex/pstack-adapter.md;
 
       # ペットを有効にするとTUIがKitty graphicsのスプライトをアイドル中も

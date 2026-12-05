@@ -98,7 +98,23 @@
   };
   files = {
     "themes/${themeName}.json".text = builtins.toJSON theme;
-    "AGENTS.md".source = ../../../.config/pi/.AGENTS.md;
+    "AGENTS.md".source = import ../agent-instructions.nix {inherit lib pkgs;} "pi-AGENTS.md" {
+      title = ''
+        # Pi Configuration
+
+      '';
+      memory = "";
+      afterEnvironment = ''
+        To read a web page, use the `browser-research` skill rather than `curl` or a
+        hand-written HTML parser.
+
+      '';
+      testingHeading = ''
+        ## Testing
+
+      '';
+      afterTesting = "";
+    };
     "extensions/agent-guard.ts".source = "${extensions}/agent-guard.ts";
     "extensions/ai-writing.ts".source = "${extensions}/ai-writing.ts";
     "extensions/statusline.ts".source = "${extensions}/statusline.ts";

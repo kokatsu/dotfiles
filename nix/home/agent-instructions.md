@@ -1,4 +1,4 @@
-# Codex Configuration
+<!-- slot:title -->
 
 ## Questions are not edit requests
 
@@ -18,10 +18,7 @@ instruction file causes you to pause or request confirmation, identify the
 file, quote the relevant instruction, and explain why it applies. Distinguish
 an explicit requirement from your interpretation.
 
-## Memory
-
-When saving memories or context to files, write in English regardless of the
-conversation language. Follow the session's rules for when saving is allowed.
+<!-- slot:memory -->
 
 ## Answering and acting
 
@@ -59,6 +56,8 @@ checks, observed runtime behavior, and deployment state separate in reports.
 Nix manages this machine. Edit declarative sources rather than generated
 files or targets in `/nix/store`.
 
+<!-- slot:afterEnvironment -->
+
 ## GitHub CLI
 
 State the HTTP method on every `gh api` call: use `-X GET` for a read.
@@ -90,7 +89,7 @@ before reporting completion: the number changed equals the number targeted,
 and the result still parses. Check skipped items and partial corruption;
 a zero exit status alone does not establish either property.
 
-## Testing and delegation
+<!-- slot:testingHeading -->
 
 Run the checks required by the project and those appropriate to the change.
 Add tests when they verify meaningful behavior or a regression; avoid tests
@@ -98,14 +97,7 @@ that merely mirror a reversible, low-impact edit. Once checks pass, broaden
 or repeat testing only when new changes, failures, or unresolved concerns
 justify it. Report what was checked and what remains unverified.
 
-When subagent delegation is authorized, use it for independent work that
-benefits from parallel execution. Give each agent a bounded task and integrate
-its results before reporting completion. Keep simple edits with one agent.
-
-## pstack
-
-When a `pstack:` skill tells you to read the Claude Code adapter, read
-`$CODEX_HOME/pstack-adapter.md` instead and follow its mappings.
+<!-- slot:afterTesting -->
 
 ## Communication
 
