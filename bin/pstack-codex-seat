@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Usage: pstack-codex-seat REPO_ROOT < PROMPT
+#
+# Runs one read-only pstack seat on Codex. On success prints the seat's report
+# and exits 0. Otherwise reports the seat as vacant on stderr and exits nonzero;
+# its prompt and logs stay in the directory the message names.
+set -euo pipefail
+
+[[ $# -eq 1 ]] || {
+  echo 'Usage: pstack-codex-seat REPO_ROOT < PROMPT' >&2
+  exit 64
+}
+out=$(mktemp -d "${TMPDIR:-/tmp}/pstack-codex-seat.XXXXXX")
+cat >"$out/prompt.md"
+[[ -s $out/prompt.md ]] || {
+  echo 'pstack-codex-seat: the prompt on stdin is empty' >&2
+  exit 64
+}
+
+rc=0
+codex exec -s read-only -C "$1" -o "$out/result.md" - <"$out/prompt.md" >"$out/stdout" 2>"$out/stderr" || rc=$?
+if [[ $rc -eq 0 && -s $out/result.md ]]; then
+  cat "$out/result.md"
+  exit 0
+fi
+printf 'pstack-codex-seat: vacant (codex exited %s; logs in %s)\n' "$rc" "$out" >&2
+tail -n 20 "$out/stderr" >&2
+exit $((rc == 0 ? 1 : rc))

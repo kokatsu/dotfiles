@@ -160,7 +160,12 @@ in {
 
         '';
       };
-      ".config/codex/pstack-adapter.md".source = ../../../.config/codex/pstack-adapter.md;
+      # plugin add はキャッシュを plugin.json の version の名前で作る
+      ".config/codex/pstack-adapter.md".text =
+        builtins.replaceStrings ["@pstackRoot@"] [
+          "${config.xdg.configHome}/codex/plugins/cache/cursor-plugins/pstack/${(lib.importJSON "${inputs.cursor-plugins}/pstack/plugin.json").version}/"
+        ]
+        (builtins.readFile ../../../.config/codex/pstack-adapter.md);
 
       # ペットを有効にするとTUIがKitty graphicsのスプライトをアイドル中も
       # 描き続け、herdr serverが全ペインの出力を端末エミュレートするCPUに

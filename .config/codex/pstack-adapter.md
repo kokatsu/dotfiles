@@ -1,6 +1,6 @@
 # pstack in Codex
 
-pstack skills use Cursor names, and some tell you to read the Claude Code adapter. In Codex, read this file instead, once per session, and map each Cursor name with the tables below. `<pstack>` is the installed plugin root, `$CODEX_HOME/plugins/cache/cursor-plugins/pstack/<version>/`; resolve `<version>` by listing that directory, never hardcode it.
+pstack skills use Cursor names, and some tell you to read the Claude Code adapter. In Codex, read this file instead, once per session, and map each Cursor name with the tables below. `<pstack>` is the installed plugin root, `@pstackRoot@`.
 
 When a row here disagrees with the tools and arguments this session actually exposes, the session wins. Drop any field the tool schema rejects and say so in one line.
 
