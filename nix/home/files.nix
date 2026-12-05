@@ -13,6 +13,7 @@
 in {
   home.file =
     {
+      ".agent-browser/config.json".text = builtins.toJSON {maxOutput = 20000;};
       ".config/git-graph/models/catppuccin-${flavor}.toml".source = (pkgs.formats.toml {}).generate "git-graph-model.toml" {
         persistence = ["^(master|main|trunk)$" "^(develop|dev)$" "^release.*$" "^hotfix.*$" "^bugfix.*$" "^feature.*$"];
         order = ["^(master|main|trunk)$" "^(hotfix|release).*$" "^(develop|dev)$"];

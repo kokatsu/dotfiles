@@ -4,26 +4,7 @@ Deeper agent-browser operations. Read this only when the quick path in `SKILL.md
 (read → fall back to open → extract → close) is not enough.
 
 Commands below that act on a page assume a session opened in `SKILL.md` step 2 —
-do not re-open it, and end it with a matching `agent-browser close`. The `read`
-options in the next section need no session.
-
-## Read options
-
-`read` fetches without launching Chrome, in this order: `Accept: text/markdown`
-→ the same URL with `.md` appended → the nearest ancestor `llms.txt` → readable
-text extracted from the HTML.
-
-```bash
-agent-browser read "<URL>" --raw          # response body as-is, no HTML extraction
-agent-browser read "<URL>" --require-md   # fail unless the server returns text/markdown
-agent-browser read "<URL>" --llms full    # read the nearest ancestor llms-full.txt
-agent-browser read "<URL>" --timeout 15000
-agent-browser read "<URL>" --json
-```
-
-Omit the URL to read the rendered DOM of the active tab instead — this is the
-cheapest way to get markdown out of a page that needed a browser to render.
-`--llms` and `--require-md` with no URL use the active tab's URL.
+do not re-open it, and end it with a matching `agent-browser close`.
 
 ## Get detailed content
 
@@ -121,16 +102,6 @@ When the user requests a saved copy:
 agent-browser pdf "/path/to/output.pdf"
 ```
 
-## Snapshot Options
-
-| Flag | Description |
-|------|-------------|
-| `-i`, `--interactive` | Show only interactive elements |
-| `-c`, `--compact` | Remove empty structural elements |
-| `-u`, `--urls` | Include `href` URLs for link elements |
-| `-d <n>`, `--depth <n>` | Limit DOM tree depth |
-| `-s <sel>`, `--selector <sel>` | Scope to CSS selector |
-
 ## Additional Useful Commands
 
 - `screenshot --full` — Capture full page screenshot
@@ -139,4 +110,3 @@ agent-browser pdf "/path/to/output.pdf"
 - `console` — View browser console logs (useful for debugging)
 - `errors` — View page errors
 - `get count "<sel>"` — Count matching elements
-- `--max-output <chars>` — Truncate output for large pages
