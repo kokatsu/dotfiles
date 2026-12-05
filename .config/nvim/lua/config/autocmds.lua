@@ -2,78 +2,107 @@
 -- ログ: ~/.local/share/nvim/lazy-load.log
 do
   local logfile = vim.fn.stdpath('data') .. '/lazy-load.log'
+  local lockfile = logfile .. '.lock'
   local seconds_per_day = 86400
   local unused_days_threshold = 30
   local log_retention_days = 90
+  local ffi = require('ffi')
+  ffi.cdef('int flock(int fd, int operation);')
+  local lock_exclusive = 2 -- LOCK_EX in <sys/file.h>
 
+  local function with_log_lock(fn)
+    -- ログ本体は rename で置き換わるため、同じファイルをロックし続けられる別パスを使う。
+    local fd, err = vim.uv.fs_open(lockfile, 'a', 384) -- 0600
+    if not fd then
+      return false, err
+    end
+    if ffi.C.flock(fd, lock_exclusive) ~= 0 then
+      local errno = ffi.errno()
+      vim.uv.fs_close(fd)
+      return false, ('flock failed (errno %d)'):format(errno)
+    end
+    local ok, result = pcall(fn)
+    vim.uv.fs_close(fd)
+    return ok, result
+  end
+
+  local append_error_reported = false
   vim.api.nvim_create_autocmd('User', {
     group = vim.api.nvim_create_augroup('lazy_load_log', { clear = true }),
     pattern = 'LazyLoad',
     callback = function(event)
-      local f = io.open(logfile, 'a')
-      if f then
-        f:write(os.date('%Y-%m-%d') .. '\t' .. event.data .. '\n')
-        f:close()
+      local ok, err = with_log_lock(function()
+        local row = os.date('%Y-%m-%d') .. '\t' .. event.data
+        assert(vim.fn.writefile({ row }, logfile, 'aS') == 0, 'Cannot append to ' .. logfile)
+      end)
+      if not ok and not append_error_reported then
+        append_error_reported = true
+        vim.notify('Log append failed: ' .. tostring(err), vim.log.levels.WARN)
       end
     end,
   })
+
+  local function rotate_log()
+    local f = io.open(logfile, 'r')
+    if not f then
+      return
+    end
+
+    local retention_threshold = os.date('%Y-%m-%d', os.time() - log_retention_days * seconds_per_day)
+    local last_loaded = {}
+    local retained = {}
+    local total_lines = 0
+    local oldest_date
+    for line in f:lines() do
+      local date, name = line:match('^(%d%d%d%d%-%d%d%-%d%d)\t(.+)$')
+      if date and name then
+        total_lines = total_lines + 1
+        if not oldest_date or date < oldest_date then
+          oldest_date = date
+        end
+        if not last_loaded[name] or date > last_loaded[name] then
+          last_loaded[name] = date
+        end
+        if date >= retention_threshold then
+          retained[#retained + 1] = line
+        end
+      end
+    end
+    f:close()
+
+    local report = { last_loaded = last_loaded, oldest_date = oldest_date }
+    if #retained ~= total_lines then
+      local ok, err = pcall(function()
+        local tmpfile = logfile .. '.tmp'
+        assert(vim.fn.writefile(retained, tmpfile, 'S') == 0, 'Cannot write ' .. tmpfile)
+        assert(os.rename(tmpfile, logfile))
+      end)
+      if not ok then
+        report.rotation_error = err
+      end
+    end
+    return report
+  end
 
   vim.api.nvim_create_autocmd('User', {
     group = vim.api.nvim_create_augroup('unused_plugin_report', { clear = true }),
     pattern = 'VeryLazy',
     once = true,
     callback = function()
-      local retention_threshold = os.date('%Y-%m-%d', os.time() - log_retention_days * seconds_per_day)
-      local last_loaded = {}
-      local retained = {}
-      local total_lines = 0
-      local oldest_date
-
-      local f = io.open(logfile, 'r')
-      if not f then
+      local ok, report = with_log_lock(rotate_log)
+      if not ok then
+        vim.notify('Log rotation failed: ' .. tostring(report), vim.log.levels.WARN)
         return
       end
-
-      -- ログからプラグインごとの最終ロード日を集計 + ローテーション対象を抽出
-      for line in f:lines() do
-        local date, name = line:match('^(%d%d%d%d%-%d%d%-%d%d)\t(.+)$')
-        if date and name then
-          total_lines = total_lines + 1
-          if not oldest_date or date < oldest_date then
-            oldest_date = date
-          end
-          if not last_loaded[name] or date > last_loaded[name] then
-            last_loaded[name] = date
-          end
-          if date >= retention_threshold then
-            retained[#retained + 1] = line
-          end
-        end
+      if not report then
+        return
       end
-      f:close()
-
-      -- ログローテーション: 直近N日分のみ保持（一時ファイル→renameでアトミックに置換）
-      -- 削除対象がなければ書き換えをスキップ
-      if #retained ~= total_lines then
-        local ok, err = pcall(function()
-          local tmpfile = logfile .. '.tmp'
-          local fw = io.open(tmpfile, 'w')
-          if not fw then
-            error('Cannot open tmp file: ' .. tmpfile)
-          end
-          for _, line in ipairs(retained) do
-            fw:write(line .. '\n')
-          end
-          fw:close()
-          os.rename(tmpfile, logfile)
-        end)
-        if not ok then
-          vim.notify('Log rotation failed: ' .. tostring(err), vim.log.levels.WARN)
-        end
+      if report.rotation_error then
+        vim.notify('Log rotation failed: ' .. tostring(report.rotation_error), vim.log.levels.WARN)
       end
 
       local threshold_date = os.date('%Y-%m-%d', os.time() - unused_days_threshold * seconds_per_day)
-      if not oldest_date or oldest_date > threshold_date then
+      if not report.oldest_date or report.oldest_date > threshold_date then
         return
       end
 
@@ -86,7 +115,7 @@ do
         -- plugin._.dep は lazy.nvim の内部 API。更新で消えると依存ライブラリまで
         -- 未使用扱いになる
         if name ~= 'lazy.nvim' and not (plugin._ and plugin._.dep) and plugin.lazy then
-          local last = last_loaded[name]
+          local last = report.last_loaded[name]
           if not last then
             -- 新規追加プラグインには猶予期間を設ける
             -- プラグインディレクトリの変更日時をインストール日の代替とする
@@ -120,15 +149,15 @@ end
 
 -- スマートクリップボード: yank操作のみシステムクリップボードに同期
 -- d/c/x等ではクリップボードを上書きしない
-local _last_vim_yank = ''
+local last_yank
 vim.api.nvim_create_autocmd('TextYankPost', {
   group = vim.api.nvim_create_augroup('yank_to_clipboard', { clear = true }),
   callback = function()
     vim.hl.on_yank({ timeout = 200 })
-    if vim.v.event.operator == 'y' then
-      local text = vim.fn.getreg('"')
-      vim.fn.setreg('+', text)
-      _last_vim_yank = text
+    local event = vim.v.event
+    if event.operator == 'y' then
+      vim.fn.setreg('+', event.regcontents, event.regtype)
+      last_yank = event.regcontents
     end
   end,
 })
@@ -136,9 +165,13 @@ vim.api.nvim_create_autocmd('TextYankPost', {
 vim.api.nvim_create_autocmd('FocusGained', {
   group = vim.api.nvim_create_augroup('clipboard_to_unnamed', { clear = true }),
   callback = function()
-    local clip = vim.fn.getreg('+')
-    if clip ~= '' and clip ~= _last_vim_yank then
-      vim.fn.setreg('"', clip)
+    local clip = vim.fn.getreginfo('+')
+    local lines = clip.regcontents
+    if not lines or #lines == 0 or (#lines == 1 and lines[1] == '' and clip.regtype ~= 'V') then
+      return
+    end
+    if not vim.deep_equal(lines, last_yank) then
+      vim.fn.setreg('"', lines, clip.regtype)
     end
   end,
 })
@@ -190,22 +223,31 @@ vim.api.nvim_create_autocmd({ 'WinEnter', 'FocusGained', 'BufEnter', 'CursorHold
 
 -- 外部でファイルが変更された後、LSPに変更を通知して診断を更新
 -- Claude Code等の外部ツールによる変更後にrust-analyzer等の診断を反映させる
+local line_endings = { dos = '\r\n', mac = '\r' }
 vim.api.nvim_create_autocmd('FileChangedShellPost', {
   group = vim.api.nvim_create_augroup('lsp_did_save_on_external_change', { clear = true }),
   pattern = '*',
-  callback = function()
-    local bufnr = vim.api.nvim_get_current_buf()
+  callback = function(event)
+    local bufnr = event.buf
     local clients = vim.lsp.get_clients({ bufnr = bufnr })
+    local text
     for _, client in ipairs(clients) do
-      local params = {
-        textDocument = vim.lsp.util.make_text_document_params(bufnr),
-      }
       local sync = client.server_capabilities.textDocumentSync
       local save_opts = type(sync) == 'table' and sync.save or nil
-      if type(save_opts) == 'table' and save_opts.includeText then
-        params.text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), '\n') .. '\n'
+      if save_opts then
+        local params = { textDocument = vim.lsp.util.make_text_document_params(bufnr) }
+        if type(save_opts) == 'table' and save_opts.includeText then
+          if not text then
+            local line_ending = line_endings[vim.bo[bufnr].fileformat] or '\n'
+            text = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), line_ending)
+            if vim.bo[bufnr].endofline then
+              text = text .. line_ending
+            end
+          end
+          params.text = text
+        end
+        client:notify('textDocument/didSave', params, bufnr)
       end
-      client:notify('textDocument/didSave', params)
     end
   end,
 })
@@ -286,21 +328,33 @@ vim.api.nvim_create_autocmd({ 'VimEnter', 'WinEnter' }, {
   end,
 })
 
--- :quit時に特殊ウィンドウ(quickfix, help等)だけが残る場合は一括で閉じる
--- https://zenn.dev/vim_jp/articles/ff6cd224fab0c7
 vim.api.nvim_create_autocmd('QuitPre', {
   group = vim.api.nvim_create_augroup('close_special_windows_on_quit', { clear = true }),
   callback = function()
+    -- QuitPre は未保存の変更で終了が拒否される場合にも実行される。
+    for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+      local buftype = vim.bo[buf].buftype
+      if vim.bo[buf].modified and (buftype == '' or buftype == 'acwrite') then
+        return
+      end
+    end
     local current_win = vim.api.nvim_get_current_win()
+    local targets = {}
+    local current_tab = vim.api.nvim_get_current_tabpage()
     for _, win in ipairs(vim.api.nvim_list_wins()) do
-      if win ~= current_win then
-        local buf = vim.api.nvim_win_get_buf(win)
-        if vim.bo[buf].buftype == '' then
+      if win ~= current_win and vim.api.nvim_win_get_config(win).relative == '' then
+        local buftype = vim.bo[vim.api.nvim_win_get_buf(win)].buftype
+        if buftype ~= 'quickfix' and buftype ~= 'help' then
           return
+        end
+        if vim.api.nvim_win_get_tabpage(win) == current_tab then
+          targets[#targets + 1] = win
         end
       end
     end
-    vim.cmd.only({ bang = true })
+    for _, win in ipairs(targets) do
+      vim.api.nvim_win_close(win, false)
+    end
   end,
-  desc = 'Close all special windows on quit',
+  desc = 'Close help and quickfix windows on quit',
 })

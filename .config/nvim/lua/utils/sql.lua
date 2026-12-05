@@ -126,6 +126,8 @@ local function scan_sql(text)
   local terminators = {}
   local last_significant
   local has_non_terminator = false
+  local has_line_comment = false
+  local has_newline_sensitive_quote = false
   local has_psql_meta_command = false
   local meta_commands = {}
   local i = 1
@@ -134,17 +136,33 @@ local function scan_sql(text)
     local char = text:sub(i, i)
     local next_char = text:sub(i + 1, i + 1)
 
+    if
+      (char == '\n' or char == '\r')
+      and (state == 'string' or state == 'escape_string' or state == 'quoted_identifier' or state == 'dollar_quote')
+    then
+      has_newline_sensitive_quote = true
+    end
+
     if state == 'normal' then
       if char:match('%s') then
         i = i + 1
       elseif char == '-' and next_char == '-' then
         state = 'line_comment'
+        has_line_comment = true
         i = i + 2
       elseif char == '/' and next_char == '*' then
         state = 'block_comment'
         block_depth = 1
         i = i + 2
       elseif char == "'" then
+        -- PostgreSQL は改行を挟んだ隣接文字列を連結する。
+        if
+          last_significant
+          and text:sub(last_significant, last_significant) == "'"
+          and text:sub(last_significant + 1, i - 1):find('[\r\n]')
+        then
+          has_newline_sensitive_quote = true
+        end
         local previous = text:sub(i - 1, i - 1)
         local before_previous = text:byte(i - 2)
         state = (previous == 'E' or previous == 'e') and not is_identifier_byte(before_previous) and 'escape_string'
@@ -216,6 +234,9 @@ local function scan_sql(text)
       end
     elseif state == 'escape_string' then
       if char == '\\' or (char == "'" and next_char == "'") then
+        if next_char == '\n' or next_char == '\r' then
+          has_newline_sensitive_quote = true
+        end
         i = i + 2
       elseif char == "'" then
         state = 'normal'
@@ -255,12 +276,14 @@ local function scan_sql(text)
     terminators = terminators,
     last_significant = last_significant,
     has_non_terminator = has_non_terminator,
+    has_line_comment = has_line_comment,
+    has_newline_sensitive_quote = has_newline_sensitive_quote,
     has_psql_meta_command = has_psql_meta_command,
     meta_commands = meta_commands,
   }
 end
 
-local function prepare_copy_stdout_body(text)
+local function prepare_copy_body(text, single_line)
   local scan = scan_sql(text)
   if scan.state ~= 'normal' then
     return nil, '文字列・識別子・コメントの終端が見つからないためコピーを中止しました'
@@ -276,6 +299,10 @@ local function prepare_copy_stdout_body(text)
   end
   if not scan.has_non_terminator then
     return nil, 'クエリが空です'
+  end
+  if single_line and (scan.has_line_comment or scan.has_newline_sensitive_quote) then
+    return nil,
+      '改行を変えると SQL の意味が変わるためコピーを中止しました。<leader>yg を使ってください'
   end
 
   if #scan.terminators == 1 then
@@ -395,25 +422,13 @@ local function current_sql_statement_text()
   return vim.trim(text:sub(start_position, end_position))
 end
 
--- 選択範囲を取得し、末尾の空行と末尾セミコロンを取り除いた行配列を返す
-local function query_lines(line1, line2)
-  local lines = vim.api.nvim_buf_get_lines(0, line1 - 1, line2, false)
-  while #lines > 0 and lines[#lines]:match('^%s*$') do
-    lines[#lines] = nil
-  end
-  if #lines > 0 then
-    lines[#lines] = lines[#lines]:gsub('%s*;%s*$', '')
-  end
-  return lines
-end
-
 local function yank(text)
   vim.fn.setreg('+', text)
   vim.notify('クリップボードへコピーしました:\n' .. text, vim.log.levels.INFO)
 end
 
 local function yank_copy_stdout(text)
-  local body, error_message = prepare_copy_stdout_body(text)
+  local body, error_message = prepare_copy_body(text)
   if not body then
     vim.notify(error_message or 'クエリをコピーできませんでした', vim.log.levels.WARN)
     return
@@ -423,34 +438,21 @@ end
 
 --- 選択クエリを psql の `\copy (...) TO 'file' WITH CSV HEADER` へ変換し
 --- クリップボード (+ レジスタ) へコピーする。
---- `\copy` は1行制約があるため改行は空白へ畳む。ただし行内の連続空白は
---- 文字列リテラルを壊さないよう保持し、`--` 行コメントを含む場合は1行化で
---- 後続句を巻き込むため変換を中止する (複数行を保持する to_copy_stdout_csv を使う)。
+--- `\copy` は1行制約があるため、SQL の意味を変えずに1行にできる場合だけ変換する。
 ---@param line1 integer 1-based の開始行
 ---@param line2 integer 1-based の終了行
 function M.to_copy_csv(line1, line2)
-  local lines = query_lines(line1, line2)
-  if #lines == 0 then
-    vim.notify('クエリが空です', vim.log.levels.WARN)
+  local lines = vim.api.nvim_buf_get_lines(0, line1 - 1, line2, false)
+  local body, error_message = prepare_copy_body(table.concat(lines, '\n'), true)
+  if not body then
+    vim.notify(error_message, vim.log.levels.WARN)
     return
   end
 
-  local parts = {}
-  for _, line in ipairs(lines) do
-    if line:find('%-%-') then
-      vim.notify(
-        '-- コメントを含むクエリは \\copy へ1行化できません。複数行を保持する <leader>yg を使ってください',
-        vim.log.levels.WARN
-      )
-      return
-    end
-    local trimmed = vim.trim(line)
-    if trimmed ~= '' then
-      parts[#parts + 1] = trimmed
-    end
-  end
-
-  yank(("\\copy (%s) TO '%s' WITH CSV HEADER"):format(table.concat(parts, ' '), OUTPUT))
+  local single_line = vim.trim((body:gsub('%s+', function(space)
+    return space:find('[\r\n]') and ' ' or space
+  end)))
+  yank(("\\copy (%s) TO '%s' WITH CSV HEADER"):format(single_line, OUTPUT))
 end
 
 --- 選択クエリを `COPY (...) TO STDOUT WITH CSV HEADER \g 'file'` へ変換する。

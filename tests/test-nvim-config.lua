@@ -35,10 +35,10 @@ vim.g.clipboard = {
   },
   paste = {
     ['+'] = function()
-      return clipboard_store['+'][1], clipboard_store['+'][2]
+      return clipboard_store['+']
     end,
     ['*'] = function()
-      return clipboard_store['*'][1], clipboard_store['*'][2]
+      return clipboard_store['*']
     end,
   },
 }
@@ -433,6 +433,60 @@ test('SQL helper keeps the psql copy mapping behavior unchanged', function()
   end)
 end)
 
+test('SQL helper preserves the clipboard when psql copy would change SQL at a line break', function()
+  for _, lines in ipairs({
+    { "SELECT 'first", "second';" },
+    { "SELECT E'first\\", "second';" },
+    { 'SELECT $$first', 'second$$;' },
+    { 'SELECT "first', 'second";' },
+    { "SELECT 'first'", "'second';" },
+    { 'SELECT 1 -- comment', '  + 2;' },
+  }) do
+    with_buffer('sql', lines, 1, function()
+      local previous_notify = vim.notify
+      local message
+      vim.notify = function(text)
+        message = text
+      end
+      vim.fn.setreg('+', 'sentinel')
+      local ok, err = pcall(sql.current_query_to_copy_csv)
+      vim.notify = previous_notify
+      assert(ok, err)
+      assert_true(vim.fn.getreg('+') == 'sentinel', 'clipboard changed for ' .. table.concat(lines, '\n'))
+      assert_true(message and message:find('<leader>yg', 1, true), 'missing multiline copy guidance')
+    end)
+  end
+end)
+
+test('SQL helper does not suggest <leader>yg for SQL it would also refuse', function()
+  for _, lines in ipairs({
+    { "SELECT 'first", 'second' },
+    { 'SELECT 1;', 'SELECT 2 -- comment', ';' },
+  }) do
+    with_buffer('sql', lines, 1, function()
+      local previous_notify = vim.notify
+      local message
+      vim.notify = function(text)
+        message = text
+      end
+      local ok, err = pcall(sql.to_copy_csv, 1, #lines)
+      vim.notify = previous_notify
+      assert(ok, err)
+      assert_true(message and not message:find('<leader>yg', 1, true), 'suggested yg for ' .. table.concat(lines, '\n'))
+    end)
+  end
+end)
+
+test('SQL helper flattens psql copy without changing whitespace inside a literal', function()
+  with_buffer('sql', { "  SELECT 'first  -- second'  ", '    AS value;' }, 1, function()
+    sql.to_copy_csv(1, 2)
+    assert_true(
+      vim.fn.getreg('+') == "\\copy (SELECT 'first  -- second' AS value) TO 'result.csv' WITH CSV HEADER",
+      'safe SQL was not copied as one line'
+    )
+  end)
+end)
+
 test('SQL helper converts the current Markdown fenced block', function()
   with_buffer('markdown', { '```sql', 'SELECT 1;', '```' }, 2, function()
     sql.current_query_to_copy_stdout_csv()
@@ -678,6 +732,278 @@ test('dashboard restores the current cwd session and ignores legacy names', func
   assert(ok, err)
 end)
 
+test('An external change sends didSave for the changed buffer', function()
+  local previous_buf = vim.api.nvim_get_current_buf()
+  local previous_get_clients = vim.lsp.get_clients
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, 'p')
+  local current_path, changed_path = dir .. '/current.txt', dir .. '/changed.txt'
+  vim.fn.writefile({ 'current' }, current_path)
+  vim.fn.writefile({ 'before' }, changed_path)
+  local current_buf = vim.fn.bufadd(current_path)
+  local changed_buf = vim.fn.bufadd(changed_path)
+
+  local ok, err = pcall(function()
+    vim.api.nvim_set_current_buf(current_buf)
+    vim.fn.bufload(changed_buf)
+    vim.bo[changed_buf].autoread = true
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+
+    local notifications = {}
+    vim.lsp.get_clients = function(filter)
+      return {
+        {
+          server_capabilities = { textDocumentSync = { save = { includeText = true } } },
+          notify = function(_, method, params)
+            notifications[#notifications + 1] = { bufnr = filter.bufnr, method = method, params = params }
+          end,
+        },
+      }
+    end
+
+    vim.fn.writefile({ 'changed externally' }, changed_path)
+    vim.cmd.checktime({ args = { tostring(changed_buf) } })
+
+    assert_true(vim.api.nvim_get_current_buf() == current_buf, 'checktime switched the current buffer')
+    assert_true(#notifications == 1, 'expected exactly one LSP notification')
+    local notification = notifications[1]
+    assert_true(
+      notification.bufnr == changed_buf,
+      'notified the current buffer client instead of the changed buffer client'
+    )
+    assert_true(notification.method == 'textDocument/didSave', 'wrong LSP method')
+    assert_true(notification.params.textDocument.uri == vim.uri_from_bufnr(changed_buf), 'wrong document URI')
+    assert_true(notification.params.text == 'changed externally\n', 'notification did not contain the reloaded text')
+  end)
+
+  vim.lsp.get_clients = previous_get_clients
+  vim.api.nvim_set_current_buf(previous_buf)
+  vim.api.nvim_buf_delete(current_buf, { force = true })
+  vim.api.nvim_buf_delete(changed_buf, { force = true })
+  vim.fn.delete(dir, 'rf')
+  assert(ok, err)
+end)
+
+test('External didSave respects client capabilities and the original line endings', function()
+  local previous_get_clients = vim.lsp.get_clients
+  dofile(config_dir .. '/lua/config/autocmds.lua')
+  with_buffer('text', { 'first', 'second' }, 1, function()
+    local buf = vim.api.nvim_get_current_buf()
+    vim.bo[buf].fileformat = 'dos'
+    vim.bo[buf].endofline = false
+
+    local calls = {}
+    local function client(name, sync)
+      return {
+        server_capabilities = { textDocumentSync = sync },
+        notify = function(_, method, params)
+          calls[name] = { method = method, params = params }
+        end,
+      }
+    end
+    vim.lsp.get_clients = function()
+      return {
+        client('with_text', { save = { includeText = true } }),
+        client('without_text', { save = true }),
+        client('disabled', { save = false }),
+        client('unsupported', 2),
+      }
+    end
+    local ok, err = pcall(vim.api.nvim_exec_autocmds, 'FileChangedShellPost', { buffer = buf, modeline = false })
+    vim.lsp.get_clients = previous_get_clients
+    assert(ok, err)
+    assert_true(calls.with_text and calls.with_text.params.text == 'first\r\nsecond', 'document line endings changed')
+    assert_true(calls.without_text and calls.without_text.params.text == nil, 'sent text without includeText')
+    assert_true(not calls.disabled and not calls.unsupported, 'sent didSave to a client without save support')
+  end)
+end)
+
+test('Clipboard sync preserves the shape of a rectangular yank and paste', function()
+  dofile(config_dir .. '/lua/config/autocmds.lua')
+  with_buffer('text', { 'abc', 'def' }, 1, function()
+    local block_type = '\0222'
+    vim.cmd.normal({ args = { '\022jly' }, bang = true })
+    local copied = vim.fn.getreginfo('+')
+    assert_true(copied.regtype == block_type, 'clipboard lost the block width')
+    assert_true(vim.deep_equal(copied.regcontents, { 'ab', 'de' }), 'clipboard lost the selected columns')
+
+    vim.cmd.normal({ args = { 'dd' }, bang = true })
+    vim.api.nvim_exec_autocmds('FocusGained', { modeline = false })
+    assert_true(vim.fn.getreg('"') == 'abc\n', 'focusing restored the last yank over the deleted line')
+
+    vim.fn.setreg('+', { 'XY', 'ZW' }, block_type)
+    vim.api.nvim_exec_autocmds('FocusGained', { modeline = false })
+    local received = vim.fn.getreginfo('"')
+    assert_true(received.regtype == block_type, 'focus sync lost the external block width')
+    assert_true(vim.deep_equal(received.regcontents, { 'XY', 'ZW' }), 'focus sync lost the external block content')
+    vim.cmd.normal({ args = { 'P' }, bang = true })
+    assert_true(
+      vim.deep_equal(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'XYdef', 'ZW' }),
+      'external block did not paste as columns'
+    )
+  end)
+end)
+
+test('xsel preserves the register type only for the current Neovim copy', function()
+  local provider = require('utils.windows').xsel_clipboard()
+  local systemlist = vim.fn.systemlist
+  systemlist({ 'true' })
+  local clipboard
+  vim.fn.systemlist = function(cmd, input, keepempty)
+    assert_true(cmd[1] == 'xsel' and keepempty == 1, 'unexpected clipboard command')
+    if cmd[2] == '-ib' then
+      clipboard = vim.deepcopy(input)
+      return {}
+    end
+    assert_true(cmd[2] == '-ob', 'unexpected clipboard read')
+    return vim.deepcopy(clipboard)
+  end
+  local ok, err = pcall(function()
+    local block = { 'ab', 'de', '' }
+    provider.copy['+'](block, 'b')
+    assert_true(vim.deep_equal(provider.paste['+'](), { block, 'b' }), 'xsel lost the saved block type')
+
+    clipboard = { 'external', '' }
+    assert_true(vim.deep_equal(provider.paste['+'](), clipboard), 'xsel assigned a stale type to an external copy')
+    clipboard = block
+    assert_true(vim.deep_equal(provider.paste['+'](), block), 'xsel recovered stale type after an external copy')
+  end)
+  vim.fn.systemlist = systemlist
+  assert(ok, err)
+end)
+
+test('A refused quit leaves the terminal split and its job running', function()
+  local previous_hidden = vim.o.hidden
+  local original_win = vim.api.nvim_get_current_win()
+  vim.cmd.new()
+  local edit_win = vim.api.nvim_get_current_win()
+  local edit_buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_close(original_win, true)
+  vim.cmd.new()
+  local terminal_win = vim.api.nvim_get_current_win()
+  local terminal_buf = vim.api.nvim_get_current_buf()
+  local job = vim.fn.jobstart({ 'sleep', '30' }, { term = true })
+
+  local ok, err = pcall(function()
+    assert_true(job > 0, 'terminal job did not start')
+    vim.o.hidden = false
+    vim.api.nvim_set_current_win(edit_win)
+    vim.api.nvim_buf_set_lines(edit_buf, 0, -1, false, { 'unsaved' })
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    local quit_ok, quit_error = pcall(vim.cmd.quit)
+    assert_true(not quit_ok and tostring(quit_error):find('E37:', 1, true), 'expected quit to report unsaved changes')
+    assert_true(vim.api.nvim_win_is_valid(terminal_win), 'refused quit closed the terminal split')
+    assert_true(vim.fn.jobwait({ job }, 0)[1] == -1, 'refused quit stopped the terminal job')
+
+    vim.bo[edit_buf].modified = false
+    vim.api.nvim_exec_autocmds('QuitPre', { group = 'close_special_windows_on_quit', modeline = false })
+    assert_true(
+      vim.api.nvim_win_is_valid(terminal_win),
+      'quit cleanup closed the terminal split without unsaved changes'
+    )
+  end)
+
+  vim.o.hidden = previous_hidden
+  if job > 0 then
+    vim.fn.jobstop(job)
+  end
+  vim.api.nvim_buf_delete(terminal_buf, { force = true })
+  vim.api.nvim_buf_delete(edit_buf, { force = true })
+  assert(ok, err)
+end)
+
+test('Quit cleanup closes help despite scratch text and a float', function()
+  local original_win = vim.api.nvim_get_current_win()
+  vim.cmd.new()
+  local edit_win = vim.api.nvim_get_current_win()
+  local edit_buf = vim.api.nvim_get_current_buf()
+  vim.api.nvim_win_close(original_win, true)
+  local scratch = vim.api.nvim_create_buf(false, true)
+  vim.api.nvim_buf_set_lines(scratch, 0, -1, false, { 'notification' })
+  local float = vim.api.nvim_open_win(scratch, false, { relative = 'editor', row = 1, col = 1, width = 10, height = 1 })
+  vim.cmd('help help')
+  local help_win = vim.api.nvim_get_current_win()
+
+  local ok, err = pcall(function()
+    vim.api.nvim_set_current_win(edit_win)
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    vim.api.nvim_exec_autocmds('QuitPre', { group = 'close_special_windows_on_quit', modeline = false })
+    assert_true(not vim.api.nvim_win_is_valid(help_win), 'help window survived quit cleanup')
+    assert_true(vim.api.nvim_win_is_valid(float), 'quit cleanup closed the float')
+  end)
+
+  if vim.api.nvim_win_is_valid(help_win) then
+    vim.api.nvim_win_close(help_win, true)
+  end
+  vim.api.nvim_buf_delete(scratch, { force = true })
+  vim.api.nvim_buf_delete(edit_buf, { force = true })
+  assert(ok, err)
+end)
+
+test('Quit cleanup leaves help in another tab', function()
+  local edit_win = vim.api.nvim_get_current_win()
+  vim.cmd('tab help help')
+  local help_win = vim.api.nvim_get_current_win()
+
+  local ok, err = pcall(function()
+    vim.api.nvim_set_current_win(edit_win)
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    vim.api.nvim_exec_autocmds('QuitPre', { group = 'close_special_windows_on_quit', modeline = false })
+    assert_true(vim.api.nvim_win_is_valid(help_win), 'quit cleanup closed help in another tab')
+  end)
+
+  if vim.api.nvim_win_is_valid(help_win) then
+    vim.api.nvim_win_close(help_win, true)
+  end
+  assert(ok, err)
+end)
+
+test('Quit cleanup keeps help while another tab has an edit window', function()
+  local other_edit_win = vim.api.nvim_get_current_win()
+  vim.cmd.tabnew()
+  local edit_win = vim.api.nvim_get_current_win()
+  local edit_buf = vim.api.nvim_get_current_buf()
+  vim.cmd('help help')
+  local help_win = vim.api.nvim_get_current_win()
+
+  local ok, err = pcall(function()
+    vim.api.nvim_set_current_win(edit_win)
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    vim.api.nvim_exec_autocmds('QuitPre', { group = 'close_special_windows_on_quit', modeline = false })
+    assert_true(vim.api.nvim_win_is_valid(help_win), 'quit cleanup closed help while another tab has an edit window')
+  end)
+
+  vim.api.nvim_set_current_win(other_edit_win)
+  vim.cmd.tabonly()
+  if vim.api.nvim_buf_is_valid(edit_buf) then
+    vim.api.nvim_buf_delete(edit_buf, { force = true })
+  end
+  assert(ok, err)
+end)
+
+test('LazyLoad warns once when the log cannot be appended', function()
+  local previous_data, previous_notify = vim.env.XDG_DATA_HOME, vim.notify
+  local dir = vim.fn.tempname()
+  local warnings = 0
+  local ok, err = pcall(function()
+    vim.env.XDG_DATA_HOME = dir
+    local data = vim.fn.stdpath('data')
+    vim.fn.mkdir(data .. '/lazy-load.log', 'p')
+    vim.notify = function(message)
+      if message:find('Log append failed', 1, true) then
+        warnings = warnings + 1
+      end
+    end
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    vim.api.nvim_exec_autocmds('User', { pattern = 'LazyLoad', data = 'first' })
+    vim.api.nvim_exec_autocmds('User', { pattern = 'LazyLoad', data = 'second' })
+    assert_true(warnings == 1, ('expected one warning, got %d'):format(warnings))
+  end)
+  vim.env.XDG_DATA_HOME, vim.notify = previous_data, previous_notify
+  vim.fn.delete(dir, 'rf')
+  assert(ok, err)
+end)
+
 test('VeryLazy prunes old rows and reports never-loaded plugins after the observation period', function()
   local previous_data, previous_lazy, previous_notify = vim.env.XDG_DATA_HOME, package.loaded.lazy, vim.notify
   local dir = vim.fn.tempname()
@@ -704,6 +1030,95 @@ test('VeryLazy prunes old rows and reports never-loaded plugins after the observ
     assert(warned, 'never-loaded plugin was not reported')
   end)
   vim.env.XDG_DATA_HOME, package.loaded.lazy, vim.notify = previous_data, previous_lazy, previous_notify
+  vim.fn.delete(dir, 'rf')
+  assert(ok, err)
+end)
+
+test('VeryLazy preserves a concurrent LazyLoad append from another Neovim', function()
+  local previous_data, previous_lazy, rename = vim.env.XDG_DATA_HOME, package.loaded.lazy, os.rename
+  local dir = vim.fn.tempname()
+  local process
+  local ok, err = pcall(function()
+    vim.env.XDG_DATA_HOME = dir
+    local data = vim.fn.stdpath('data')
+    vim.fn.mkdir(data, 'p')
+    local log = data .. '/lazy-load.log'
+    local script, ready = dir .. '/append.lua', dir .. '/ready'
+    local today = os.date('%Y-%m-%d')
+    local retained = today .. '\tretained'
+    vim.fn.writefile({ '2000-01-01\texpired', retained }, log)
+    vim.fn.writefile(
+      vim.split(
+        [[
+      local config, log, ready = unpack(arg)
+      dofile(config)
+      local ffi = require('ffi')
+      ffi.cdef('int flock(int fd, int operation);')
+      local function lock_is_held()
+        local fd = assert(vim.uv.fs_open(log .. '.lock', 'a', 384))
+        local locked = ffi.C.flock(fd, 6) ~= 0 -- LOCK_EX | LOCK_NB
+        assert(vim.uv.fs_close(fd))
+        return locked
+      end
+      local locked = lock_is_held()
+      local writefile = vim.fn.writefile
+      vim.fn.writefile = function(lines, path, ...)
+        if path == log then
+          assert(lock_is_held(), 'append opened the log without holding its lock')
+        end
+        return writefile(lines, path, ...)
+      end
+      if locked then
+        vim.fn.writefile({ 'locked' }, ready)
+      end
+      vim.api.nvim_exec_autocmds('User', { pattern = 'LazyLoad', data = 'concurrent' })
+      if not locked then
+        vim.fn.writefile({ 'appended' }, ready)
+      end
+    ]],
+        '\n'
+      ),
+      script
+    )
+    package.loaded.lazy = {
+      plugins = function()
+        return {}
+      end,
+    }
+    local config = config_dir .. '/lua/config/autocmds.lua'
+    dofile(config)
+
+    rawset(os, 'rename', function(src, dst)
+      if dst == log then
+        process = vim.system(
+          { vim.v.progpath, '--headless', '--clean', '-i', 'NONE', '-l', script, config, log, ready },
+          { text = true, env = { NVIM_LOG_FILE = dir .. '/nvim.log' } }
+        )
+        -- With the lock held, the child signals before waiting. Without it, the
+        -- child appends before signaling, reproducing the lost row deterministically.
+        assert(
+          vim.wait(5000, function()
+            return vim.fn.filereadable(ready) == 1
+          end),
+          'writer did not reach the log'
+        )
+      end
+      return rename(src, dst)
+    end)
+    vim.api.nvim_exec_autocmds('User', { pattern = 'VeryLazy' })
+    assert(process, 'rotation did not reach rename')
+    local result = process:wait(5000)
+    assert(result.code == 0, result.stderr)
+    assert(
+      vim.deep_equal(vim.fn.readfile(log), { retained, today .. '\tconcurrent' }),
+      'rotation lost the concurrent append'
+    )
+  end)
+  rawset(os, 'rename', rename)
+  vim.env.XDG_DATA_HOME, package.loaded.lazy = previous_data, previous_lazy
+  if process then
+    process:wait(5000)
+  end
   vim.fn.delete(dir, 'rf')
   assert(ok, err)
 end)

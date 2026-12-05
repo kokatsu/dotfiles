@@ -16,18 +16,7 @@ vim.opt.clipboard = ''
 -- xsel(実測6ms)との差がそのまま体感のもたつきになる。
 -- wl-copyはprimary selectionの扱いに問題があるため使わない。
 if is_wsl and vim.fn.executable('xsel') == 1 then
-  vim.g.clipboard = {
-    name = 'xsel-wslg',
-    copy = {
-      ['+'] = 'xsel -ib',
-      ['*'] = 'xsel -ib',
-    },
-    paste = {
-      ['+'] = 'xsel -ob',
-      ['*'] = 'xsel -ob',
-    },
-    cache_enabled = 0,
-  }
+  vim.g.clipboard = require('utils.windows').xsel_clipboard()
 end
 
 if is_wsl then
