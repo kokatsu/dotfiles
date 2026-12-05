@@ -11,5 +11,11 @@
   agentHooks = import ./agent-hooks.nix;
   herdr = import ./herdr.nix {inherit inputs;};
   difftastic = import ./difftastic.nix;
+  # overlay の pkl をビルド入力に使うと cache.nixos.org から外れ、hk を Rust からビルドすることになる
+  hk = {
+    hk = _final: prev: {
+      inherit (inputs.nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system}) hk;
+    };
+  };
 in
-  binaryReleases // npmPackages // buildFixes // sourceBuilds // neovimPlugins // zeno // karabinerConfig // rubyLsp // ccStatusline // agentHooks // herdr // difftastic
+  binaryReleases // npmPackages // buildFixes // sourceBuilds // neovimPlugins // zeno // karabinerConfig // rubyLsp // ccStatusline // agentHooks // herdr // difftastic // hk

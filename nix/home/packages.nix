@@ -239,6 +239,8 @@ in {
       #####################################
       # https://github.com/conventional-changelog/commitlint
       commitlint # コミットメッセージ lint
+      # https://github.com/jdx/hk
+      hk # Git hooks マネージャ
       # https://github.com/evilmartians/lefthook
       lefthook # Git hooks マネージャ
 

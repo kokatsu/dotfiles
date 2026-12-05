@@ -196,6 +196,7 @@
           customOverlays.textlint-with-rules
           # Pkl の format と eval の結果を Home Manager の pkl と揃える
           customOverlays.pkl
+          customOverlays.hk
           customOverlays.claude-code
         ];
       });
@@ -408,6 +409,7 @@
             nixd # Alternative Nix LSP
             just # Task runner
             git # just の _sh-files がファイル列挙に使う
+            hk # Commit staging regression test
             lefthook # Commit staging regression test
 
             # Nix
