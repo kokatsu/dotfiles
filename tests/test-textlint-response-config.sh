@@ -84,8 +84,10 @@ expected_rules=$(
 ja-technical-writing/ja-no-redundant-expression
 ja-technical-writing/max-ten
 ja-technical-writing/no-mix-dearu-desumasu
+ja-writing-phrases
 no-pause-comma
 no-prose-dash
+no-sentence-table-cell
 RULES
 )
 actual_rules=$(printf '%s' "$print_config" | jq -r '.rule[].id' | sort)
@@ -213,6 +215,42 @@ expect_rule no-pause-comma '設定を、**保存する**。' 'predicate behind i
 # shellcheck disable=SC2016
 expect_rule no-pause-comma '設定を、`foo` で保存する。' 'inline code after the comma'
 
+for phrase in 重要なのは設定の順序だ。 仕組みを探求する。 まとめると二つある。 設定の問題にほかならない。 \
+  この問題を正面から扱う。 この設定は不可欠だ。 核心的な設定だ。 これが鍵となる。 多角的に見た。 包括的な設定だ。 \
+  総合的に決めた。 問題を掘り下げた。 深掘りする。 感覚を言語化して残す。 正しいと言えるだろう。 \
+  あなたは設定を変える。 設定・構築を行う。 設定と・確認 包括的な設定だ。; do
+  expect_rule ja-writing-phrases "$phrase" "banned phrase: $phrase"
+done
+expect_clean '「不可欠」という語を避ける。' 'banned phrase named in 「」'
+expect_clean '"包括的" という語を避ける。' 'banned phrase named in double quotes'
+# shellcheck disable=SC2016
+expect_clean '`言語化` は識別子の例です。' 'banned phrase in inline code'
+expect_clean '> この設定は不可欠です。' 'banned phrase in a block quote'
+expect_clean '「**不可欠**」という語を例に挙げる。' 'banned phrase in 「」 split by markup'
+expect_clean '「設定は
+不可欠です」と書いた。' 'quote wrapped onto the next line'
+# shellcheck disable=SC2016
+expect_clean '「設定の `」` を書き、不可欠と書く」と述べた。' 'closing bracket inside code within a quote'
+expect_rule ja-writing-phrases '「設定は
+
+不可欠です」と書いた。' 'a quote does not span a blank line'
+expect_clean 'ジョン・スミスが書いた。' 'interpunct inside a katakana name'
+expect_clean 'ジョン・山田が書いた。' 'interpunct between katakana and kanji in a name'
+expect_clean '包括的核実験禁止条約を結ぶ。' 'adjective inside a proper noun'
+expect_clean '車は正面から衝突した。' 'literal 正面から'
+expect_clean '設定に触れる。非常に速い。さらに値を足す。' 'phrases the skill bans only in context'
+expect_rule no-sentence-table-cell '| 項目 | 説明 |
+| --- | --- |
+| A | 設定を変えると、再起動が要る。 |' 'sentence in a table cell'
+expect_rule no-sentence-table-cell '| 項目 | 説明 |
+| --- | --- |
+| A | 変える。 |' 'period in a table cell'
+# shellcheck disable=SC2016
+expect_clean '| 項目 | 値 |
+| --- | --- |
+| 状態 | 有効 |
+| 例 | `a、b` |' 'short words and inline code in table cells'
+
 expect_clean '> これは革命的な技術です。' 'quoted hype remains verbatim'
 expect_clean '> - **用語**: 説明の本文' 'quoted list remains verbatim'
 expect_clean '> 引用の冒頭です。
@@ -234,8 +272,17 @@ printf '😀設定と、ログを確認する。\n\n**太字**の`a`と、ログ
 memory_index="$workdir/claude/projects/-home-user-repo/memory/MEMORY.md"
 mkdir -p "${memory_index%/*}"
 printf -- '- [設定の場所](setting.md) — 説明です\n' | tee "$memory_index" >"$workdir/memory-like.md"
+printf '<p>例: <code>言語化</code></p>\n<pre><code>包括的</code></pre>\n<p>これは不可欠です。</p>\n<p>「設定は\n不可欠です」と書いた。</p>\n' >"$workdir/phrases.html"
+# A CRLF blank line ends a quote too; a CRLF wrap does not.
+printf '# a\r\n\r\n「設定は\r\n不可欠です」と書いた。\r\n\r\n「設定は\r\n\r\n不可欠です」と書いた。\r\n' >"$workdir/crlf.md"
 response_report="$workdir/response.json"
-run_cases "$response_report" "$workdir/range.md" "$memory_index" "$workdir/memory-like.md"
+run_cases "$response_report" "$workdir/range.md" "$memory_index" "$workdir/memory-like.md" "$workdir/phrases.html" "$workdir/crlf.md"
+jq -e --arg f "$workdir/crlf.md" '
+  [.[] | select(.filePath == $f) | .messages[] | select(.ruleId == "ja-writing-phrases") | .line] == [8]' "$response_report" >/dev/null ||
+  fail "ja-writing-phrases should treat CRLF lines like LF ones"
+jq -e --arg f "$workdir/phrases.html" '
+  [.[] | select(.filePath == $f) | .messages[] | select(.ruleId == "ja-writing-phrases") | .line] == [3]' "$response_report" >/dev/null ||
+  fail "ja-writing-phrases should skip HTML code and still check HTML prose"
 node -e '
     const fs = require("fs");
     const source = fs.readFileSync(process.argv[1], "utf8");
