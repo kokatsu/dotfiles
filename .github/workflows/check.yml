@@ -43,7 +43,7 @@ jobs:
       - name: Run all static checks
         env:
           AI_WRITING_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
-        # Backstop for the lefthook pre-commit/pre-push gate, which can be bypassed
+        # Backstop for the hk pre-commit/pre-push gate, which can be bypassed
         # with --no-verify, and for errors that otherwise surface only when the hooks
         # run at session runtime. Runs the justfile recipe inside the devShell, so the
         # justfile stays the single source of truth for *what* is checked and the

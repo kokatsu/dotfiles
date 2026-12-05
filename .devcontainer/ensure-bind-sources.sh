@@ -32,7 +32,6 @@ dir() {
   mkdir -p "$1"
 }
 
-file .lefthook-local.jsonc '{}'
 file hk.local.pkl 'amends "./hk.pkl"'
 file .gitleaks.local.toml ''
 file .claude/settings.local.json '{}'

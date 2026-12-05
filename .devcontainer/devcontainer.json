@@ -51,7 +51,6 @@
     // linked worktree では .git が参照ファイルのため、次の 2 つの bind で起動に失敗する
     "source=${localWorkspaceFolder}/.git/hooks,target=${containerWorkspaceFolder}/.git/hooks,type=bind,readonly",
     "source=${localWorkspaceFolder}/.git/config,target=${containerWorkspaceFolder}/.git/config,type=bind,readonly",
-    "source=${localWorkspaceFolder}/.lefthook-local.jsonc,target=${containerWorkspaceFolder}/.lefthook-local.jsonc,type=bind,readonly",
     "source=${localWorkspaceFolder}/hk.local.pkl,target=${containerWorkspaceFolder}/hk.local.pkl,type=bind,readonly",
     "source=${localWorkspaceFolder}/.gitleaks.local.toml,target=${containerWorkspaceFolder}/.gitleaks.local.toml,type=bind,readonly",
     "source=${localWorkspaceFolder}/.claude/settings.local.json,target=${containerWorkspaceFolder}/.claude/settings.local.json,type=bind,readonly",

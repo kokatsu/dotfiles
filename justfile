@@ -110,7 +110,7 @@ nix-eval:
 biome-fmt:
     biome check --write --linter-enabled=false .
 
-# Check formatting, lint, and assists with biome (lefthook の `biome check` と同じ範囲)
+# Check formatting, lint, and assists with biome (hk の `biome` step と同じ範囲)
 biome-ci:
     biome ci .
 
@@ -252,7 +252,7 @@ gitleaks-smoke-test:
         exit 1; \
       fi
 
-# Scan the full git history for secrets. Lefthook only sees staged files and
+# Scan the full git history for secrets. hk only sees staged files and
 # origin/main..HEAD and is bypassed by --no-verify, so CI must do the whole walk.
 gitleaks-scan:
     gitleaks git --config .gitleaks.toml --no-banner --redact

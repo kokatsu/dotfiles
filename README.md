@@ -67,7 +67,7 @@ just fmt           # Format everything (Nix, Lua, shell, TOML, YAML, JSON, TypeS
 just               # List all recipes
 ```
 
-Lefthook runs a subset of these on commit and push (formatters, linters, gitleaks, commitlint); the script tests and flake evaluation only run through `just check` and CI.
+hk runs a subset of these on commit and push (formatters, linters, gitleaks, commitlint); the script tests and flake evaluation only run through `just check` and CI.
 
 Open the devcontainer from a checkout with a `.git` directory so it can mount `.git/hooks` and `.git/config` read-only.
 
