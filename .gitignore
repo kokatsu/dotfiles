@@ -23,6 +23,7 @@ node_modules/
 # `just link-node-types` creates a symlink, which `node_modules/` does not match
 /node_modules
 
-# Local-only overrides (lefthook / gitleaks)
+# Local-only
 /.lefthook-local.jsonc
+*.local.pkl
 *.local.toml

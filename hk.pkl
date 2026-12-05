@@ -1,0 +1,177 @@
+amends "package://github.com/jdx/hk/releases/download/v2.14.0/hk@2.14.0#/Config.pkl"
+
+local denoFiles =
+  List(
+    ".config/zeno/config.ts",
+    "scripts/fetch-deno-deps.ts",
+    "tests/test-zeno.ts",
+  )
+local workflowFiles = ".github/**/*.{yml,yaml}"
+local yaziPlugins = ".config/yazi/plugins/**/*"
+// glob のない step は対象が 0 件でも引数なしで走るため、{{files}} を渡す step には必ず付ける
+local anyFile = "*"
+// 拡張子なしの bin/* も対象にするため glob ではなく shfmt -f (shebang 検出) で絞る
+local shellFiles = #"echo {{files}} | xargs shfmt -f | grep -v '\.zsh$'"#
+local notMerge = "!exec_ok('git rev-parse -q --verify MERGE_HEAD')"
+
+local linters = new Mapping<String, Step> {
+  ["biome"] {
+    glob = "*.{json,jsonc,cjs,ts,tsx}"
+    check = "biome check --no-errors-on-unmatched --files-ignore-unknown=true {{files}}"
+    fix = "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {{files}}"
+  }
+  ["deno-format"] {
+    glob = denoFiles
+    check = "deno fmt --check --single-quote {{files}}"
+    fix = "deno fmt --single-quote {{files}}"
+  }
+  ["deno-lint"] {
+    glob = denoFiles
+    check = "deno lint --no-config {{files}}"
+  }
+  ["nix-lint"] {
+    glob = "*.nix"
+    check = "echo {{files}} | xargs -n1 statix check && deadnix --fail {{files}}"
+  }
+  ["nix-format"] {
+    glob = "*.nix"
+    check = "alejandra -c {{files}}"
+    fix = "alejandra {{files}}"
+  }
+  ["lua-lint-nvim"] {
+    glob = ".config/nvim/*.lua"
+    check = "selene --config .config/nvim/selene.toml {{files}}"
+  }
+  ["lua-lint-wezterm"] {
+    glob = ".config/wezterm/*.lua"
+    exclude = ".config/wezterm/background.static.lua"
+    check = "selene --config .config/wezterm/selene.toml {{files}}"
+  }
+  ["lua-lint-tests"] {
+    glob = "tests/*.lua"
+    check = "selene --config .config/nvim/selene.toml {{files}}"
+  }
+  ["lua-lint-yazi"] {
+    glob = ".config/yazi/*.lua"
+    exclude = yaziPlugins
+    check = "selene {{files}}"
+  }
+  ["lua-format"] {
+    glob = "*.lua"
+    exclude = yaziPlugins
+    check = "stylua --check {{files}}"
+    fix = "stylua {{files}}"
+  }
+  ["toml-format"] {
+    glob = "*.toml"
+    check = "taplo format --check {{files}}"
+    fix = "taplo format {{files}}"
+  }
+  ["pkl-format"] {
+    glob = "*.pkl"
+    check = "pkl format --diff-name-only {{files}}"
+    fix = "pkl format -w {{files}}"
+  }
+  ["go-format"] {
+    glob = "*.go"
+    // gofmt -l は差分があっても exit 0 なので出力の有無で判定する
+    check = #"out=$(gofmt -l {{files}}) && test -z "$out" || { echo "$out"; exit 1; }"#
+    fix = "gofmt -w {{files}}"
+  }
+  // codex-cases.json は .pkl から生成するので、片方だけの変更を止める
+  ["agent-guard-cases"] {
+    glob = "tools/agent-hooks/agent-guard/testdata/codex-cases.*"
+    check = "just agent-guard-cases-test"
+  }
+  ["yaml-format"] {
+    glob = "*.{yml,yaml}"
+    check = "yamlfmt -lint {{files}}"
+    fix = "yamlfmt {{files}}"
+  }
+  ["shellcheck"] {
+    glob = anyFile
+    check = "\(shellFiles) | xargs -r shellcheck -x"
+  }
+  ["shfmt"] {
+    glob = anyFile
+    check = "\(shellFiles) | xargs -r shfmt -d"
+    fix = "\(shellFiles) | xargs -r shfmt -w"
+  }
+  ["zsh-lint"] {
+    glob = List("*.zsh", ".config/zsh/.zshrc")
+    check = "echo {{files}} | xargs -n1 zsh -n"
+  }
+  ["zizmor"] {
+    glob = workflowFiles
+    check = "zizmor --offline {{files}}"
+  }
+  ["jactionlint"] {
+    glob = workflowFiles
+    check = "jactionlint {{files}}"
+  }
+  ["markdownlint"] {
+    glob = "*.md"
+    check = "markdownlint {{files}}"
+  }
+  ["editorconfig"] {
+    glob = anyFile
+    check = "editorconfig-checker {{files}}"
+  }
+  ["typos"] {
+    glob = anyFile
+    exclude = List("*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.ico")
+    check = "typos {{files}}"
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps {
+      ...linters
+      ["textlint-documents"] {
+        glob = "*.{md,markdown,html,htm}"
+        check = "bash scripts/check-ai-writing.sh --staged"
+      }
+      ["gitleaks"] {
+        check = "gitleaks git --pre-commit --staged --no-banner --redact"
+      }
+    }
+  }
+  ["pre-push"] {
+    fix = false
+    steps {
+      ...linters
+      ["toml-check"] {
+        glob = "*.toml"
+        check = "taplo check {{files}}"
+      }
+      ["go-vet"] {
+        glob = "**/*.go"
+        dir = "tools/agent-hooks"
+        check = "go vet ./..."
+      }
+      ["gitleaks"] {
+        check = "gitleaks git --no-banner --redact --log-opts 'origin/main..HEAD'"
+      }
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      ["commitlint"] {
+        step_condition = notMerge
+        check = "commitlint --edit {{commit_msg_file}}"
+      }
+      ["english"] {
+        step_condition = notMerge
+        check = "bash scripts/check-commit-english.sh {{commit_msg_file}}"
+      }
+      ["textlint"] {
+        step_condition = notMerge
+        check =
+          "sed '1s/([^)]*)//' < {{commit_msg_file}} | textlint --config .textlintrc-commit.json --stdin --stdin-filename commit.md"
+      }
+    }
+  }
+}
