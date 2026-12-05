@@ -85,6 +85,7 @@ ja-technical-writing/ja-no-redundant-expression
 ja-technical-writing/max-ten
 ja-technical-writing/no-mix-dearu-desumasu
 ja-writing-phrases
+memory-in-english
 no-pause-comma
 no-prose-dash
 no-sentence-table-cell
@@ -275,11 +276,23 @@ printf -- '- [設定の場所](setting.md) — 説明です\n' | tee "$memory_in
 printf '<p>例: <code>言語化</code></p>\n<pre><code>包括的</code></pre>\n<p>これは不可欠です。</p>\n<p>「設定は\n不可欠です」と書いた。</p>\n' >"$workdir/phrases.html"
 # A CRLF blank line ends a quote too; a CRLF wrap does not.
 printf '# a\r\n\r\n「設定は\r\n不可欠です」と書いた。\r\n\r\n「設定は\r\n\r\n不可欠です」と書いた。\r\n' >"$workdir/crlf.md"
+# A memory file must be English, quotes aside; the same text elsewhere is fine.
+memory_file="${memory_index%/*}/note.md"
+# Line 3 is Japanese; line 6 adds Japanese under an English line of the same
+# paragraph, which must be reported on its own line for an Edit to keep it.
+# shellcheck disable=SC2016
+printf '%s\n' '# Note' '' 'ユーザーは計画の承認を実装の指示とみなさない。' '' 'The plan is approved here.' '実装の指示ではないと追記した。' '' \
+  '😀 The user said "推奨どおり進めて、実装は待って" once.' '' 'The user said 「ここは `just check` が通ってから実装して」 once.' '' \
+  'The user said 「承認は計画の更新で、' '実装の指示ではない」 once.' '' 'The UI displays **未確認** until the check finishes.' | tee "$memory_file" >"$workdir/note-elsewhere.md"
 response_report="$workdir/response.json"
-run_cases "$response_report" "$workdir/range.md" "$memory_index" "$workdir/memory-like.md" "$workdir/phrases.html" "$workdir/crlf.md"
+run_cases "$response_report" "$workdir/range.md" "$memory_index" "$workdir/memory-like.md" "$workdir/phrases.html" "$workdir/crlf.md" "$memory_file" "$workdir/note-elsewhere.md"
 jq -e --arg f "$workdir/crlf.md" '
   [.[] | select(.filePath == $f) | .messages[] | select(.ruleId == "ja-writing-phrases") | .line] == [8]' "$response_report" >/dev/null ||
   fail "ja-writing-phrases should treat CRLF lines like LF ones"
+jq -e --arg memory "$memory_file" --arg other "$workdir/note-elsewhere.md" '
+  ([.[] | select(.filePath == $memory) | .messages[] | select(.ruleId == "memory-in-english") | .line] == [3, 6]) and
+  (.[] | select(.filePath == $other) | .messages | all(.ruleId != "memory-in-english"))' "$response_report" >/dev/null ||
+  fail "memory-in-english should flag only Japanese prose in a memory file"
 jq -e --arg f "$workdir/phrases.html" '
   [.[] | select(.filePath == $f) | .messages[] | select(.ruleId == "ja-writing-phrases") | .line] == [3]' "$response_report" >/dev/null ||
   fail "ja-writing-phrases should skip HTML code and still check HTML prose"

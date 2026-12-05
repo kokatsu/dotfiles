@@ -1,3 +1,5 @@
+const { exemptRanges, isExempt } = require('./lib/exempt');
+
 // Patterns the japanese-writing skill bans outright, plus と言えるだろう.
 const RULES = [
   [
@@ -32,38 +34,18 @@ const RULES = [
   ],
 ];
 
-// Found on the whole source rather than per Str, since markup inside a quote
-// (「**不可欠**」) splits it across nodes. Code is blanked before quotes are
-// sought, so a 」 inside code does not end a quote. A quote may wrap onto the
-// next line but not across a blank one.
-const CODE = /`[^`\n]*`|<(code|pre)\b[^>]*>[\s\S]*?<\/\1>/giu;
-const QUOTE =
-  /「(?:[^」\n]|\n(?![ \t]*\r?\n))*」|『(?:[^』\n]|\n(?![ \t]*\r?\n))*』|“(?:[^”\n]|\n(?![ \t]*\r?\n))*”|"[^"\n]*"/gu;
-
-const spans = (text, pattern, offset) =>
-  [...text.matchAll(pattern)].map((m) => [
-    offset + m.index,
-    offset + m.index + m[0].length,
-  ]);
-
 module.exports = (context) => {
   let exempt = [];
   return {
     [context.Syntax.Document](node) {
-      const source = context.getSource(node);
-      const code = spans(source, CODE, 0);
-      const blanked = source.replace(CODE, (span) => ' '.repeat(span.length));
-      exempt = [...code, ...spans(blanked, QUOTE, 0)].map(([start, end]) => [
-        node.range[0] + start,
-        node.range[0] + end,
-      ]);
+      exempt = exemptRanges(context.getSource(node), node.range[0]);
     },
     [context.Syntax.Str](node) {
       const text = context.getSource(node);
       for (const [pattern, message] of RULES) {
         for (const match of text.matchAll(pattern)) {
           const at = node.range[0] + match.index;
-          if (exempt.some(([start, end]) => start <= at && at < end)) continue;
+          if (isExempt(exempt, at)) continue;
           context.report(
             node,
             new context.RuleError(message, { index: match.index }),
