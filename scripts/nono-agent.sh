@@ -111,13 +111,13 @@ nono_command=(
 )
 export HERDR_AGENT=$agent
 
-# 外の git や lefthook が後で読むもののうち、まだ存在せず読み取り専用にできないもの
-list_lefthook() {
+# 外の git やフックマネージャが後で読むもののうち、まだ存在せず読み取り専用にできないもの
+list_hook_configs() {
   find . .config -maxdepth 1 -regextype posix-extended \
-    -regex '.*/\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)' 2>/dev/null | sed 's|^\./||' | sort -u || true
+    -regex '.*/(\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)|hk(\.local)?\.pkl)' 2>/dev/null | sed 's|^\./||' | sort -u || true
 }
 list_risky() {
-  list_lefthook
+  list_hook_configs
   find . -path ./.git -prune -o -mindepth 2 -name .git -print 2>/dev/null | sed 's|^\./||' | sort || true
 }
 
@@ -128,7 +128,7 @@ cleanup() {
     local added
     added=$(comm -13 <(sort -u <<<"$risky_before") <(list_risky | sort -u))
     if [[ -n $added ]]; then
-      printf 'nono-agent: セッション中に作られました。外で git や lefthook を使う前に確認してください:\n%s\n' "$added" >&2
+      printf 'nono-agent: セッション中に作られました。外で git やフックマネージャを使う前に確認してください:\n%s\n' "$added" >&2
     fi
     # マスクは外側で実体を消すと外れるため、最後のセッションだけが消す
     flock -x 10
@@ -213,8 +213,8 @@ fi
 flock -u 10
 protected=(.git/hooks .git/config .git/config.worktree .git/commondir .git/modules .claude .codex .pi)
 [[ $hooks != "$cwd"/* ]] || protected+=("${hooks#"$cwd"/}")
-mapfile -t lefthook < <(list_lefthook)
-protected+=("${lefthook[@]}")
+mapfile -t hook_configs < <(list_hook_configs)
+protected+=("${hook_configs[@]}")
 if [[ $cwd == "$(realpath -- "$NONO_AGENT_DOTFILES")" ]]; then
   read -ra live <<<"$NONO_AGENT_LIVE_PATHS"
   protected+=("${live[@]}")

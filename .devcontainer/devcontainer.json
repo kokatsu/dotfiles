@@ -18,7 +18,9 @@
     // ホストと同じ場所に置き、ホスト向けの設定に書かれたパスをそのまま通す
     "CLAUDE_CONFIG_DIR": "/home/vscode/.config/claude",
     "CODEX_HOME": "/home/vscode/.config/codex",
-    "PI_CODING_AGENT_DIR": "/home/vscode/.config/pi"
+    "PI_CODING_AGENT_DIR": "/home/vscode/.config/pi",
+    // ホストと共有する .git/config の hk のフックは、コンテナに無い hk を呼ぶ
+    "HK": "0"
   },
   "remoteEnv": {
     // devcontainer exec はホストの端末の情報を渡さず TERM=xterm になり、Claude Code の色数が落ちる
@@ -50,6 +52,7 @@
     "source=${localWorkspaceFolder}/.git/hooks,target=${containerWorkspaceFolder}/.git/hooks,type=bind,readonly",
     "source=${localWorkspaceFolder}/.git/config,target=${containerWorkspaceFolder}/.git/config,type=bind,readonly",
     "source=${localWorkspaceFolder}/.lefthook-local.jsonc,target=${containerWorkspaceFolder}/.lefthook-local.jsonc,type=bind,readonly",
+    "source=${localWorkspaceFolder}/hk.local.pkl,target=${containerWorkspaceFolder}/hk.local.pkl,type=bind,readonly",
     "source=${localWorkspaceFolder}/.gitleaks.local.toml,target=${containerWorkspaceFolder}/.gitleaks.local.toml,type=bind,readonly",
     "source=${localWorkspaceFolder}/.claude/settings.local.json,target=${containerWorkspaceFolder}/.claude/settings.local.json,type=bind,readonly",
     "source=${localWorkspaceFolder}/.config/nvim/lua/plugins/snacks/exclude.lua,target=${containerWorkspaceFolder}/.config/nvim/lua/plugins/snacks/exclude.lua,type=bind,readonly",

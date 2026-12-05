@@ -74,6 +74,7 @@
           ''(deny file-write* (regex #"/\.git/modules(/|$)"))''
           ''(deny file-write* (regex #"/\.(claude|codex|pi)(/|$)"))''
           ''(deny file-write* (regex #"/\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)$"))''
+          ''(deny file-write* (regex #"/hk(\.local)?\.pkl$"))''
         ]
         ++ map (path: ''(deny file-write* (subpath "${validDotfilesDir}/${path}"))'') livePaths
         ++ map (path: ''(deny file-write* (literal "${validDotfilesDir}/${path}"))'') liveParents);

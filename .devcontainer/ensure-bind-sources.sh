@@ -33,6 +33,7 @@ dir() {
 }
 
 file .lefthook-local.jsonc '{}'
+file hk.local.pkl 'amends "./hk.pkl"'
 file .gitleaks.local.toml ''
 file .claude/settings.local.json '{}'
 file .config/nvim/lua/plugins/snacks/exclude.lua 'return {}'
