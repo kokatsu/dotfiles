@@ -90,6 +90,23 @@ zsh-defer -a +1 +2 -c '(( $+widgets[zeno-completion] )) && bindkey "^i" zeno-com
 zsh-defer -a +1 +2 -c '(( $+widgets[zeno-smart-history-selection] )) && bindkey "^r" zeno-smart-history-selection'
 zsh-defer -a +1 +2 -c '(( $+widgets[zeno-insert-space] )) && bindkey "^x " zeno-insert-space'
 zsh-defer -a +1 +2 -c 'bindkey "^x^m" accept-line'
+# サーバはシェルごと (ZENO_SOCK が PID 単位) で、既定では最初の widget 呼び出し時に起動し
+# 0.1 秒刻みでソケットを待つため、新しいタブの最初の Space/Enter が約 0.1 秒止まる。
+# 待たずに裏で起動しておく
+_zeno-prestart() {
+  [[ -n $ZENO_SOCK && ! -S $ZENO_SOCK ]] || return
+  # 親ディレクトリ作成は本来 zeno-start-server が担う
+  [[ -d ${ZENO_SOCK:h} ]] || mkdir -p ${ZENO_SOCK:h}
+  nohup $ZENO_ROOT/bin/zeno-server >/dev/null 2>&1 &!
+  # ソケット作成前に終了しても zshexit の zeno-stop-server が止められるよう直接記録する
+  # (zeno-set-pid はソケット経由でしか PID を得られない)
+  ZENO_PID=$!
+  # ソケット作成前に widget が呼ばれると zeno-start-server がソケットを消して 2 台目を起動し、
+  # こちらは止める手段のないまま残るため、先に止めさせる。終了を待たないと、こちらの
+  # SIGTERM ハンドラがソケットをパスで消すときに 2 台目のソケットまで消してしまう
+  functions[zeno-start-server]='[[ -n $ZENO_PID ]] && zeno-stop-server; '$functions[zeno-start-server]
+}
+zsh-defer -a +1 +2 _zeno-prestart
 
 # 単語区切りから / . = を外し、Ctrl+W / Alt+B などをパス構成要素単位で効かせる
 # (デフォルトの WORDCHARS は / を含むため Ctrl+W がパス全体を消してしまう)
