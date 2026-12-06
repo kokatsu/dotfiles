@@ -4,7 +4,7 @@
 # - report-agent-session: SessionStart でセッション ID を Herdr に報告する
 # checkPhase で go test が走るので、`nix flake check` の home ビルドがテストを兼ねる
 {
-  agent-hooks = _final: prev: {
+  agent-hooks = final: prev: {
     agent-hooks = prev.buildGoModule {
       pname = "agent-hooks";
       version = "0.1.0";
@@ -18,8 +18,9 @@
       # check-regex-dialect.sh が go run する補助ツールはプロファイルに入れない
       excludedPackages = ["cmd/regex-dialect"];
 
-      # report-agent-session は Codex の pane 確認で ps を PATH から探し、そのテストも実際に ps を走らせる
-      nativeCheckInputs = [prev.ps];
+      # report-agent-session は Codex の pane 確認で ps を PATH から探し、そのテストも実際に ps を走らせる。
+      # agent-guard のテストは Codex のケースを pkl eval で読む
+      nativeCheckInputs = [prev.ps final.pkl];
 
       meta.description = "Claude Code and Codex hooks: command guard and Herdr session reports";
     };

@@ -1,6 +1,3 @@
-// codex-cases.json はこのファイルから生成する (`just agent-guard-cases`)。
-// banned_test.go は JSON を読み、`just agent-guard-cases-test` が両者の一致を確かめる。
-
 class Case {
   want: "block" | "allow"
   command: String

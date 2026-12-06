@@ -32,6 +32,13 @@
       "!.config/nvim/lazy-lock.json"
     ]
   },
+  "overrides": [
+    {
+      // 1 ケース 1 行のまま差分を読めるよう、長いケースも折り返さない
+      "includes": ["tools/agent-hooks/agent-guard/testdata/*.json"],
+      "formatter": { "lineWidth": 320 }
+    }
+  ],
   "vcs": {
     "enabled": true,
     "clientKind": "git",

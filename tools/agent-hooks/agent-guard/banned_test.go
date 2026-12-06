@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -23,9 +24,14 @@ type bannedCase struct {
 	Label   string `json:"label"`
 }
 
+// .pkl のケースは pkl eval で JSON にしてから読む。go test のキャッシュは
+// テスト自身が開いたファイルしか追わないので、.pkl も先に ReadFile する。
 func loadCaseFile(t *testing.T, name string) []bannedCase {
 	t.Helper()
 	data, err := os.ReadFile(name)
+	if err == nil && strings.HasSuffix(name, ".pkl") {
+		data, err = exec.Command("pkl", "eval", name).Output()
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +55,6 @@ func TestBannedCases(t *testing.T) {
 	testCommandCases(t, "banned")
 }
 
-// codex-cases.json は codex-cases.pkl から just agent-guard-cases で生成する。
 func TestCodexCases(t *testing.T) {
 	testCommandCases(t, "codex")
 }
@@ -62,7 +67,8 @@ func testCommandCases(t *testing.T, mode string) {
 	for _, v := range bannedSkipped {
 		skippedByBanned[verdictMessages[v]] = true
 	}
-	for _, c := range loadCaseFile(t, "testdata/"+mode+"-cases.json") {
+	file := map[string]string{"banned": "testdata/banned-cases.json", "codex": "testdata/codex-cases.pkl"}[mode]
+	for _, c := range loadCaseFile(t, file) {
 		name := c.Label
 		if name == "" {
 			name = c.Command

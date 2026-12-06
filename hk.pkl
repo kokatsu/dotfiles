@@ -78,11 +78,6 @@ local linters = new Mapping<String, Step> {
     check = #"out=$(gofmt -l {{files}}) && test -z "$out" || { echo "$out"; exit 1; }"#
     fix = "gofmt -w {{files}}"
   }
-  // codex-cases.json は .pkl から生成するので、片方だけの変更を止める
-  ["agent-guard-cases"] {
-    glob = "tools/agent-hooks/agent-guard/testdata/codex-cases.*"
-    check = "just agent-guard-cases-test"
-  }
   ["yaml-format"] {
     glob = "*.{yml,yaml}"
     check = "yamlfmt -lint {{files}}"

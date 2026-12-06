@@ -11,7 +11,7 @@ check: (_run-all "check-static nix-eval")
 # Run all checks except nix-eval (CI entry point; nix-eval is covered by `nix flake check`)
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
-test_group_one := "banned-commands-test codex-guard-test codex-rules-test gh-api-guard-test agent-guard-cases-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test nono-agent-test report-agent-session-test mods-test"
+test_group_one := "banned-commands-test codex-guard-test codex-rules-test gh-api-guard-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test nono-agent-test report-agent-session-test mods-test"
 test_group_two := "pstack-codex-seat-test reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test ai-writing-hook-test textlint-response-config-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test pi-ai-writing-test nix-injection-hint-test commit-english-test"
 test_recipes := test_group_one + " " + test_group_two
 
@@ -226,14 +226,6 @@ pkl-fmt:
 # Check Pkl formatting (no write)
 pkl-fmt-check:
     @git ls-files -z '*.pkl' | xargs -0 pkl format --diff-name-only
-
-# Regenerate agent-guard's Codex test cases from their Pkl source
-agent-guard-cases:
-    pkl eval tools/agent-hooks/agent-guard/testdata/codex-cases.pkl > tools/agent-hooks/agent-guard/testdata/codex-cases.json
-
-# Verify the committed Codex test cases match their Pkl source
-agent-guard-cases-test:
-    pkl eval tools/agent-hooks/agent-guard/testdata/codex-cases.pkl | diff -u tools/agent-hooks/agent-guard/testdata/codex-cases.json -
 
 # Validate TOML documents
 toml-check:
