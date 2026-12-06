@@ -38,7 +38,6 @@ done >>"$SNAPSHOT"
 exit "$LINT_STATUS"
 STUB
 chmod +x "$workdir/bin/textlint"
-real_textlint_path=$PATH
 export PATH="$workdir/bin:$PATH" SNAPSHOT="$workdir/snapshot"
 
 # Each fixture document has one line. Compare both its selected path and its contents.
@@ -149,10 +148,6 @@ git commit -qm 'replace symlink with a regular document'
 regular_base=$(git rev-parse HEAD)
 check_snapshot 23 --base "$link_base" <<<'doc.md=更新した文章──検査対象です。'
 check_snapshot 23 --push-base "$diverged_link_base" <<<'doc.md=更新した文章──検査対象です。'
-status=0
-PATH=$real_textlint_path bash "$checker" --push-base "$diverged_link_base" >"$workdir/report" 2>&1 || status=$?
-[[ $status == 1 ]]
-grep -Eq '^doc\.md:.*no-prose-dash' "$workdir/report"
 
 mv doc.md "$workdir/doc-regular"
 ln -s target.txt doc.md

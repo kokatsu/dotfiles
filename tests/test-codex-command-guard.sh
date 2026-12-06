@@ -32,32 +32,13 @@ expect_status() {
   fi
 }
 
-blocked_commands=(
-  'herdr agent prompt w1:p1 test'
-  'rm -rf build'
-  'git reset --hard HEAD~1'
-  'git push --force origin main'
-  'grep -r foo . && rm x'
-  'echo "unterminated'
-  'gh api repos/o/r'
-  'doas gh api repos/o/r'
-)
+# go test は除外リストを直接渡すので、main.go がモードごとに渡す除外リストの
+# 取り違えはここでしか見えない。codexSkipped が効いていれば両方とも期待どおりになる。
+expect_status 2 'gh api repos/o/r' "$(bash_payload 'gh api repos/o/r')"
+expect_status 0 'grep -r foo .' "$(bash_payload 'grep -r foo .')"
 
-allowed_commands=(
-  'herdr agent list'
-  'grep -r foo .'
-  'gomi build'
-  'gh api -X GET repos/o/r'
-  'echo "run gh api later"'
-)
-
-for command_text in "${blocked_commands[@]}"; do
-  expect_status 2 "$command_text" "$(bash_payload "$command_text")"
-done
-
-for command_text in "${allowed_commands[@]}"; do
-  expect_status 0 "$command_text" "$(bash_payload "$command_text")"
-done
+# go test は Herdr 入力の判定関数を見るだけで、codex の入口を通らない。
+expect_status 2 'herdr agent prompt' "$(bash_payload 'herdr agent prompt w1:p1 test')"
 
 # apply_patch は見出しのパスが /nix/store へ解決されるときだけ止める。相対パスは
 # payload の cwd の下で解く。
@@ -78,8 +59,5 @@ expect_status 2 'apply_patch without a patch' '{"tool_name":"apply_patch","tool_
 expect_status 0 'apply_patch without headers' '{"tool_name":"apply_patch","tool_input":{"command":"rm -rf build"}}'
 expect_status 0 'other tool' '{"tool_name":"WebSearch","tool_input":{"command":"rm -rf build"}}'
 expect_status 2 'Bash without command' '{"tool_name":"Bash","tool_input":{}}'
-expect_status 2 'Bash with null command' '{"tool_name":"Bash","tool_input":{"command":null}}'
-expect_status 2 'Bash with non-string command' '{"tool_name":"Bash","tool_input":{"command":42}}'
 expect_status 2 'missing tool_name' '{"tool_input":{"command":"ls"}}'
-expect_status 2 'non-string tool_name' '{"tool_name":42,"tool_input":{"command":"ls"}}'
 expect_status 2 'malformed payload' '{'

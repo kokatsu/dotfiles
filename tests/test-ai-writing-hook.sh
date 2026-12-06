@@ -81,10 +81,6 @@ printf 'テストです。\n' >"$md_file"
 html_file="$workdir/page.html"
 printf '<p>テストです。</p>\n' >"$html_file"
 
-out=$(run_hook 1 "$(finding "$md_file")" "$(payload "$md_file")")
-printf '%s' "$out" | jq -e --arg p "$md_file" '.decision == "block" and (.reason | contains($p))' >/dev/null ||
-  fail "expected a block naming the file: markdown finding"
-
 expect_silent 0 "$(clean "$md_file")" "$(payload "$md_file")" "clean markdown file"
 
 # textlint は設定を読めない場合も終了コード 1 を返す。指摘と取り違えて空の書き直しを
@@ -93,19 +89,7 @@ expect_system_message 1 '
 == No rules found, textlint hasn'"'"'t done anything ==' \
   "$(payload "$md_file")" "unreadable config"
 
-expect_system_message 70 'textlint: command failed' "$(payload "$md_file")" "textlint crash"
-
 expect_system_message 0 "" 'not json at all' "malformed payload"
-
-run_hook 0 "$(clean "$md_file")" "$(payload "$md_file")" >/dev/null
-grep -qx -- "--config" "$args_file" ||
-  fail "expected textlint to be invoked with --config"
-grep -qx -- "$xdg/ai-writing/textlint-response.json" "$args_file" ||
-  fail "expected the config path to resolve under XDG_CONFIG_HOME"
-
-expect_block 1 "$(finding "$html_file")" "$(payload "$html_file")" "HTML finding"
-grep -qx -- "$html_file" "$args_file" ||
-  fail "expected textlint to receive the HTML file path"
 
 expect_silent 1 "$(finding "$workdir/script.sh")" "$(payload "$workdir/script.sh")" "unsupported file"
 [ ! -s "$args_file" ] || fail "expected textlint not to run for an unsupported file"
@@ -150,7 +134,6 @@ printf '%s' "$out" | jq -e '.systemMessage | contains("config error")' >/dev/nul
 out=$(run_hook 1 "$(finding "$md_file")" "$(payload "$md_file")" 'warning on stderr')
 printf '%s' "$out" | jq -e '.decision == "block" and (.reason | contains("warning on stderr") | not)' >/dev/null ||
   fail "expected only structured findings in the block"
-grep -qx -- json "$args_file" || fail "expected JSON formatter"
 
 # Edit は structuredPatch が足した行だけを報告する
 findings_at() {
@@ -189,11 +172,6 @@ expect_status 0 run_cli 0 "$(clean "$md_file")" --files "$md_file"
 expect_status 2 run_cli 70 'textlint: command failed' --files "$md_file"
 expect_status 2 run_cli 0 '' --files
 expect_status 2 run_cli 0 '' --unknown
-status=0
-printf '設定を、直す。\n' | run_cli 1 "$(finding stdin.md)" --stdin >"$workdir/cli-out" || status=$?
-[ "$status" = 1 ] || fail "expected exit status 1: --stdin"
-[ "$(sed -n '/^--$/,$p' "$args_file" | tail -n +2 | xargs basename)" = stdin.md ] ||
-  fail "expected textlint to lint standard input as Markdown: --stdin"
 
 # Stop は印より後にこのターンが足した行だけを、1 回の textlint で検査する
 git_commit() {

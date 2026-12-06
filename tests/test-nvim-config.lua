@@ -158,18 +158,27 @@ check_specs(config_dir .. '/lua/plugins', 'plugins')
 print('')
 
 -- move.lua keymaps
-for _, m in ipairs({
-  { 'n', '<M-j>' },
-  { 'n', '<M-k>' },
-  { 'n', '<M-h>' },
-  { 'n', '<M-l>' },
-  { 'x', '<M-j>' },
-  { 'x', '<M-k>' },
-  { 'x', '<M-h>' },
-  { 'x', '<M-l>' },
+for _, case in ipairs({
+  { 'n', 1, '<M-j>', { 'b', 'a', 'c' } },
+  { 'n', 2, '<M-k>', { 'b', 'a', 'c' } },
+  { 'n', 1, '<M-l>', { '\ta', 'b', 'c' } },
+  { 'n', 1, '<M-l><M-h>', { 'a', 'b', 'c' } },
+  { 'x', 1, 'Vj<M-j><Esc>', { 'c', 'a', 'b' } },
+  { 'x', 2, 'Vj<M-k><Esc>', { 'b', 'c', 'a' } },
+  { 'x', 1, 'Vj<M-l><Esc>', { '\ta', '\tb', 'c' } },
+  { 'x', 1, 'Vj<M-l><M-h><Esc>', { 'a', 'b', 'c' } },
 }) do
-  test(string.format('keymap %s (%s) exists', m[2], m[1]), function()
-    assert_true(vim.fn.maparg(m[2], m[1]) ~= '', 'keymap not found')
+  test(string.format('%s (%s) moves lines', case[3], case[1]), function()
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].expandtab = false
+    vim.bo[buf].shiftwidth = 0
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'a', 'b', 'c' })
+    vim.api.nvim_win_set_cursor(0, { case[2], 0 })
+    vim.cmd.normal({ vim.keycode(case[3]), mods = { silent = true } })
+    local got = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    assert_true(vim.deep_equal(got, case[4]), vim.inspect(got))
   end)
 end
 

@@ -664,6 +664,8 @@ for agent in claude codex pi; do
   esac
   start_case <<<"$container_case"
   expect_copied "shared path" 'a\.ts' "$repo/src/a.ts:$line"
+  # マウントの対応付けはエージェントによらないので、残りは 1 つで足りる
+  [[ $agent == claude ]] || continue
   expect_copied "bind mount over the workspace" 'x\.ts' "$test_dir/stage/x.ts"
   expect_copied "label of a shared path" $'\t'"src/a\\.ts:$line\$" "$repo/src/a.ts:$line"
   expect_copied "label of another bind mount" $'\t'"$test_dir/stage/x\\.ts\$" "$test_dir/stage/x.ts"
@@ -1079,6 +1081,13 @@ expect_last_call() {
     exit 1
   }
 }
+expect_nothing_sent() {
+  if jq -se 'any(.[]; .[0:2] == ["agent", "prompt"] or .[0:2] == ["pane", "send-keys"] or .[0:2] == ["pane", "send-text"])' \
+    "$test_dir/calls.jsonl" >/dev/null; then
+    printf '%s: sent to the pane\n' "$1" >&2
+    exit 1
+  fi
+}
 paste_of() { jq -cn --arg text $'\e[200~'"$1"$'\e[201~' '$text'; }
 
 # サブディレクトリからでもリポジトリ直下の定義を読み、複数行のまま送る
@@ -1089,7 +1098,7 @@ expect_no_notification 'prompt: send'
 
 prompt_handler '"claude"' : blocked
 if run_prompt review; then exit 1; fi
-expect_calls 'prompt: blocked' <<<$'pane get p1\npane get p1\npane get p1'
+expect_nothing_sent 'prompt: blocked'
 expect_notified 'prompt: blocked' 'エージェントが確認待ちです'
 
 # 一覧を開いている間にエージェントが終了してシェルに戻ったら、シェルに送らない
@@ -1111,10 +1120,7 @@ respond() {
 EOF
 rm -f "$test_dir/agent-exited"
 if run_prompt review; then exit 1; fi
-if jq -se 'any(.[]; .[0:2] == ["agent", "prompt"])' "$test_dir/calls.jsonl" >/dev/null; then
-  printf 'prompt: agent exited: sent to the shell\n' >&2
-  exit 1
-fi
+expect_nothing_sent 'prompt: agent exited'
 expect_notified 'prompt: agent exited' '起動元ペインのエージェントが見つかりません'
 
 prompt_handler '"claude"'
@@ -1180,7 +1186,7 @@ expect_last_call 'agent command: claude quit' "$test_dir/calls.jsonl" '["agent",
 
 agent_command_handler '"codex"' blocked
 if run_agent_command new; then exit 1; fi
-expect_calls 'agent command: blocked' <<<$'pane get p1\npane get p1\npane get p1'
+expect_nothing_sent 'agent command: blocked'
 expect_notified 'agent command: blocked' 'エージェントが確認待ちです'
 
 # シェルに送ると入力途中のコマンドごと実行されてしまう

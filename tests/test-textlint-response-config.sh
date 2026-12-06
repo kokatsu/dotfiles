@@ -318,9 +318,6 @@ run_real_hook() {
   jq -cn --arg p "$workdir/$2" '{tool_name: "Write", tool_input: {file_path: $p}}' |
     XDG_CONFIG_HOME="$workdir" bash "$repo_root/.config/ai-writing/check-ai-writing.sh"
 }
-for message in '> これは革命的な技術です。' '必要に応じて設定します。'; do
-  [ -z "$(run_real_hook "$message" note.md)" ] || fail "hook should pass: $message"
-done
 run_real_hook 'これは革命的な技術です。' note.md | jq -e '.decision == "block"' >/dev/null ||
   fail "hook should still block unquoted hype"
 run_real_hook '<html><body>

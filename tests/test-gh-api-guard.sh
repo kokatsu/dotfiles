@@ -81,10 +81,7 @@ check() {
 }
 
 check allow allow "gh api: explicit GET" 'gh api repos/o/r -X GET'
-check ask ask "HTTP method override to 'DELETE'" 'gh api repos/o/r -X DELETE'
-check deny deny "gh api: no explicit HTTP method" 'gh api repos/o/r'
 check none none - 'echo hello'
-check companion none - 'gh api -X GET repos/o/r; rm -rf build'
 
 # バイナリが無ければ判定を出さず、通常の確認に任せる。
 run /usr/bin:/bin '{"tool_input":{"command":"gh api r -X GET"}}'

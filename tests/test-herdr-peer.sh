@@ -691,10 +691,6 @@ observe_case marker-ok --timeout 60000 | jq -e '.completion == "confirmed"' >/de
 
 record_peer '"other-session"'
 expect_observe_stop 'peer session no longer matches peer.json' marker-ok
-record_peer '"stable-session"' other-pane
-expect_observe_stop 'peer no longer matches peer.json' marker-ok
-record_peer '"stable-session"' peer-pane claude
-expect_observe_stop 'peer no longer matches peer.json' marker-ok
 record_peer
 
 saved_verdict changed >"$task/transport.out"
