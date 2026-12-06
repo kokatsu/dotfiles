@@ -69,10 +69,9 @@ git init -q .
 run 2 unknown
 
 # 保護、終了コード、後始末
-echo '{}' >.lefthook-local.jsonc
 echo 'amends "./hk.pkl"' >hk.local.pkl
 BWRAP_STATUS=7 run 7 claude
-for path in .git/hooks .git/config .git/commondir .git/modules .claude .codex .pi .lefthook-local.jsonc hk.local.pkl; do
+for path in .git/hooks .git/config .git/commondir .git/modules .claude .codex .pi hk.local.pkl; do
   read_only "$path"
 done
 lacks_arg "$PWD/live/dir"
@@ -159,8 +158,8 @@ run 1 claude
 rm .claude && mv real .claude
 
 # セッション中に現れたものを知らせる
-DURING='touch lefthook.yml; mkdir -p .config sub/.git; touch .config/hk.pkl' run 0 claude
-grep -Fxq lefthook.yml "$test_dir/err"
+DURING='touch hk.pkl; mkdir -p .config sub/.git; touch .config/hk.pkl' run 0 claude
+grep -Fxq hk.pkl "$test_dir/err"
 grep -Fxq .config/hk.pkl "$test_dir/err"
 grep -Fxq sub/.git "$test_dir/err"
 run 0 claude

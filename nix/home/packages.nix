@@ -241,8 +241,6 @@ in {
       commitlint # コミットメッセージ lint
       # https://github.com/jdx/hk
       hk # Git hooks マネージャ
-      # https://github.com/evilmartians/lefthook
-      lefthook # Git hooks マネージャ
 
       #--- AWS ---#
       # https://github.com/aws/aws-cli

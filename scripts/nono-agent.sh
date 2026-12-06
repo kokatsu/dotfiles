@@ -114,7 +114,7 @@ export HERDR_AGENT=$agent
 # 外の git やフックマネージャが後で読むもののうち、まだ存在せず読み取り専用にできないもの
 list_hook_configs() {
   find . .config -maxdepth 1 -regextype posix-extended \
-    -regex '.*/(\.?lefthook(-local)?\.(ya?ml|toml|jsonc?)|hk(\.local)?\.pkl)' 2>/dev/null | sed 's|^\./||' | sort -u || true
+    -regex '.*/hk(\.local)?\.pkl' 2>/dev/null | sed 's|^\./||' | sort -u || true
 }
 list_risky() {
   list_hook_configs
