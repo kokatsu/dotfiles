@@ -15,18 +15,19 @@ in {
     forkedSrc = prev.fetchFromGitHub {
       owner = "kokatsu";
       repo = "git-graph";
-      # branch: feat/highlight-head-cli
-      rev = "e2f38a2b852d4a386f55735d2cfdf7e9240d1d76";
-      hash = "sha256-/ZVZy4Ux6jUFMxIf+lSHY700do7h0lfx0iUOe9jSmzM=";
+      # branch: feat/highlight-head-cli-v0.9.1
+      rev = "0923601fefd2584cbf0930b855623129d843c3c9";
+      hash = "sha256-8+rEx21Qr72mKwL75ChTTuAMNUkCkAi6cLZ+xJZRG2U=";
     };
   in {
-    git-graph = guardedOverride "git-graph" "0.8.3" prev.git-graph (old: {
+    git-graph = guardedOverride "git-graph" "0.9.0" prev.git-graph (old: {
+      version = "0.9.1";
       src = forkedSrc;
       cargoDeps = prev.rustPlatform.fetchCargoVendor {
         inherit (old) pname;
         version = "fork";
         src = forkedSrc;
-        hash = "sha256-8VOOd9GgnJ/VgiSJ2m9t0R4cj2s4MEDfGhLcHPBiRlU=";
+        hash = "sha256-4oo2Dwu+o+uYC27ydiZVX3qr8r8QxmxS0HEfdnqNOX0=";
       };
     });
   };
