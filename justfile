@@ -53,7 +53,7 @@ fmt: lua-fmt nix-fmt biome-fmt deno-fmt go-fmt shfmt toml-fmt yaml-fmt pkl-fmt
 fmt-check: lua-fmt-check nix-fmt-check deno-fmt-check go-fmt-check shfmt-check toml-fmt-check yaml-fmt-check pkl-fmt-check
 
 # Run all linters
-lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint ai-writing-check toml-check editorconfig gitleaks-smoke-test gitleaks-scan
+lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint ai-writing-check toml-check hk-validate editorconfig gitleaks-smoke-test gitleaks-scan
 
 # List git-tracked Lua files (vendored yazi plugins are excluded)
 # lua_dirs だけだと .config/yazi/init.lua や tests/*.lua を取りこぼすため動的に列挙する。
@@ -230,6 +230,11 @@ pkl-fmt-check:
 # Validate TOML documents
 toml-check:
     @git ls-files -z '*.toml' | xargs -0 taplo check
+
+# Validate the hk config. Offline, a package:// URL that is not in the Pkl cache
+# fails, so CI (empty cache) catches a URL that drifts from the installed hk.
+hk-validate:
+    HK_PKL_OFFLINE=1 hk validate
 
 # Verify built-in Gitleaks rules remain active through the repository config.
 # Split the synthetic PAT so scanning this file itself does not flag the canary.
