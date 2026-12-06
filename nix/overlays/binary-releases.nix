@@ -24,6 +24,12 @@ in {
       "x86_64-linux" = "linux-amd64";
     };
     url = platform: "https://github.com/apple/pkl/releases/download/${version}/pkl-${platform}";
+    # agent-hooks の checkPhase が pkl を実行する。Linux の配布バイナリはシステムの
+    # ELF ローダーと libz.so.1 を前提にしており、Nix のサンドボックスでは起動できない
+    extraAttrs = prev: {
+      nativeBuildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
+      buildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.stdenv.cc.cc.lib prev.zlib];
+    };
     meta = {
       description = "Configuration-as-code language with rich validation and tooling";
       homepage = "https://pkl-lang.org";
