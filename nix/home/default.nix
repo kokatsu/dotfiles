@@ -72,7 +72,7 @@ in {
     # catppuccin/nix 同梱の whiskers は自前ビルド (= cache.nixos.org に無く毎回
     # ソースコンパイル) で、しかも nativeBuildInput のためランタイム closure に
     # 入らず GC されやすい → ポート再ビルドのたびに再コンパイルされ switch が遅い。
-    # nixpkgs の catppuccin-whiskers は同 2.9.0 でバイナリキャッシュ済み。
+    # nixpkgs の catppuccin-whiskers はバイナリキャッシュ済み。
     sources = let
       base = inputs.catppuccin.packages.${pkgs.stdenv.hostPlatform.system};
       fastBuild = base.buildCatppuccinPort.override {

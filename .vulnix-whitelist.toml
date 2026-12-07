@@ -82,7 +82,7 @@ comment = "affects 1.8.2rc1 and earlier"
 cve = ["CVE-2026-6238"]
 comment = "affects up to 2.43"
 
-["cups-2.4.19"]
+["cups-2.4.20"]
 cve = ["CVE-2022-26691"]
 comment = "fixed in 2.4.2"
 
