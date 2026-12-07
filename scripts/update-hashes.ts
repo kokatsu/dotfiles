@@ -227,6 +227,8 @@ export async function update(
             'install',
             '--package-lock-only',
             '--ignore-scripts',
+            // この npm install は Renovate の外で動き、minimumReleaseAge を引き継がない
+            '--min-release-age=7',
             ...pkg.npmFlags,
           ],
           directory,

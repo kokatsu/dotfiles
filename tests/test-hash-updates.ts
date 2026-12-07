@@ -411,6 +411,7 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
           'install',
           '--package-lock-only',
           '--ignore-scripts',
+          '--min-release-age=7',
           '--legacy-peer-deps',
         ],
       ],
