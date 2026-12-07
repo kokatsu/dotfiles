@@ -245,7 +245,7 @@ grep -Fq "No feed matching 'Missing'" "$test_dir/no-match"
 bash "$repo_root/bin/feed-watch" read --all
 assert '[.feeds[].unread_count] | all(. == 0)'
 
-# --- Structured OPML and migration of existing progress ---
+# --- Structured OPML keeps existing progress ---
 write_opml feeds.opml <<XML
 <opml><body><outline text="News | Updates &amp; More">
 <outline htmlUrl='https://example.com/alpha?a=1&amp;b=2|3'
@@ -254,14 +254,13 @@ write_opml feeds.opml <<XML
 </outline></body></opml>
 XML
 cat >"$status_file" <<'JSON'
-{"feeds":{"Alpha &amp; Beta":{"last_seen_id":"a1","unread_count":4,"last_summarized_id":"a0","category":"old"}}}
+{"feeds":{"Alpha & Beta":{"last_seen_id":"a1","unread_count":4,"last_summarized_id":"a0","category":"old"}}}
 JSON
 put_http "$alpha" <<'XML'
 <feed><entry><id>a2</id></entry><entry><id>a1</id></entry></feed>
 XML
 check
 assert '.feeds["Alpha & Beta"] | .last_seen_id == "a2" and .unread_count == 5 and .last_summarized_id == "a0" and .category == "News | Updates & More" and .url == "https://example.com/alpha?a=1&b=2|3"'
-assert '.feeds | has("Alpha &amp; Beta") | not'
 assert '.feeds["Pipes | Tabs\tHere"].last_seen_id == "n1"'
 jq '.feeds["Pipes | Tabs\tHere"].unread_count = 3' "$status_file" >"$test_dir/tmp"
 mv "$test_dir/tmp" "$status_file"

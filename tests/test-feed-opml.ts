@@ -2,7 +2,7 @@ import { deepStrictEqual as equal } from 'node:assert/strict';
 import { execPath } from 'node:process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { migrateFeedNames, parseOpml } from '../scripts/feed-opml.ts';
+import { parseOpml } from '../scripts/feed-opml.ts';
 import { run } from './test-feed-lib.ts';
 
 const opmlPath = fileURLToPath(
@@ -92,61 +92,16 @@ const entry = (name: string) => ({
   htmlUrl: 'page',
 });
 
-test('legacy keys migrate once without losing read or summary progress', () => {
-  const progress = {
-    last_seen_id: 'seen',
-    unread_count: 0,
-    last_summarized_id: 'summary',
-  };
-  const entries = [
-    entry('A & "B"'),
-    entry('Numeric & 日本'),
-    entry('Literal &amp;'),
-  ];
-  const migrated = migrateFeedNames(
-    {
-      'A &amp; &quot;B&quot;': progress,
-      'Numeric &#38; &#x65e5;&#26412;': { ...progress, unread_count: 9 },
-      'Literal &amp;amp;': progress,
-    },
-    entries,
-  );
-  equal(migrated, {
-    'A & "B"': progress,
-    'Numeric & 日本': { ...progress, unread_count: 9 },
-    'Literal &amp;': progress,
-  });
-  equal(migrateFeedNames(migrated, entries), migrated);
-});
-
-test('conflicting legacy keys fail without overwriting either state', () => {
-  const fixtures: Record<string, { unread_count: number }>[] = [
-    { 'A &amp; B': { unread_count: 5 }, 'A & B': { unread_count: 2 } },
-    { 'A &amp; B': { unread_count: 5 }, 'A &#38; B': { unread_count: 2 } },
-  ];
-  for (const feeds of fixtures) {
-    const before = JSON.stringify(feeds);
-    let failed = false;
-    try {
-      migrateFeedNames(feeds, [entry('A & B')]);
-    } catch {
-      failed = true;
-    }
-    equal(failed, true);
-    equal(JSON.stringify(feeds), before);
-  }
-});
-
-test('watch update migrates before counting and preserves failed fetch progress', () => {
+test('watch update counts new entries and preserves failed fetch progress', () => {
   const entries = [entry('A & B'), entry('Failed & feed')];
   const initial = {
     feeds: {
-      'A &amp; B': {
+      'A & B': {
         last_seen_id: 'a1',
         unread_count: 4,
         last_summarized_id: 'a0',
       },
-      'Failed &amp; feed': {
+      'Failed & feed': {
         last_seen_id: 'f1',
         unread_count: 3,
         last_summarized_id: 'f0',
@@ -174,6 +129,6 @@ test('watch update migrates before counting and preserves failed fetch progress'
       category: 'New category',
       last_summarized_id: 'a0',
     },
-    'Failed & feed': initial.feeds['Failed &amp; feed'],
+    'Failed & feed': initial.feeds['Failed & feed'],
   });
 });

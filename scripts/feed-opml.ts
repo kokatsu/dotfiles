@@ -77,47 +77,6 @@ export function parseOpml(input: string): OpmlFeed[] {
   return [...feeds.values()];
 }
 
-// Persisted status keys can contain XML entities. Decode once, only when the
-// old key is no longer configured, and refuse to overwrite progress.
-export function migrateFeedNames<T>(
-  feeds: Record<string, T>,
-  entries: OpmlFeed[],
-): Record<string, T> {
-  const names = new Set(entries.map((entry) => entry.name));
-  const result = new Map(Object.entries(feeds));
-  const entities: Record<string, string> = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-  };
-  for (const [name, feed] of Object.entries(feeds)) {
-    if (names.has(name)) continue;
-    const decoded = name.replace(
-      /&(amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);/g,
-      (_, entity: string) => {
-        if (!entity.startsWith('#')) return entities[entity];
-        const point = entity.startsWith('#x')
-          ? parseInt(entity.slice(2), 16)
-          : Number(entity.slice(1));
-        return point > 0 &&
-          point <= 0x10ffff &&
-          !(point >= 0xd800 && point <= 0xdfff)
-          ? String.fromCodePoint(point)
-          : `&${entity};`;
-      },
-    );
-    if (decoded === name || !names.has(decoded)) continue;
-    if (result.has(decoded)) {
-      throw new Error(`conflicting feed state: ${name} / ${decoded}`);
-    }
-    result.set(decoded, feed);
-    result.delete(name);
-  }
-  return Object.fromEntries(result);
-}
-
 if (import.meta.main) {
   try {
     console.log(JSON.stringify(parseOpml(await text(process.stdin))));

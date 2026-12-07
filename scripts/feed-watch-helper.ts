@@ -13,7 +13,7 @@
 import process from 'node:process';
 import { text } from 'node:stream/consumers';
 import { feedIds } from './feed-entries.ts';
-import { migrateFeedNames, type OpmlFeed } from './feed-opml.ts';
+import type { OpmlFeed } from './feed-opml.ts';
 
 interface Feed {
   last_seen_id?: string;
@@ -112,7 +112,6 @@ function applyCheckResults(input: string): string {
   const status = JSON.parse(fields[0]) as Status;
   const entries = JSON.parse(fields[1]) as OpmlFeed[];
   const names = new Set(entries.map((entry) => entry.name));
-  status.feeds = migrateFeedNames(status.feeds, entries);
 
   for (let i = 2; i + UPDATE_FIELDS <= fields.length - 1; i += UPDATE_FIELDS) {
     const [name, type, url, category, ids] = fields.slice(i, i + UPDATE_FIELDS);
