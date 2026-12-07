@@ -10,7 +10,7 @@ set -euo pipefail
 # 各 Statuspage の summary.json は全体の indicator、コンポーネント別の状態、
 # 進行中のインシデント、予定されたメンテナンスをまとめて返す
 
-CLAUDE_SUMMARY_URL=${STATUS_WATCH_CLAUDE_URL:-${STATUS_WATCH_URL:-https://status.claude.com/api/v2/summary.json}}
+CLAUDE_SUMMARY_URL=${STATUS_WATCH_CLAUDE_URL:-https://status.claude.com/api/v2/summary.json}
 OPENAI_SUMMARY_URL=${STATUS_WATCH_OPENAI_URL:-https://status.openai.com/api/v2/summary.json}
 GITHUB_SUMMARY_URL=${STATUS_WATCH_GITHUB_URL:-https://www.githubstatus.com/api/v2/summary.json}
 script_dir=$(dirname "$(readlink -f "$0")")

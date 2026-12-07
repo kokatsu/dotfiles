@@ -3,10 +3,10 @@ set -euo pipefail
 
 # disk-watch: WSL / Windows の空き容量を監視し、WezTerm が読む JSON を更新する
 
-WARNING_USED_PERCENT=${DISK_WATCH_WARNING_USED_PERCENT:-85}
-WARNING_AVAILABLE_GIB=${DISK_WATCH_WARNING_AVAILABLE_GIB:-50}
-CRITICAL_USED_PERCENT=${DISK_WATCH_CRITICAL_USED_PERCENT:-95}
-CRITICAL_AVAILABLE_GIB=${DISK_WATCH_CRITICAL_AVAILABLE_GIB:-15}
+WARNING_USED_PERCENT=85
+WARNING_AVAILABLE_GIB=50
+CRITICAL_USED_PERCENT=95
+CRITICAL_AVAILABLE_GIB=15
 script_dir=$(dirname "$(readlink -f "$0")")
 
 filesystem_status() {
@@ -43,7 +43,7 @@ filesystem_status() {
 
 cmd_check() {
   local status_dir status_file temp_file windows_status wsl_status
-  status_dir=${DISK_WATCH_STATUS_DIR:-$("$script_dir/status-dir" disk-watch)} || {
+  status_dir=$("$script_dir/status-dir" disk-watch) || {
     echo "Windows mount not available, skipping." >&2
     return 0
   }
