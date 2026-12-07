@@ -81,7 +81,7 @@
   { "want": "block", "command": "GIT_AUTHOR_EMAIL=foo@example.com git commit -m x" },
   { "want": "block", "command": "env GIT_COMMITTER_NAME=foo git commit -m x" },
   { "want": "block", "command": "true && git config user.email foo@example.com" },
-  { "want": "block", "command": "git rebase --root --exec 'git commit --amend --author=\"foo <f@e.com>\"'", "label": "rebase --exec wrapping an author rewrite" },
+  { "want": "block", "command": "git rebase --root --exec 'git commit --amend --author=\"foo <foo@example.com>\"'", "label": "rebase --exec wrapping an author rewrite" },
   { "want": "block", "command": "git config \"user.email\" foo@example.com", "label": "quoted key: git config \"user.email\" ..." },
   { "want": "block", "command": "git config user'.'email foo@example.com", "label": "split key: a quoted dot inside the key" },
   { "want": "block", "command": "git config set user.email foo@example.com", "label": "subcommand form: git config set ..." },
