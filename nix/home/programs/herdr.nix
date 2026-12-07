@@ -222,14 +222,6 @@ in {
         copy_mode = "prefix+[";
 
         command = [
-          {
-            key = "prefix+k";
-            type = "popup";
-            command = "${scriptsDir}/search-target.sh";
-            description = "ペインを検索";
-            width = "90%";
-            height = "80%";
-          }
           # Herdr の agent list 順。末尾では先頭へ折り返し、該当がなければ通知する
           {
             key = "prefix+b";
@@ -247,20 +239,6 @@ in {
             command = "${scriptsDir}/close-pane-confirm.sh";
             description = "ペインを閉じる (エージェント稼働中は確認)";
           }
-          # 現在のペインを左上として、左右 1:1、左上下 3:1、右上下 1:1 に分割
-          {
-            key = ["prefix+backslash" "prefix+¥"];
-            type = "shell";
-            command = "${scriptsDir}/four-pane-layout.sh";
-            description = "4ペイン作業レイアウト";
-          }
-          # 現在のペインを全幅の上段 (Claude Code) とし、下段を左シェル・右 Codex に分割
-          {
-            key = "prefix+up";
-            type = "shell";
-            command = "${scriptsDir}/wide-top-layout.sh";
-            description = "3ペイン作業レイアウト (上を全幅)";
-          }
           # herdr-nvim の README の例 (prefix+e / prefix+o) は既定の
           # edit_scrollback / open_notification_target と重なるので alt 付きに置く
           {
@@ -274,27 +252,6 @@ in {
             type = "plugin_action";
             command = "chmarax.herdr-nvim.pick-file";
             description = "エージェントが触ったファイルを nvim サイドバーで開く";
-          }
-          # 新しいペインを全高の左列として追加し、既存ペインを右列で上下 1:1 に分割する。
-          {
-            key = "prefix+left";
-            type = "shell";
-            command = "${scriptsDir}/three-pane-layout.sh full-left";
-            description = "3ペイン作業レイアウト (左を全高)";
-          }
-          # 既存ペインを左列で上下 1:1 に配置し、新しいペインを全高の右列にする。
-          {
-            key = "prefix+right";
-            type = "shell";
-            command = "${scriptsDir}/three-pane-layout.sh full-right";
-            description = "3ペイン作業レイアウト (右を全高)";
-          }
-          # キーは tmux の break-pane (prefix+!) から
-          {
-            key = "prefix+!";
-            type = "shell";
-            command = "${scriptsDir}/move-pane-to-new-tab.sh";
-            description = "現在のペインを新しいタブへ移動";
           }
           {
             key = "prefix+y";
@@ -399,12 +356,6 @@ in {
 
   home.file =
     {
-      ".config/herdr/search-colors.json".text = builtins.toJSON (
-        lib.genAttrs ["peach" "blue" "pink" "yellow" "red" "green" "overlay1" "subtext0"]
-        (name: let
-          rgb = p.${name}.rgb;
-        in [rgb.r rgb.g rgb.b])
-      );
       # Claude Code / Codex の SessionStart から呼ぶ agent session 報告フック。
       # `herdr integration install` の生成物は上流の更新で上書きされるため使わない。
       # 両エージェントで共有するため、配置はこのファイルだけが持つ
