@@ -66,14 +66,10 @@
       }
       // (
         # "binary": single prebuilt binary, no unpack
-        # "tar":    tar archive (.tar.gz / .tar.xz) unpacked by stdenv default;
-        #           caller sets sourceRoot / extraAttrs as needed
-        # "zip":    zip archive unpacked by stdenv default.
+        # "tar" / "zip": unpacked by stdenv default; caller sets sourceRoot / extraAttrs as needed
         if resolvedFormat == "binary"
         then {dontUnpack = true;}
-        else if resolvedFormat == "tar"
-        then {}
-        else if resolvedFormat == "zip"
+        else if resolvedFormat == "tar" || resolvedFormat == "zip"
         then {}
         else throw "mkBinaryRelease: unknown format \"${resolvedFormat}\" (expected \"binary\", \"tar\", or \"zip\")"
       )

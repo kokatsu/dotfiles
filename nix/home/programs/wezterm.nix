@@ -3,7 +3,7 @@
   lib,
   config,
   isWSL,
-  isCI ? false,
+  isCI,
   validDotfilesDir,
   ...
 }: let

@@ -7,13 +7,7 @@ in {
     enable = true;
     settings = {
       gui = {
-        scrollHeight = 2;
-        language = "auto";
         sidePanelWidth = 0.333;
-        expandFocusedSidePanel = false;
-        screenMode = "normal";
-        returnImmediately = false;
-        wrapMainPanel = true;
         theme = {
           activeBorderColor = [accent.hex "bold"];
           inactiveBorderColor = [p.overlay0.hex];
@@ -24,12 +18,7 @@ in {
 
       logs = {
         timestamps = true;
-        since = "60m";
         tail = "300";
-      };
-
-      commandTemplates = {
-        dockerCompose = "docker compose";
       };
 
       customCommands.containers = [

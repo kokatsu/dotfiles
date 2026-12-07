@@ -2,7 +2,7 @@
   pkgs,
   lib,
   inputs,
-  isCI ? false,
+  isCI,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin system;

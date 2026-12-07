@@ -3,7 +3,7 @@
   lib,
   config,
   inputs,
-  username ? "user",
+  username,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;

@@ -4,9 +4,6 @@
     # macOS は Homebrew、WSL はホスト側のターミナルを使う。ここでは設定だけを管理。
     package = null;
     systemd.enable = false;
-    enableBashIntegration = false;
-    enableFishIntegration = false;
-    enableZshIntegration = false;
     settings = {
       font-family = [
         "UDEV Gothic 35NFLG"

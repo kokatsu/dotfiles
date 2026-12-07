@@ -5,7 +5,6 @@
 }: {
   programs.fzf = {
     enable = true;
-    enableZshIntegration = false; # 既存の.zshrcで管理
 
     # 素の fzf 起動時のファイル列挙 (FZF_DEFAULT_COMMAND)
     defaultCommand = "fd --type f --hidden --strip-cwd-prefix --exclude .git";

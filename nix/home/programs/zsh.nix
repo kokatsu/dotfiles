@@ -31,9 +31,6 @@
     zsh-syntax-highlighting = "${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting";
   };
 in {
-  # Home ManagerのZsh管理を無効化し、既存設定を使用
-  programs.zsh.enable = false;
-
   home = {
     activation = {
       # evalcache は初期化コマンドの文字列だけをキーにするため、mise activate 等が

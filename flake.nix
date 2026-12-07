@@ -211,7 +211,7 @@
       username,
       isCI,
       validDotfilesDir,
-      isWSL ? !isCI && builtins.elem system linuxSystems && (builtins.getEnv "WSL_DISTRO_NAME" != "" || builtins.getEnv "WSL_INTEROP" != ""),
+      isWSL ? builtins.getEnv "WSL_DISTRO_NAME" != "" || builtins.getEnv "WSL_INTEROP" != "",
     }:
       home-manager.lib.homeManagerConfiguration {
         pkgs = import nixpkgs {
@@ -312,8 +312,7 @@
       };
       binaryNames = builtins.attrNames binaryReleaseOverlays;
     in
-      lib.filterAttrs (_: v: v != null)
-      (lib.genAttrs binaryNames (n: manifestPkgs.${n}.hashTargets or null));
+      lib.genAttrs binaryNames (n: manifestPkgs.${n}.hashTargets);
   in {
     # macOS (nix-darwin: システム設定 + Homebrew のみ)
     # ユーザー環境 (packages / dotfiles) は Linux と同じく standalone の

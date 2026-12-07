@@ -51,7 +51,6 @@
             --zsh "$completionDir/_herdr"
         '';
       inherit (upstream) meta;
-      passthru = (upstream.passthru or {}) // {unwrapped = upstream;};
     };
   };
 

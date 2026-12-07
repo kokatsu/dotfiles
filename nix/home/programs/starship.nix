@@ -19,7 +19,6 @@ in {
 
   programs.starship = {
     enable = true;
-    enableZshIntegration = false;
     settings = {
       # アイコン名: https://www.nerdfonts.com/cheat-sheet
       "$schema" = "https://starship.rs/config-schema.json";

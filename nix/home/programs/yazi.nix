@@ -11,10 +11,6 @@ in {
   # ya pkg は使用しない。シェルの yi 関数は既存の functions.zsh が管理する。
   programs.yazi = {
     enable = true;
-    enableBashIntegration = false;
-    enableFishIntegration = false;
-    enableNushellIntegration = false;
-    enableZshIntegration = false;
     settings = {
       mgr = {
         linemode = "size_mtime";

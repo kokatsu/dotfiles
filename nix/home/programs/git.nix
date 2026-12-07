@@ -82,7 +82,6 @@
         sort = "-committerdate";
       };
       color = {
-        ui = true;
         status = {
           added = "green";
           changed = "yellow";
@@ -110,7 +109,6 @@
         # インデントだけ変えたブロックも移動として扱う。
         colorMovedWS = "allow-indentation-change";
         mnemonicPrefix = true;
-        renames = true;
       };
       fetch = {
         prune = true;
@@ -132,8 +130,6 @@
         rebase = true;
       };
       push = {
-        # 現在のブランチを同名の追跡先ブランチへプッシュする。
-        default = "simple";
         autoSetupRemote = true;
         followTags = true;
         # --force-with-lease 時に、リモートの更新をローカルへ取り込み済みかも検査する。
