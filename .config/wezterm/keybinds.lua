@@ -48,9 +48,12 @@ local function merge_keys(...)
   return result
 end
 
+-- 統一キーバインド (WSL と macOS で同じ Ctrl/Alt 操作感)
+-- macOS では Karabiner がターミナルアプリ以外でのみ Ctrl↔Cmd を入れ替えるため、
+-- WezTerm には物理 Ctrl が Ctrl のまま届く
 -- ペイン/タブ/レイアウト管理は herdr に全面委譲したため、
 -- WezTerm は GUI シェル (コピペ・フォント・QuickSelect 等) に徹する。
-local common_keys = {
+local unified_keys = {
   -- https://zenn.dev/glaucus03/articles/070589323cb450
   { key = 'Enter', mods = 'SHIFT', action = act.SendString('\n') },
   -- herdr セッションはサーバ側に残るため、次回起動時にそのまま復帰する
@@ -64,12 +67,6 @@ local common_keys = {
       'もう一度 Ctrl+Q で終了'
     ),
   },
-}
-
--- 統一キーバインド (WSL と macOS で同じ Ctrl/Alt 操作感)
--- macOS では Karabiner がターミナルアプリ以外でのみ Ctrl↔Cmd を入れ替えるため、
--- WezTerm には物理 Ctrl が Ctrl のまま届く
-local unified_keys = {
   -- `Ctrl + c` は選択があればコピー、なければ SIGINT
   -- コピー後に選択を消さないと、次の Ctrl + c も SIGINT にならずコピーに化ける
   {
@@ -317,10 +314,10 @@ local search_mode = {
 }
 
 return {
-  windows_keys = merge_keys(common_keys, unified_keys, windows_specific_keys),
+  windows_keys = merge_keys(unified_keys, windows_specific_keys),
   -- 注意: OPT+矢印 を SendString で潰すと herdr の focus_pane (alt+矢印) に
   -- キーが届かなくなるため、単語移動は Ctrl+矢印 に一本化している
-  darwin_keys = merge_keys(common_keys, unified_keys, darwin_specific_keys),
+  darwin_keys = merge_keys(unified_keys, darwin_specific_keys),
   key_tables = {
     copy_mode = copy_mode,
     search_mode = search_mode,

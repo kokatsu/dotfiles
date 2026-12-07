@@ -83,7 +83,7 @@ in {
   # - alt+矢印 focus_pane は tmux/WezTerm 時代の direct キーを踏襲
   #   (WezTerm 側の OPT+矢印 SendString と Alt 系バインドは撤去済みが前提)
   # - alt+1..9 focus_agent は左右どちらの Option でも可
-  #   (mac.lua で send_composed_key_* = false)
+  #   (wezterm.lua で send_composed_key_* = false)
   # - alt+shift+左右 move_tab_* はタブの並べ替え。alt+矢印 と
   #   違い WezTerm 側に元から binding がないため無効化不要
   # 明示していないキーは herdr デフォルト (split_vertical=prefix+v,

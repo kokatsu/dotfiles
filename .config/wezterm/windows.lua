@@ -4,9 +4,6 @@ local wezterm = require('wezterm') ---@type Wezterm
 local M = {}
 
 M.apply_to_config = function(config)
-  config.front_end = 'WebGpu' -- GPU アクセラレーションで描画高速化
-  config.font_size = 14
-
   ---@type WslDomain[]
   local wsl_domains = wezterm.default_wsl_domains()
   for _, dom in ipairs(wsl_domains) do
@@ -17,14 +14,6 @@ M.apply_to_config = function(config)
   config.set_environment_variables = {
     WSLENV = 'WEZTERM_PANE',
   }
-  local keybinds = require('keybinds')
-  local keys = keybinds.windows_keys
-  config.keys = keys
-  config.key_tables = keybinds.key_tables
-
-  local background = require('background')
-  background.apply_to_keys(keys, 'CTRL|SHIFT', 'CTRL|SHIFT')
-  config.background = background.default_background
 end
 
 return M

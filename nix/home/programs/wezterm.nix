@@ -82,7 +82,6 @@ in {
         '';
       ".config/wezterm/format.lua".source = ../../../.config/wezterm/format.lua;
       ".config/wezterm/keybinds.lua".source = ../../../.config/wezterm/keybinds.lua;
-      ".config/wezterm/mac.lua".source = ../../../.config/wezterm/mac.lua;
       ".config/wezterm/platform.lua".source = ../../../.config/wezterm/platform.lua;
       ".config/wezterm/wezterm.lua".source = ../../../.config/wezterm/wezterm.lua;
       ".config/wezterm/windows.lua".source = ../../../.config/wezterm/windows.lua;

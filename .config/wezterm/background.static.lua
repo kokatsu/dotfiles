@@ -219,10 +219,11 @@ local function adjust_opacity(window, delta)
   refresh_background(window)
 end
 
-M.apply_to_keys = function(keys, background_modifier, opacity_modifier)
+-- Ctrl+b はシェルに返し、Alt+矢印は herdr の focus_pane が使うため Ctrl+Shift 系に置く
+M.apply_to_keys = function(keys)
   table.insert(keys, {
     key = 'b',
-    mods = background_modifier,
+    mods = 'CTRL|SHIFT',
     action = wezterm.action_callback(function(window, pane)
       window:perform_action(
         ---@diagnostic disable-next-line: missing-fields
@@ -246,7 +247,7 @@ M.apply_to_keys = function(keys, background_modifier, opacity_modifier)
 
   table.insert(keys, {
     key = 'UpArrow',
-    mods = opacity_modifier,
+    mods = 'CTRL|SHIFT',
     action = wezterm.action_callback(function(window, _)
       adjust_opacity(window, opacity_step)
     end),
@@ -254,7 +255,7 @@ M.apply_to_keys = function(keys, background_modifier, opacity_modifier)
 
   table.insert(keys, {
     key = 'DownArrow',
-    mods = opacity_modifier,
+    mods = 'CTRL|SHIFT',
     action = wezterm.action_callback(function(window, _)
       adjust_opacity(window, -opacity_step)
     end),

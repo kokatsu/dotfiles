@@ -252,10 +252,25 @@ config.mouse_bindings = {
   },
 }
 
-if is_windows then
-  require('windows').apply_to_config(config)
-elseif is_mac then
-  require('mac').apply_to_config(config)
+if is_windows or is_mac then
+  config.front_end = 'WebGpu'
+  config.font_size = 14
+
+  local keybinds = require('keybinds')
+  config.keys = is_windows and keybinds.windows_keys or keybinds.darwin_keys
+  config.key_tables = keybinds.key_tables
+
+  local background = require('background')
+  background.apply_to_keys(config.keys)
+  config.background = background.default_background
+
+  if is_windows then
+    require('windows').apply_to_config(config)
+  else
+    config.window_background_opacity = 0.75
+    -- OptionキーをAlt/Metaとして扱う（IME入力時は除く）
+    config.send_composed_key_when_right_alt_is_pressed = false
+  end
 end
 
 return config

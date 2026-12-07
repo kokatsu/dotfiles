@@ -44,7 +44,8 @@ package.loaded.platform = {
 }
 package.loaded.format = { apply = function() end }
 package.loaded.colors = { apply_to_config = function() end }
-package.loaded.mac = { apply_to_config = function() end }
+package.loaded.keybinds = { darwin_keys = {}, key_tables = {} }
+package.loaded.background = { apply_to_keys = function() end }
 dofile(wezterm_dir .. '/wezterm.lua')
 
 local pane_cwd
