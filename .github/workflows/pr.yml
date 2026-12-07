@@ -101,7 +101,7 @@ jobs:
         id: update-ruby
         run: |
           if ! git diff --quiet "$UPDATE_BASE" -- nix/ruby/ruby-lsp/Gemfile nix/ruby/ruby-lsp/Gemfile.lock; then
-            nix shell --impure --expr 'let f = builtins.getFlake ("path:" + toString ./.); in (builtins.getAttr builtins.currentSystem f.inputs.nixpkgs.legacyPackages).bundix' \
+            nix shell --inputs-from . nixpkgs#bundix \
               --command env -u GEM_HOME -u GEM_PATH bundix \
               --gemfile nix/ruby/ruby-lsp/Gemfile --lockfile nix/ruby/ruby-lsp/Gemfile.lock --gemset nix/ruby/ruby-lsp/gemset.nix
             nix fmt -- .
