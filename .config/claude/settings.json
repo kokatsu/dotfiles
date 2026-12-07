@@ -175,7 +175,6 @@
   },
   "language": "japanese",
   "feedbackDrafts": "off",
-  "alwaysThinkingEnabled": true,
   "modelSettings": {
     "claude-opus-5": {
       "effortLevel": "high"
