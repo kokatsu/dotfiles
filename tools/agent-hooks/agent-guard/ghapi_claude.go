@@ -49,11 +49,12 @@ var ghAPILongBody = map[string]bool{"field": true, "input": true}
 
 const (
 	ghAPIBodyReason       = "gh api: body-bearing flag (-f/-F/--field/--raw-field/--input) implies POST"
-	ghAPINonLiteralReason = `gh api: an expanded argument could add a flag — write flag names literally and double-quote each expansion (gh api -X GET "repos/$repo" -H "$h"); an endpoint that starts with an expansion goes last, after -- (gh api -X GET --jq . -- "$url")`
+	ghAPINonLiteralReason = `gh api: an expanded argument could add a flag — write flag names literally and double-quote each expansion as its own word (gh api -X GET "repos/$repo" -H "$h"); start an endpoint with a literal path, not an expansion`
 	ghAPIIndirectReason   = "gh api: indirect invocation (eval / sh -c / xargs) — confirm intent"
 	ghAPIUnreadableReason = "gh api: an expanded word hides what runs — confirm intent"
 	ghAPIUnparsedReason   = "gh api: could not parse this command as bash — confirm intent"
 	ghAPINoMethodReason   = "gh api: no explicit HTTP method — re-run with -X GET for a read"
+	ghAPIHostReason       = "gh api: the request may go to a host other than github.com (--hostname or a full URL) — confirm intent"
 	ghAPIAllowReason      = "gh api: explicit GET"
 )
 
@@ -100,13 +101,11 @@ func ghAPISplitsWords(part syntax.WordPart) bool {
 }
 
 // 展開せずに読める先頭の字面と、その部分が最後まで読めたか。バックスラッシュは
-// 落とさない。`-X\ GET` の実引数は `-X GET` だが、ここでは `-X\ GET` のまま GET と
-// 一致せず ask になる。落とすと `-\X DELETE` が旗として読めてしまう。
-// wordText と readWordInfo はバックスラッシュを落とすので、ここでは使えない。
+// bash と同じ規則で外す。`\-X` も gh には `-X` として届く。
 func ghAPILiteralPrefix(part syntax.WordPart) (string, bool) {
 	switch part := part.(type) {
 	case *syntax.Lit:
-		return part.Value, true
+		return unescape(part.Value, func(byte) bool { return true }), true
 	case *syntax.SglQuoted:
 		// $'…' は ANSI-C エスケープを解かないと中身が分からない。解かないので不明。
 		if part.Dollar {
@@ -116,11 +115,13 @@ func ghAPILiteralPrefix(part syntax.WordPart) (string, bool) {
 	case *syntax.DblQuoted:
 		var text strings.Builder
 		for _, inner := range part.Parts {
-			read, complete := ghAPILiteralPrefix(inner)
-			text.WriteString(read)
-			if !complete {
+			lit, ok := inner.(*syntax.Lit)
+			if !ok {
 				return text.String(), false
 			}
+			text.WriteString(unescape(lit.Value, func(c byte) bool {
+				return strings.IndexByte("$`\"\\", c) >= 0
+			}))
 		}
 		return text.String(), true
 	}
@@ -212,13 +213,14 @@ func ghAPIExpansionReason(word ghAPIWord) (string, bool) {
 		return "", false
 	}
 	if strings.HasPrefix(word.prefix, "--") {
-		name, _, _ := strings.Cut(word.prefix[2:], "=")
+		name, _, named := strings.Cut(word.prefix[2:], "=")
 		switch {
 		case ghAPILongBody[name]:
 			return ghAPIBodyReason, false
 		case name == "method":
 			return ghAPIMethodReason(nil), false
-		case ghAPILongValue[name] || ghAPILongBool[name]:
+		// = の前で字面が尽きると、展開が名前を伸ばすか、空なら次の語を値に食わせる。
+		case named && ghAPILongValue[name]:
 			return "", name == "raw-field"
 		}
 		return ghAPINonLiteralReason, false
@@ -227,8 +229,9 @@ func ghAPIExpansionReason(word ghAPIWord) (string, bool) {
 	if cluster.reason != "" {
 		return cluster.reason, false
 	}
-	// 真偽値の文字だけで字面が尽きた。展開が X や F を足せる。
-	if !cluster.valueTaken {
+	// 真偽値の文字だけで字面が尽きたなら展開が X や F を足せる。値を取る文字で
+	// 尽きたなら、空の展開で値を失った旗が次の語を食う。
+	if !cluster.valueTaken || cluster.eatsNext {
 		return ghAPINonLiteralReason, false
 	}
 	return "", cluster.rawField
@@ -239,6 +242,7 @@ func ghAPIArgvReason(words []ghAPIWord) string {
 	endOfOptions := false
 	sawGet := false
 	rawField := false
+	leaves := false
 	next := func(i int) *ghAPIWord {
 		if i+1 < len(words) {
 			return &words[i+1]
@@ -258,6 +262,9 @@ func ghAPIArgvReason(words []ghAPIWord) string {
 	for i := 0; i < len(words); i++ {
 		word := words[i]
 		if word.literal == nil {
+			if endOfOptions || !strings.HasPrefix(word.prefix, "-") {
+				leaves = leaves || mayBeURL(word.prefix)
+			}
 			if endOfOptions {
 				continue
 			}
@@ -266,11 +273,13 @@ func ghAPIArgvReason(words []ghAPIWord) string {
 				return reason
 			}
 			rawField = rawField || raw
+			leaves = leaves || strings.HasPrefix(word.prefix, "--hostname=")
 			continue
 		}
 
 		text := *word.literal
 		if endOfOptions || !strings.HasPrefix(text, "-") || text == "-" {
+			leaves = leaves || isURL(text)
 			continue
 		}
 		if text == "--" {
@@ -295,6 +304,13 @@ func ghAPIArgvReason(words []ghAPIWord) string {
 					return ghAPIMethodReason(verb)
 				}
 				sawGet = true
+			}
+			if name == "hostname" {
+				host := nextLiteral(i)
+				if hasValue {
+					host = &value
+				}
+				leaves = leaves || host == nil || *host != "github.com"
 			}
 			rawField = rawField || name == "raw-field"
 			if ghAPILongValue[name] && !hasValue {
@@ -326,6 +342,9 @@ func ghAPIArgvReason(words []ghAPIWord) string {
 	}
 	if !sawGet {
 		return ghAPINoMethodReason
+	}
+	if leaves {
+		return ghAPIHostReason
 	}
 	return ""
 }

@@ -40,7 +40,7 @@ var verdictMessages = map[verdict]string{
 	"GIT_OUTPUT":       "Refuse git diff/log/show --output: Codex runs these Git commands outside the sandbox without asking, so the file write would escape it. Print to stdout instead.",
 	"GIT_IDENTITY":     "Don't set or override Git identity. ~/.config/git/config.local resolves it per directory via includeIf, and user.useConfigOnly makes Git fail loudly where no entry matches. Ask the user instead of choosing a value.",
 	"HERDR_INPUT":      herdrInputMessage,
-	"GH_API_METHOD":    "gh api: give exactly one literal HTTP method (-X GET for a read) and put expanded endpoints after `--` or behind a literal prefix; if this is not a gh call, quote the words.",
+	"GH_API_METHOD":    "gh api: give exactly one literal HTTP method (-X GET for a read) and start an expanded endpoint with a literal path; if this is not a gh call, quote the words.",
 	"GH_API_GET":       "gh api -X GET runs without approval, so it must stay a read on github.com: drop --input, -F/--field and --hostname, and give an endpoint path instead of a full URL. For anything else, use another method so Codex asks for approval; Pi cannot ask, so ask the user to run it.",
 	"GH_FLAGS_API":     "gh api: place api immediately after gh, as a command of its own, so its arguments can be checked.",
 	"GH_API_SCRIPT":    "gh api inside a shell script string or heredoc cannot be approved in Pi. Run gh api -X GET directly, or ask the user to run it.",

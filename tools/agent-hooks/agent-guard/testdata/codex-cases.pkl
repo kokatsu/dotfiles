@@ -50,7 +50,8 @@ local cases: Listing<Case> = new {
   block(#"time gh api r"#)
   allow(#"xargs gh api -X GET"#)
   allow(#"/opt/homebrew/bin/gh api -X GET "repos/$O/r""#)
-  allow(#"sudo /usr/bin/gh api -X GET -- "$URL""#)
+  block(#"sudo /usr/bin/gh api -X GET -- "$URL""#)
+  allow(#"sudo /usr/bin/gh api -X GET -- "repos/$O/r""#)
 
   // 引用、行継続、空白で崩した gh api。引用せずに gh と api を並べた引数も呼び出しとみなす
   block(#"g"h" a"pi" r"#)
@@ -83,7 +84,7 @@ local cases: Listing<Case> = new {
   allow(#"find . -exec gh api -X GET {} \; -name "$X""#)
   allow(#"find . -name "*.json" -exec gh api -X GET {} +"#)
 
-  // method を持ち込める展開と glob。-- の後ろや字面の接頭辞の後ろなら通す
+  // method を持ち込める展開と glob。字面のパスで始まる語なら通す
   block(#"gh api -X "$M" r"#)
   block(#"gh api --method="$M" -X GET r"#)
   block(#"gh api -X"$M" -X GET r"#)
@@ -101,11 +102,11 @@ local cases: Listing<Case> = new {
   block(#"gh api -X GET{,} r"#)
   block(#"gh api -X GET repos/o/r?per_page=1"#)
   allow(#"gh api -H "$H" -X GET r"#)
-  allow(#"gh api -H"$H" -X GET r"#)
+  block(#"gh api -H"$H" -X GET r"#)
   allow(#"gh api --jq="$Q" -X GET r"#)
   allow(#"gh api -X GET "repos/$O/r""#)
-  allow(#"gh api -X GET -- "$URL""#)
-  allow(#"gh api -X GET -- $URL"#)
+  block(#"gh api -X GET -- "$URL""#)
+  block(#"gh api -X GET -- $URL"#)
   allow(#"gh api -X GET repos/o/r\?per_page=1"#)
   allow(#"gh api -X GET 'repos/o/r?per_page=1'"#)
 
@@ -137,6 +138,12 @@ local cases: Listing<Case> = new {
   block(#"gh api -X GET "https://$H/x""#)
   block(#"gh api -X GET -- "https://$H/x""#)
   allow(#"gh api -X GET --hostname github.com r"#)
+  // bash の渡す argv と読み取りがずれる形。空の展開で値を失った -p は次の語を食う
+  block(#"gh api -X GET repos/o/r \-X DELETE"#)
+  block(#"v=; gh api repos/o/r/issues -f title=x -p"$v" --method=GET"#)
+  block(#"v=; gh api -X GET -p"$v" --jq -XDELETE r"#)
+  block(#"gh api -X GET -q gh "$E" -X DELETE"#)
+  block(#"echo gh api r -f a=b gh "a$x" -X GET s"#)
   allow(#"gh api -X GET -f per_page=100 r"#)
   allow(#"gh api -X POST --input body.json r"#)
   allow(#"gh api -X POST -F a=@body r"#)

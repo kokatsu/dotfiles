@@ -165,12 +165,13 @@ func optionSafe(info wordInfo) bool {
 		name, _, named := strings.Cut(info.prefix[2:], "=")
 		return named && name != "method" && ghAPILongValue[name]
 	}
-	for _, c := range info.prefix[1:] {
+	for i, c := range info.prefix[1:] {
 		switch {
 		case c == 'X':
 			return false
+		// 値を取る文字で字面が尽きたなら、空の展開で値を失った旗が次の語を食う。
 		case strings.ContainsRune(ghAPIShortValue, c):
-			return true
+			return i+2 < len(info.prefix)
 		}
 	}
 	// 真偽値の文字だけで字面が尽きた。展開が X を足せる。
@@ -218,6 +219,12 @@ func isURL(text string) bool {
 	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
 }
 
+// 展開を含む語の字面の頭 (prefix) から、展開後に完全な URL になりうるか。
+func mayBeURL(prefix string) bool {
+	lower := strings.ToLower(prefix)
+	return isURL(lower) || strings.HasPrefix("http://", lower) || strings.HasPrefix("https://", lower)
+}
+
 func readGhAPIArgs(texts []string, infos []wordInfo) ghAPIArgs {
 	var out ghAPIArgs
 	// 値を取るオプションが次の語を飲み込む。その語が語分割を起こすなら、値の後ろに
@@ -244,15 +251,16 @@ func readGhAPIArgs(texts []string, infos []wordInfo) ghAPIArgs {
 	for i := 0; i < len(texts); i++ {
 		text, info := texts[i], infos[i]
 		if endOfOptions {
-			out.widens = out.widens || isURL(info.prefix)
+			out.widens = out.widens || isURL(text) || !info.literal && mayBeURL(info.prefix)
 			continue
 		}
 		if !info.literal {
+			out.widens = out.widens || widensGet(info.prefix)
 			if !optionSafe(info) {
 				out.unreadable = true
 				return out
 			}
-			out.widens = out.widens || widensGet(info.prefix)
+			out.widens = out.widens || !strings.HasPrefix(info.prefix, "-") && mayBeURL(info.prefix)
 			continue
 		}
 		if text == "--" {
@@ -318,7 +326,8 @@ func readGhAPIArgs(texts []string, infos []wordInfo) ghAPIArgs {
 
 // 字面の gh と、字面の api または読めない語が並んだ所を呼び出しの開始とする。
 // 各呼び出しは次の呼び出しの手前まで。後ろの呼び出しの -X GET を借りないため。
-// 判定が無ければ ""。
+// 読めない語の前の gh はオプションの値でもありうるので、そこで区切った読みと
+// 区切らない読みのどちらでも判定する。判定が無ければ ""。
 func ghAPIVerdict(texts []string, infos []wordInfo) verdict {
 	var starts []int
 	for i := 0; i+1 < len(texts); i++ {
@@ -328,22 +337,39 @@ func ghAPIVerdict(texts []string, infos []wordInfo) verdict {
 		}
 	}
 	for k, start := range starts {
-		end := len(texts)
-		if k+1 < len(starts) {
-			end = starts[k+1]
+		var ends []int
+		for _, s := range starts[k+1:] {
+			ends = append(ends, s)
+			if infos[s+1].literal {
+				break
+			}
 		}
-		if slices.ContainsFunc(infos[start:end], func(info wordInfo) bool { return info.unsure }) {
-			return "GH_API_METHOD"
+		if len(ends) == 0 || !infos[ends[len(ends)-1]+1].literal {
+			ends = append(ends, len(texts))
 		}
-		// 複数のメソッド指定では最後の指定が効くので、`-X GET … -X DELETE` は
-		// managed.rules の `gh api -X GET` に一致したまま DELETE を送る。
-		args := readGhAPIArgs(texts[start+2:end], infos[start+2:end])
-		switch {
-		case args.unreadable || len(args.methods) != 1:
-			return "GH_API_METHOD"
-		case args.methods[0] == "GET" && args.widens:
-			return "GH_API_GET"
+		for _, end := range ends {
+			if v := ghAPICallVerdict(texts[start+2:end], infos[start+2:end]); v != "" {
+				return v
+			}
 		}
+	}
+	return ""
+}
+
+func ghAPICallVerdict(texts []string, infos []wordInfo) verdict {
+	if slices.ContainsFunc(infos, func(info wordInfo) bool { return info.unsure }) {
+		return "GH_API_METHOD"
+	}
+	// 複数のメソッド指定では最後の指定が効くので、`-X GET … -X DELETE` は
+	// managed.rules の `gh api -X GET` に一致したまま DELETE を送る。
+	// Pi は GH_API_METHOD を飛ばすので、GET が外へ広がる判定を先に返す。
+	args := readGhAPIArgs(texts, infos)
+	isGet := func(m string) bool { return strings.EqualFold(m, "GET") }
+	switch {
+	case args.widens && slices.ContainsFunc(args.methods, isGet):
+		return "GH_API_GET"
+	case args.unreadable || len(args.methods) != 1:
+		return "GH_API_METHOD"
 	}
 	return ""
 }
