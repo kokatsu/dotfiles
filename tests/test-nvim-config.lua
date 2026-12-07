@@ -673,6 +673,68 @@ test('shebang detection matches the executable including env -S', function()
   end
 end)
 
+test('session autosave skips one-off edits such as git commit', function()
+  local stub
+  stub = setmetatable({}, {
+    __index = function()
+      return stub
+    end,
+    __call = function()
+      return stub
+    end,
+  })
+  local names = { 'surround', 'align', 'splitjoin', 'ai', 'snippets', 'sessions' }
+  local prev = {}
+  local writes = 0
+  for _, name in ipairs(names) do
+    prev[name] = package.loaded['mini.' .. name]
+    package.loaded['mini.' .. name] = stub
+  end
+  package.loaded['mini.sessions'] = {
+    setup = function() end,
+    write = function()
+      writes = writes + 1
+    end,
+  }
+  local file = vim.fn.tempname()
+  local ok, err = pcall(function()
+    local spec = dofile(vim.fn.getcwd() .. '/.config/nvim/lua/plugins/editor/mini.lua')
+    -- startup: the arglist when the plugin loads; later: an :args change before exit
+    local function leave(startup, later)
+      vim.cmd('silent! %argdelete')
+      if startup then
+        vim.cmd.args(startup)
+      end
+      spec.config()
+      vim.cmd('silent! %argdelete')
+      if later then
+        vim.cmd.args(later)
+      end
+      writes = 0
+      vim.api.nvim_exec_autocmds('VimLeavePre', { group = 'auto_save_session' })
+      return writes
+    end
+    local f = vim.fn.fnameescape(file)
+    assert(leave(f, f) == 0, 'overwrote the session for a file given on the command line')
+    assert(leave(f) == 0, 'saved after the startup file left the arglist')
+    assert(leave('. ' .. f) == 0, 'overwrote the session for mixed directory and file arguments')
+    vim.v.this_session = file .. '.session'
+    assert(leave(f) == 1, 'skipped saving a restored session')
+    vim.v.this_session = ''
+    assert(leave(nil) == 1, 'skipped saving a session started without arguments')
+    assert(leave('.') == 1, 'skipped saving a session started with a directory')
+    assert(leave('.', f) == 1, 'skipped saving after :args replaced the startup directory')
+  end)
+  vim.v.this_session = ''
+  vim.cmd('silent! %argdelete')
+  vim.cmd('silent! %bwipeout!')
+  pcall(vim.api.nvim_del_augroup_by_name, 'auto_save_session')
+  for _, name in ipairs(names) do
+    package.loaded['mini.' .. name] = prev[name]
+  end
+  assert(ok, err)
+end)
+
 test('dashboard restores the current cwd session and ignores legacy names', function()
   local dir, cwd = vim.fn.tempname(), vim.fn.getcwd()
   local a, b = dir .. '/a_b/c', dir .. '/a/b_c'

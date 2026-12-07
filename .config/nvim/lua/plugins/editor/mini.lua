@@ -69,9 +69,17 @@ return {
       file = '',
     })
 
+    -- ファイル引数付きの起動 (git commit の EDITOR など) は単発の編集なので、cwd のセッションを上書きしない。
+    -- 終了時の引数リストは :args で変わるため、起動時に判定する
+    local file_args = vim.iter(vim.fn.argv(-1, -1)):any(function(arg)
+      return vim.fn.isdirectory(arg) == 0
+    end)
     vim.api.nvim_create_autocmd('VimLeavePre', {
       group = vim.api.nvim_create_augroup('auto_save_session', { clear = true }),
       callback = function()
+        if file_args and vim.v.this_session == '' then
+          return
+        end
         local bufs = vim.fn.getbufinfo({ buflisted = 1 })
         if #bufs > 0 then
           require('mini.sessions').write(require('utils.session').name(), { force = true })
