@@ -3,36 +3,8 @@ set -euo pipefail
 
 input=$(cat)
 
-json_paths=$(
-  printf '%s' "$input" | jq -r '
-    if (.tool_input | type) == "object" then
-      [
-        .tool_input.file_path?,
-        .tool_input.path?,
-        .tool_input.file?,
-        .tool_input.files[]?,
-        .tool_input.edits[]?.file_path?,
-        .tool_input.edits[]?.path?
-      ]
-      | map(select(type == "string" and length > 0))
-      | .[]
-    else
-      empty
-    end
-  ' 2>/dev/null || true
-)
-
-command=$(
-  printf '%s' "$input" | jq -r '
-    if (.tool_input | type) == "string" then
-      .tool_input
-    elif (.tool_input | type) == "object" then
-      .tool_input.command? // .tool_input.patch? // .tool_input.input? // empty
-    else
-      empty
-    end
-  ' 2>/dev/null || true
-)
+json_paths=$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty' 2>/dev/null || true)
+command=$(printf '%s' "$input" | jq -r '.tool_input.command // empty' 2>/dev/null || true)
 
 patch_paths=$(
   printf '%s\n' "$command" | sed -n \
