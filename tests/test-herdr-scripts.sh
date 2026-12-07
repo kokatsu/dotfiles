@@ -352,14 +352,7 @@ cat >"$test_dir/bin/docker" <<'EOF'
 set -euo pipefail
 case "$*" in
 "ps -q --filter label=devcontainer.local_folder=$TEST_DIR/repo --filter label=devcontainer.config_file=$TEST_DIR/repo/.devcontainer/devcontainer.json")
-  [[ -n ${PICKER_TEST_LEGACY:-} ]] || printf 'dc1\ndc2\n'
-  ;;
-"ps --filter label=devcontainer.local_folder=$TEST_DIR/repo --format {{.ID}}\t{{.Label \"devcontainer.config_file\"}}")
-  if [[ $PICKER_TEST_LEGACY == other-first ]]; then
-    printf 'dc0\t/other/devcontainer.json\ndc1\t\n'
-  else
-    printf 'dc1\t\ndc0\t/other/devcontainer.json\n'
-  fi
+  printf 'dc1\ndc2\n'
   ;;
 "inspect dc1")
   case "${PICKER_TEST_MOUNTS:-}" in
@@ -462,12 +455,6 @@ printf '%s\n' "$container_claude_log" >"$container_ref/session"
 start_case <<<"$container_case"
 # マウントがなければ、どのパスもコンテナ内のパスとして出す
 PICKER_TEST_MOUNTS=none expect_copied "no mounts" 'a\.ts' "$cws/src/a.ts:12"
-# config_file ラベルのない古い形式のコンテナも探す。devcontainer exec と同じく先頭の候補だけを見て、
-# それが別の設定のコンテナ (dc0) なら後ろの候補は選ばない
-start_case <<<"$container_case"
-PICKER_TEST_LEGACY=1 expect_copied "legacy labels" 'a\.ts' "$repo/src/a.ts:12"
-start_case <<<"$container_case"
-PICKER_TEST_LEGACY=other-first expect_explained "pick: legacy labels behind another config" "devcontainer のコンテナが動いていません"
 start_case <<<"$container_case"
 PICKER_TEST_MOUNTS=fail expect_explained "pick: container inspect failure" "devcontainer のマウントを読めません"
 # dc-agent が SIGKILL で終わり、残ったトークンの PID が foreground にいなければホストのエージェントとして扱う

@@ -220,17 +220,10 @@ if [[ "$is_dc_agent" == true ]]; then
     | select(all(type == "string" and . != "")) | join("\u001f")') ||
     explain "devcontainer の設定を読めません"
   IFS=$'\x1f' read -r cwd config_file <<<"$config"
-  # devcontainer exec が --workspace-folder から推測するのと同じく、両方のラベルで探してから
-  # local_folder だけで先頭に見つかったコンテナが config_file ラベルのない古い形式なら使い、
   # 会話ログを読むコンテナとマウントを引くコンテナを 1 つの ID に揃える
   container=$(docker ps -q --filter "label=devcontainer.local_folder=$workspace" \
     --filter "label=devcontainer.config_file=$config_file") ||
     explain "devcontainer のコンテナを探せません"
-  if [[ -z "$container" ]]; then
-    container=$(docker ps --filter "label=devcontainer.local_folder=$workspace" \
-      --format '{{.ID}}\t{{.Label "devcontainer.config_file"}}' | awk -F'\t' 'NR == 1 && $2 == "" { print $1 }') ||
-      explain "devcontainer のコンテナを探せません"
-  fi
   container=${container%%$'\n'*}
   [[ -n "$container" ]] || explain "devcontainer のコンテナが動いていません"
   picker=(devcontainer exec --workspace-folder "$workspace" --container-id "$container"
