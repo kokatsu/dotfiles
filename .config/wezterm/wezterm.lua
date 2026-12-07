@@ -11,12 +11,6 @@ local config = wezterm.config_builder()
 config.check_for_updates = false
 config.warn_about_missing_glyphs = false
 config.audible_bell = 'Disabled'
-config.visual_bell = {
-  fade_in_duration_ms = 0,
-  fade_out_duration_ms = 0,
-}
-config.notification_handling = 'AlwaysShow'
-config.automatically_reload_config = true
 config.disable_default_key_bindings = true
 config.scrollback_lines = 10000
 -- PlemolJP を先頭に置くのは、ステータスバーのアイコンを 1 つのフォントから揃えて
@@ -36,9 +30,7 @@ config.tab_bar_at_bottom = true
 config.tab_max_width = 32
 config.use_dead_keys = false
 config.use_fancy_tab_bar = false
-config.use_ime = true
 config.window_decorations = 'RESIZE'
-config.hide_tab_bar_if_only_one_tab = false
 config.window_padding = { left = '1cell', right = '1cell', top = '0.5cell', bottom = 0 }
 
 -- https://stackoverflow.com/questions/78738575/how-to-maximize-wezterm-on-startup

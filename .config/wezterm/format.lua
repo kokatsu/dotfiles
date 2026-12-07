@@ -26,7 +26,6 @@ local process_icons = {
   ['docker'] = { icon = nf.md_docker, color = colors.palette.blue },
   ['docker-compose'] = { icon = nf.md_docker, color = colors.palette.blue },
   ['lazydocker'] = { icon = nf.md_docker, color = colors.palette.blue },
-  ['lzd'] = { icon = nf.md_docker, color = colors.palette.blue },
   ['kubectl'] = { icon = nf.md_kubernetes, color = colors.palette.blue },
   ['python'] = { icon = nf.dev_python, color = colors.palette.yellow },
   ['python3'] = { icon = nf.dev_python, color = colors.palette.yellow },
@@ -40,12 +39,9 @@ local process_icons = {
   ['go'] = { icon = nf.md_language_go, color = colors.palette.sky },
   ['git'] = { icon = nf.dev_git, color = colors.palette.peach },
   ['lazygit'] = { icon = nf.dev_git, color = colors.palette.peach },
-  ['lg'] = { icon = nf.dev_git, color = colors.palette.peach },
   ['git-graph'] = { icon = nf.dev_git, color = colors.palette.peach },
-  ['gg'] = { icon = nf.dev_git, color = colors.palette.peach },
   ['gh'] = { icon = nf.dev_github_badge, color = colors.palette.lavender },
   ['bat'] = { icon = nf.md_file_document, color = colors.palette.yellow },
-  ['bag'] = { icon = nf.md_file_document, color = colors.palette.yellow },
   ['eza'] = { icon = nf.md_folder, color = colors.palette.blue },
   ['fd'] = { icon = nf.md_file_search, color = colors.palette.mauve },
   ['make'] = { icon = nf.seti_makefile, color = colors.palette.peach },
@@ -450,7 +446,7 @@ M.apply = function()
     window:set_left_status(wezterm.format({}))
 
     -- ダブルプレス確認メッセージの表示/クリア
-    local g = wezterm.GLOBAL or {}
+    local g = wezterm.GLOBAL
     if g.status_message and g.status_expire then
       if os.time() >= g.status_expire then
         wezterm.GLOBAL.status_message = nil

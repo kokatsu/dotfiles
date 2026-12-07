@@ -3,9 +3,6 @@ local wezterm = require('wezterm') ---@type Wezterm
 local act = wezterm.action
 local platform = require('platform')
 
--- ダブルプレス確認用のグローバル状態
-wezterm.GLOBAL = wezterm.GLOBAL or {}
-
 local is_wsl_domain = platform.is_wsl_domain
 
 --- ダブルプレスで実行するアクションを作成
