@@ -11,7 +11,8 @@ package main
 // 語) が並んだ所とみなす。一覧にない wrapper が前に付いても見落とさない代わりに、
 // `echo gh api r` も拒否する。
 //
-// 値を取るオプションの表は gh-api モードと共有する。
+// 語の読み取りと引数の走査 (scanGhAPIArgs) は gh-api モードと共有し、判定だけを
+// 分ける。
 
 import (
 	"regexp"
@@ -21,6 +22,9 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
+// gh api の短オプションで値を取る文字。取り違えると束の解釈が壊れる。真偽値を
+// 入れると `-iF a=b` の F が i に食われて POST が素通りするので、`gh api --help` が
+// 値を取ると書いている文字だけを入れる。
 const ghAPIShortValue = "FHXqpft"
 
 var ghAPILongValue = map[string]bool{
@@ -30,9 +34,14 @@ var ghAPILongValue = map[string]bool{
 
 // 語の文字列 (wordText) だけでは分からない、展開についての情報。
 type wordInfo struct {
-	literal    bool   // 展開を含まない
-	splittable bool   // 語分割で別の語を増やしうる
-	prefix     string // 最初の展開より前の字面 (wordText と同じ読み方)
+	literal    bool   // 展開もグロブも含まない
+	splittable bool   // 語分割かグロブで別の語を増やしうる
+	prefix     string // 最初の展開かグロブより前の、bash が渡す字面
+	// グロブを字面とみなした読み。text は展開を含まなければ bash が渡す字面で、
+	// 含めば nil。
+	text       *string
+	textPrefix string
+	splits     bool
 	// env -S が展開を含む文字列を分割して作った語。字面として並べて呼び出しを
 	// 見つけるが、値は信用しない。
 	unsure bool
@@ -41,30 +50,40 @@ type wordInfo struct {
 
 func readWordInfo(word *syntax.Word) wordInfo {
 	info := wordInfo{literal: true}
-	known := true
-	add := func(text string) {
+	known, expanded := true, false
+	add := func(s string) {
 		if known {
-			info.prefix += text
+			info.prefix += s
+		}
+		if !expanded {
+			info.textPrefix += s
 		}
 	}
-	unknown := func() {
-		info.literal = false
-		known = false
+	expand := func(splits bool) {
+		info.literal, known, expanded = false, false, true
+		info.splits = info.splits || splits
+		info.splittable = info.splittable || splits
 	}
+	unquoted := func(s string) string { return unescape(s, func(byte) bool { return true }) }
 	for _, part := range word.Parts {
 		switch part := part.(type) {
 		case *syntax.Lit:
+			value := unquoted(part.Value)
 			// 引用の外の glob とブレース展開は、ファイル名や複数の語に置き換わる。
 			if at := expansionAt(part.Value); at >= 0 {
-				add(unescape(part.Value[:at], func(byte) bool { return true }))
-				info.splittable = true
-				unknown()
+				if known {
+					info.prefix += unquoted(part.Value[:at])
+				}
+				if !expanded {
+					info.textPrefix += value
+				}
+				info.literal, known, info.splittable = false, false, true
 				continue
 			}
-			add(unescape(part.Value, func(byte) bool { return true }))
+			add(value)
 		case *syntax.SglQuoted:
 			if part.Dollar {
-				unknown()
+				expand(false)
 			} else {
 				add(part.Value)
 			}
@@ -75,27 +94,24 @@ func readWordInfo(word *syntax.Word) wordInfo {
 					add(unescape(inner.Value, func(c byte) bool { return strings.IndexByte("$`\"\\", c) >= 0 }))
 				case *syntax.ParamExp:
 					// "$@" と添字つきは引用の中でも複数語に増える。
-					if inner.Param != nil && (inner.Param.Value == "@" || inner.Param.Value == "*") || inner.Index != nil {
-						info.splittable = true
-					}
-					unknown()
+					expand(inner.Param != nil && (inner.Param.Value == "@" || inner.Param.Value == "*") || inner.Index != nil)
 				case *syntax.CmdSubst:
 					info.subst = true
-					info.splittable = true
-					unknown()
+					expand(true)
 				default:
-					info.splittable = true
-					unknown()
+					expand(true)
 				}
 			}
 		case *syntax.CmdSubst, *syntax.ProcSubst:
 			info.subst = true
-			info.splittable = true
-			unknown()
+			expand(true)
 		default:
-			info.splittable = true
-			unknown()
+			expand(true)
 		}
+	}
+	if !expanded {
+		text := info.textPrefix
+		info.text = &text
 	}
 	return info
 }
@@ -130,7 +146,9 @@ func readWordInfos(words []*syntax.Word) []wordInfo {
 
 // alignScripts と同じく、ラッパーを剥がした後の引数を元の語の末尾と揃えて
 // 情報を引き継ぐ。stripWrappers は先頭を commandName で書き換えるので、その語は
-// commandName を通して比べる。env -S の分割で作られた語は元の語と一致しない。
+// commandName を通して比べ、字面だけを剥がした後のものにする。basename が偶然
+// 重なった別の語 (`env -C /d/view -S 'gh repo view'`) もここで一致するため。
+// env -S の分割で作られた語は元の語と一致しない。
 // それらは字面として扱い、元の語に展開があるか、自身が $ を含むなら unsure にする。
 // env -S は自分でも ${VAR} を展開するため。
 func alignInfos(words []string, infos []wordInfo, rest []string) []wordInfo {
@@ -142,44 +160,167 @@ func alignInfos(words []string, infos []wordInfo, rest []string) []wordInfo {
 	for i, arg := range rest {
 		if k := len(words) - len(rest) + i; k >= 0 && (words[k] == arg || commandName(words[k]) == arg) {
 			out[i] = infos[k]
+			if words[k] != arg && out[i].text != nil {
+				out[i].text = &arg
+			}
 			continue
 		}
 		out[i] = wordInfo{
 			literal: true,
 			prefix:  arg,
+			text:    &arg,
 			unsure:  !allLiteral || strings.Contains(arg, "$"),
 		}
 	}
 	return out
 }
 
-// 展開を含む語が、-- より前でオプションとしてメソッドを持ち込めないなら true。
-func optionSafe(info wordInfo) bool {
-	switch {
-	case info.splittable || info.prefix == "":
-		return false
-	case !strings.HasPrefix(info.prefix, "-"):
-		return true
-	case strings.HasPrefix(info.prefix, "--"):
-		// 名前まで読めていて、メソッド以外の値を取るなら、展開はその値にしかならない。
-		name, _, named := strings.Cut(info.prefix[2:], "=")
-		return named && name != "method" && ghAPILongValue[name]
-	}
-	for i, c := range info.prefix[1:] {
-		switch {
-		case c == 'X':
-			return false
-		// 値を取る文字で字面が尽きたなら、空の展開で値を失った旗が次の語を食う。
-		case strings.ContainsRune(ghAPIShortValue, c):
-			return i+2 < len(info.prefix)
-		}
-	}
-	// 真偽値の文字だけで字面が尽きた。展開が X を足せる。
-	return false
+// gh api の後ろの語を、走査のために読んだもの。
+type ghAPIWord struct {
+	literal    *string // 字面として読めるならその文字列
+	prefix     string
+	splittable bool
 }
 
-func methodReadable(text string, info wordInfo) bool {
-	return info.literal && text != ""
+// gh-api モードの読み。グロブは字面のまま読み、allow だけを ghAPIHasGlob が断る。
+func (info wordInfo) loose() ghAPIWord {
+	return ghAPIWord{info.text, info.textPrefix, info.splits}
+}
+
+// codex と Pi の読み。グロブと、env -S が作った値の分からない語を字面として読まない。
+func (info wordInfo) strict() ghAPIWord {
+	word := ghAPIWord{prefix: info.prefix, splittable: info.splittable}
+	if info.literal && !info.unsure {
+		word.literal = info.text
+	}
+	return word
+}
+
+func strictWords(infos []wordInfo) []ghAPIWord {
+	out := make([]ghAPIWord, len(infos))
+	for i, info := range infos {
+		out[i] = info.strict()
+	}
+	return out
+}
+
+// オプションの語か、展開を含む語の字面の頭を、pflag と同じく読んだもの。
+type ghAPIOption struct {
+	long bool
+	// 長いオプションの名前。束ねた短いオプションでは、最初の値を取る文字で、
+	// 無ければ空。
+	name  string
+	flags string // 束ねた短いオプションで、name より前の文字
+	value string // = の後ろか、値を取る文字の後ろの字面
+	glued bool   // 値が同じ語に付いている
+}
+
+func parseGhAPIOption(text string) ghAPIOption {
+	if strings.HasPrefix(text, "--") {
+		name, value, glued := strings.Cut(text[2:], "=")
+		return ghAPIOption{long: true, name: name, value: value, glued: glued}
+	}
+	cluster := text[1:]
+	for i, c := range cluster {
+		if strings.ContainsRune(ghAPIShortValue, c) {
+			rest := cluster[i+1:]
+			return ghAPIOption{name: string(c), flags: cluster[:i], value: rest, glued: rest != ""}
+		}
+	}
+	return ghAPIOption{flags: cluster}
+}
+
+// name が 1 文字なら短いオプションの文字、それ以外なら長いオプションの名前と比べる。
+func (opt ghAPIOption) is(name string) bool {
+	return opt.name == name && opt.long == (len(name) > 1)
+}
+
+func (opt ghAPIOption) takesValue() bool {
+	if opt.long {
+		return ghAPILongValue[opt.name]
+	}
+	return opt.name != ""
+}
+
+type ghAPIArgKind int
+
+const (
+	ghAPIEndpoint ghAPIArgKind = iota
+	ghAPIExpansion
+	ghAPIOptionArg
+)
+
+// gh api の後ろの語を、判定せずに分けた 1 項目。-- の後ろの語はすべてエンドポイント。
+type ghAPIArg struct {
+	kind ghAPIArgKind
+	word ghAPIWord
+	// オプションの語か、- で始まる展開の語の字面の頭を読んだもの。
+	opt ghAPIOption
+	// 値を同じ語に持たないオプションが、値として食った次の語。末尾なら nil。
+	next *ghAPIWord
+}
+
+// 次の語の値。同じ語に付いた値が先。読めなければ nil。
+func (arg ghAPIArg) value() *string {
+	if arg.opt.glued {
+		return &arg.opt.value
+	}
+	if arg.next != nil {
+		return arg.next.literal
+	}
+	return nil
+}
+
+// 値として食った語が語分割を起こすなら、値の後ろにオプションを残せる。
+// `-H $H` は H="x -X DELETE" なら 3 語に増える。
+func (arg ghAPIArg) eatsValue() bool {
+	return arg.next == nil || !arg.next.splittable
+}
+
+func (arg ghAPIArg) isFlag() bool {
+	return strings.HasPrefix(arg.word.prefix, "-")
+}
+
+// 語順のまま返す。モードごとの判定は先頭から畳み、それぞれの所で打ち切る。
+func scanGhAPIArgs(words []ghAPIWord) []ghAPIArg {
+	var out []ghAPIArg
+	endOfOptions := false
+	for i := 0; i < len(words); i++ {
+		word := words[i]
+		arg := ghAPIArg{word: word}
+		switch {
+		case endOfOptions:
+		case word.literal == nil:
+			arg.kind = ghAPIExpansion
+			if arg.isFlag() {
+				arg.opt = parseGhAPIOption(word.prefix)
+			}
+		case *word.literal == "--":
+			endOfOptions = true
+			continue
+		case strings.HasPrefix(*word.literal, "-") && *word.literal != "-":
+			arg.kind = ghAPIOptionArg
+			arg.opt = parseGhAPIOption(*word.literal)
+			if arg.opt.takesValue() && !arg.opt.glued && i+1 < len(words) {
+				i++
+				arg.next = &words[i]
+			}
+		}
+		out = append(out, arg)
+	}
+	return out
+}
+
+// エンドポイントが github.com の外を指しうるか。
+func (arg ghAPIArg) mayLeave() bool {
+	if arg.word.literal != nil {
+		return isURL(*arg.word.literal)
+	}
+	return mayBeURL(arg.word.prefix)
+}
+
+func isGet(verb *string) bool {
+	return verb != nil && strings.EqualFold(*verb, "GET")
 }
 
 // gh api の後ろの語から読んだ指定。
@@ -192,26 +333,31 @@ type ghAPIArgs struct {
 	widens bool
 }
 
-// 展開を含む語では、展開より前の字面 (prefix) で同じことを見る。
-func widensGet(text string) bool {
-	if isURL(text) {
+// 展開を含む語が、-- より前でオプションとしてメソッドを持ち込めないなら true。
+func optionSafe(arg ghAPIArg) bool {
+	opt := arg.opt
+	switch {
+	case arg.word.splittable || arg.word.prefix == "":
+		return false
+	case !arg.isFlag():
 		return true
+	// 名前まで読めていて、メソッド以外の値を取るなら、展開はその値にしかならない。
+	case opt.long:
+		return opt.glued && !opt.is("method") && ghAPILongValue[opt.name]
+	// 真偽値の文字だけで字面が尽きたなら、展開が X を足せる。値を取る文字で
+	// 尽きたなら、空の展開で値を失った旗が次の語を食う。
+	default:
+		return opt.name != "" && !opt.is("X") && opt.glued
 	}
-	if strings.HasPrefix(text, "--") {
-		name, _, _ := strings.Cut(text[2:], "=")
-		return name == "input" || name == "field" || name == "hostname"
+}
+
+// 展開を含む語では、展開より前の字面で同じことを見る。
+func widensGet(arg ghAPIArg) bool {
+	switch {
+	case !arg.isFlag():
+		return isURL(arg.word.prefix)
 	}
-	if strings.HasPrefix(text, "-") {
-		for _, c := range text[1:] {
-			if c == 'F' {
-				return true
-			}
-			if strings.ContainsRune(ghAPIShortValue, c) {
-				return false
-			}
-		}
-	}
-	return false
+	return arg.opt.is("input") || arg.opt.is("field") || arg.opt.is("hostname") || arg.opt.is("F")
 }
 
 func isURL(text string) bool {
@@ -225,18 +371,8 @@ func mayBeURL(prefix string) bool {
 	return isURL(lower) || strings.HasPrefix("http://", lower) || strings.HasPrefix("https://", lower)
 }
 
-func readGhAPIArgs(texts []string, infos []wordInfo) ghAPIArgs {
+func readGhAPIArgs(words []ghAPIWord) ghAPIArgs {
 	var out ghAPIArgs
-	// 値を取るオプションが次の語を飲み込む。その語が語分割を起こすなら、値の後ろに
-	// オプションを残せる。
-	eats := func(i int) bool { return i+1 >= len(texts) || !infos[i+1].splittable }
-	// 次の語を値として読む。読めなければ nil。
-	value := func(i int) *string {
-		if i+1 < len(texts) && methodReadable(texts[i+1], infos[i+1]) {
-			return &texts[i+1]
-		}
-		return nil
-	}
 	method := func(v *string) {
 		if v == nil || *v == "" {
 			out.unreadable = true
@@ -244,81 +380,30 @@ func readGhAPIArgs(texts []string, infos []wordInfo) ghAPIArgs {
 		}
 		out.methods = append(out.methods, *v)
 	}
-	host := func(v *string) {
-		out.widens = out.widens || v == nil || *v != "github.com"
-	}
-	endOfOptions := false
-	for i := 0; i < len(texts); i++ {
-		text, info := texts[i], infos[i]
-		if endOfOptions {
-			out.widens = out.widens || isURL(text) || !info.literal && mayBeURL(info.prefix)
-			continue
-		}
-		if !info.literal {
-			out.widens = out.widens || widensGet(info.prefix)
-			if !optionSafe(info) {
+	for _, arg := range scanGhAPIArgs(words) {
+		opt := arg.opt
+		switch arg.kind {
+		case ghAPIEndpoint:
+			out.widens = out.widens || arg.mayLeave()
+		case ghAPIExpansion:
+			out.widens = out.widens || widensGet(arg)
+			if !optionSafe(arg) {
 				out.unreadable = true
 				return out
 			}
-			out.widens = out.widens || !strings.HasPrefix(info.prefix, "-") && mayBeURL(info.prefix)
-			continue
-		}
-		if text == "--" {
-			endOfOptions = true
-			continue
-		}
-		if !strings.HasPrefix(text, "-") || text == "-" {
-			out.widens = out.widens || isURL(text)
-			continue
-		}
-
-		if strings.HasPrefix(text, "--") {
-			name, v, glued := strings.Cut(text[2:], "=")
-			out.widens = out.widens || name == "input" || name == "field"
+			out.widens = out.widens || !arg.isFlag() && mayBeURL(arg.word.prefix)
+		case ghAPIOptionArg:
+			out.widens = out.widens || opt.is("input") || opt.is("field") || opt.is("F")
 			switch {
-			case glued && name == "method":
-				method(&v)
-			case glued && name == "hostname":
-				host(&v)
-			case ghAPILongValue[name] && !glued:
-				switch name {
-				case "method":
-					method(value(i))
-				case "hostname":
-					host(value(i))
-				default:
-					if !eats(i) {
-						out.unreadable = true
-						return out
-					}
-				}
-				i++
-			}
-			continue
-		}
-
-		cluster := text[1:]
-		for j := 0; j < len(cluster); j++ {
-			c := cluster[j]
-			if !strings.ContainsRune(ghAPIShortValue, rune(c)) {
-				continue
-			}
-			out.widens = out.widens || c == 'F'
-			if j+1 < len(cluster) {
-				if c == 'X' {
-					v := cluster[j+1:]
-					method(&v)
-				}
-				break
-			}
-			if c == 'X' {
-				method(value(i))
-			} else if !eats(i) {
+			case opt.is("method"), opt.is("X"):
+				method(arg.value())
+			case opt.is("hostname"):
+				host := arg.value()
+				out.widens = out.widens || host == nil || *host != "github.com"
+			case opt.takesValue() && !opt.glued && !arg.eatsValue():
 				out.unreadable = true
 				return out
 			}
-			i++
-			break
 		}
 	}
 	return out
@@ -348,7 +433,7 @@ func ghAPIVerdict(texts []string, infos []wordInfo) verdict {
 			ends = append(ends, len(texts))
 		}
 		for _, end := range ends {
-			if v := ghAPICallVerdict(texts[start+2:end], infos[start+2:end]); v != "" {
+			if v := ghAPICallVerdict(infos[start+2 : end]); v != "" {
 				return v
 			}
 		}
@@ -356,14 +441,14 @@ func ghAPIVerdict(texts []string, infos []wordInfo) verdict {
 	return ""
 }
 
-func ghAPICallVerdict(texts []string, infos []wordInfo) verdict {
+func ghAPICallVerdict(infos []wordInfo) verdict {
 	if slices.ContainsFunc(infos, func(info wordInfo) bool { return info.unsure }) {
 		return "GH_API_METHOD"
 	}
 	// 複数のメソッド指定では最後の指定が効くので、`-X GET … -X DELETE` は
 	// managed.rules の `gh api -X GET` に一致したまま DELETE を送る。
 	// Pi は GH_API_METHOD を飛ばすので、GET が外へ広がる判定を先に返す。
-	args := readGhAPIArgs(texts, infos)
+	args := readGhAPIArgs(strictWords(infos))
 	isGet := func(m string) bool { return strings.EqualFold(m, "GET") }
 	switch {
 	case args.widens && slices.ContainsFunc(args.methods, isGet):

@@ -208,6 +208,7 @@ func TestPiGhHiddenSubcommand(t *testing.T) {
 		"gh workflow list",
 		"gh config list",
 		"gh repo view",
+		"env -C /tmp/view -S 'gh repo view --json name'",
 		"git fetch",
 		"git status",
 		"git diff --cached",

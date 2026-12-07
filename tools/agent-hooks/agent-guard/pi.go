@@ -182,25 +182,14 @@ var ghGroups = map[string]map[string]string{
 	},
 }
 
-func ghWords(texts []string, infos []wordInfo) []ghAPIWord {
-	out := make([]ghAPIWord, len(texts))
-	for i, text := range texts {
-		if infos[i].literal && !infos[i].unsure {
-			out[i].literal = &text
-		}
-		out[i].splittable = infos[i].splittable
-	}
-	return out
-}
-
-func piGhVerdicts(words, scripts []string, infos []wordInfo) []verdict {
+func piGhVerdicts(words []string, infos []wordInfo) []verdict {
 	var out []verdict
 	for i := 0; i+1 < len(words); i++ {
 		if !infos[i].literal || commandName(words[i]) != "gh" ||
 			!infos[i+1].literal || !strings.HasPrefix(words[i+1], "-") {
 			continue
 		}
-		if sub, ok := ghSubcommandAfterFlags(ghWords(scripts[i+1:], infos[i+1:])); !ok || sub == "api" {
+		if sub, ok := ghSubcommandAfterFlags(strictWords(infos[i+1:])); !ok || sub == "api" {
 			out = append(out, "GH_FLAGS_API")
 			break
 		}
@@ -215,7 +204,7 @@ func piGhVerdicts(words, scripts []string, infos []wordInfo) []verdict {
 	if xargs {
 		return append(out, "GH_SUBCOMMAND")
 	}
-	rest := ghWords(alignScripts(words, scripts, args)[1:], alignInfos(words, infos, args)[1:])
+	rest := strictWords(alignInfos(words, infos, args)[1:])
 	path := ""
 	for children, isGroup := ghGroups[path]; isGroup; children, isGroup = ghGroups[path] {
 		i, ok := ghSubcommandIndex(rest)
