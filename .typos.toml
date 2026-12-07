@@ -12,4 +12,4 @@ ratatui = "ratatui" # ratatui / ratatui-image (Rust TUI クレート名)
 
 [files]
 ignore-hidden = false
-extend-exclude = [".git/", "*.png", "*.webp"]
+extend-exclude = [".git/"]
