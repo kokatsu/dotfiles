@@ -17,30 +17,39 @@ if (($#)); then shift; fi
 }
 
 # follows の別名 (値が配列) と rev 固定のインプットは nix flake update でも動かないので除く
-jq -r --args '.nodes as $n | $n[.root].inputs
+inputs=$(jq -r --args '.nodes as $n | $n[.root].inputs
   | ($ARGS.positional - keys) as $unknown
   | if ($unknown | length) > 0 then error("unknown input: " + ($unknown | join(", "))) else . end
   | to_entries[] | select(($ARGS.positional | length) == 0 or (.key | IN($ARGS.positional[])))
   | select(.value | type == "string") | $n[.value] as $v
   | select($v.original.type == "github" and $v.original.rev == null)
-  | [.key, $v.original.owner + "/" + $v.original.repo, ($v.original.ref // "HEAD"), $v.locked.rev] | @tsv' -- "$@" <"$lock" |
-  while IFS=$'\t' read -r name repo ref rev; do
-    if [[ $ref == HEAD ]]; then
-      refs=(HEAD)
-    else
-      refs=("refs/heads/$ref" "refs/tags/$ref" "refs/tags/$ref^{}")
-    fi
-    # ls-remote のパターンは末尾一致で foo/main なども拾うため、完全一致で絞る。
-    # 注釈付きタグは ^{} 行が実コミットを指し、出力順で最後に来る
-    remote=$(git ls-remote "https://github.com/$repo" "${refs[@]}" |
-      awk -v r="$ref" '$2 == r || $2 == "refs/heads/" r || $2 == "refs/tags/" r || $2 == "refs/tags/" r "^{}"' |
-      tail -1 | cut -f1)
-    if [[ -z $remote ]]; then
-      status="?"
-    elif [[ $remote == "$rev" ]]; then
-      status="ok"
-    else
-      status="NEW ${remote:0:7}  https://github.com/$repo/compare/${rev:0:12}...${remote:0:12}"
-    fi
-    printf '%-24s %-24s %s -> %s\n' "$name" "$ref" "${rev:0:7}" "$status"
-  done
+  | [.key, $v.original.owner + "/" + $v.original.repo, ($v.original.ref // "HEAD"), $v.locked.rev] | @tsv' -- "$@" <"$lock")
+
+failed=0
+while IFS=$'\t' read -r name repo ref rev; do
+  [[ -n $name ]] || continue
+  if [[ $ref == HEAD ]]; then
+    refs=(HEAD)
+  else
+    refs=("refs/heads/$ref" "refs/tags/$ref" "refs/tags/$ref^{}")
+  fi
+  # 消えたリポジトリには GitHub が認証を求めるので、端末でユーザー名を聞かせない
+  if ! listing=$(GIT_TERMINAL_PROMPT=0 git ls-remote "https://github.com/$repo" "${refs[@]}" </dev/null 2>&1); then
+    failed=1
+    printf '%-24s %-24s %s -> ERROR %s\n' "$name" "$ref" "${rev:0:7}" "$(tail -1 <<<"$listing")"
+    continue
+  fi
+  # ls-remote のパターンは末尾一致で foo/main なども拾うため、完全一致で絞る。
+  # 注釈付きタグは ^{} 行が実コミットを指し、出力順で最後に来る
+  remote=$(awk -v r="$ref" '$2 == r || $2 == "refs/heads/" r || $2 == "refs/tags/" r || $2 == "refs/tags/" r "^{}"' <<<"$listing" |
+    tail -1 | cut -f1)
+  if [[ -z $remote ]]; then
+    status="?"
+  elif [[ $remote == "$rev" ]]; then
+    status="ok"
+  else
+    status="NEW ${remote:0:7}  https://github.com/$repo/compare/${rev:0:12}...${remote:0:12}"
+  fi
+  printf '%-24s %-24s %s -> %s\n' "$name" "$ref" "${rev:0:7}" "$status"
+done <<<"$inputs"
+exit "$failed"
