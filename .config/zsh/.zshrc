@@ -146,10 +146,8 @@ zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-mise-*.sh(Nom[1]));
 export HISTFILE="$ZDOTDIR/.zsh_history"
 export HISTSIZE=50000
 export SAVEHIST=50000
-setopt hist_ignore_space
 setopt hist_ignore_all_dups
 setopt hist_reduce_blanks
-setopt share_history
 # 履歴に実行時刻と所要時間を記録する (fc -li で参照可能)
 setopt extended_history
 setopt hist_save_no_dups
@@ -162,9 +160,6 @@ setopt no_beep
 
 . $ZDOTDIR/functions.zsh
 
-# GEM_HOME (hm-session-vars.sh の PATH 設定が WezTerm WSL ドメインで反映されない問題の回避)
-[[ -d "$XDG_DATA_HOME/gem/bin" ]] && [[ ":$PATH:" != *":$XDG_DATA_HOME/gem/bin:"* ]] && export PATH="$XDG_DATA_HOME/gem/bin:$PATH"
-
 # ------------------------------------------------------------------------------
 # Carapace (https://github.com/carapace-sh/carapace-bin)
 # ------------------------------------------------------------------------------
@@ -173,12 +168,6 @@ setopt no_beep
 # zsh-defer キュー末尾に追加。CARAPACE_BRIDGES は補完実行時に参照されるので export
 export CARAPACE_BRIDGES="zsh,bash"
 zsh-defer -a +1 +2 -c '_evalcache carapace _carapace zsh'
-
-# ------------------------------------------------------------------------------
-# Cargo (https://github.com/rust-lang/cargo)
-# ------------------------------------------------------------------------------
-
-[[ -d "$XDG_DATA_HOME/cargo/bin" ]] && [[ ":$PATH:" != *":$XDG_DATA_HOME/cargo/bin:"* ]] && export PATH="$XDG_DATA_HOME/cargo/bin:$PATH"
 
 # ------------------------------------------------------------------------------
 # Claude Code (https://docs.anthropic.com/ja/docs/claude-code/overview)
