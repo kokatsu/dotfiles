@@ -11,11 +11,7 @@ local ruby_lsp_config = {
       config and config.root_dir and { cwd = config.cmd_cwd or config.root_dir }
     )
   end,
-  root_markers = { 'Gemfile', '.git' },
   init_options = {
-    -- フォーマッタ設定 ('auto', 'rubocop', 'standard', 'syntax_tree')
-    formatter = 'auto',
-
     linters = { 'rubocop' },
 
     experimentalFeaturesEnabled = true,
@@ -53,12 +49,6 @@ local ruby_lsp_config = {
       },
     },
   },
-
-  -- root_dir が異なるサブプロジェクトには別クライアントを起動
-  reuse_client = function(client, config)
-    config.cmd_cwd = config.root_dir
-    return client.name == config.name and client.config.root_dir == config.root_dir
-  end,
 
   on_attach = function(client, bufnr)
     if client:supports_method('textDocument/codeLens', bufnr) then

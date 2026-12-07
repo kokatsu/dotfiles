@@ -1,14 +1,14 @@
 -- メモ作成: <leader>m は Snacks の Bookmarks が使用中のため <leader>M に置く
 -- local メモは <leader>ML だと <leader>M と timeoutlen 待ちで衝突するため <leader>L に分離
 vim.keymap.set('n', '<leader>M', function()
-  require('utils.memo').open()
+  require('utils.note').open('memo')
 end, { desc = 'Create timestamped memo' })
 vim.keymap.set('n', '<leader>L', function()
-  require('utils.memo').open({ local_memo = true })
+  require('utils.note').open('memo', { '--local' })
 end, { desc = 'Create timestamped local memo' })
 
 vim.keymap.set('n', '<leader>D', function()
-  require('utils.daily').open()
+  require('utils.note').open('daily')
 end, { desc = 'Open today diary' })
 
 -- 現在の visual 選択の行範囲 (昇順) を返し、visual モードを抜ける

@@ -19,13 +19,6 @@ return {
       { 's', group = 'surround' },
       { '<leader>F', group = 'fff' },
       { 'g', group = 'goto' },
-      -- mini.surround descriptions
-      { 'sa', desc = 'Add surrounding', mode = { 'n', 'x' } },
-      { 'sd', desc = 'Delete surrounding' },
-      { 'sr', desc = 'Replace surrounding' },
-      { 'sf', desc = 'Find right surrounding' },
-      { 'sF', desc = 'Find left surrounding' },
-      { 'sh', desc = 'Highlight surrounding' },
     },
   },
   keys = {

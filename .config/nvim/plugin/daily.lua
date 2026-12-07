@@ -1,9 +1,9 @@
 -- 日記コマンド。実体は bin/daily で、ここは引数を日数オフセットに変換して渡すだけ
--- (utils.daily は呼び出し時に require する。tests/test-nvim-config.lua が
+-- (utils.note は呼び出し時に require する。tests/test-nvim-config.lua が
 -- --clean で plugin/ だけを読み込むため、トップレベルで lua/ を参照しない)
 
 local function open(offset)
-  require('utils.daily').open(offset)
+  require('utils.note').open('daily', offset ~= 0 and { '--offset', tostring(offset) } or nil)
 end
 
 --- 'today' / 'tomorrow' / 'yesterday' / 整数 (例: -2, +3) を日数に変換する
