@@ -172,11 +172,9 @@ in {
         # ルート (CVE-2026-111943 の emSign など) が残る。OS のストアだけを使わせる
         DENO_TLS_CA_STORE = "system";
         CLAUDE_CODE_CERT_STORE = "system";
-        # Catppuccin 対応の自前設定が参照する共通の flavor / accent。
+        # Catppuccin 対応の自前設定が参照する共通の flavor。
         CATPPUCCIN_FLAVOR = config.catppuccin.flavor;
-        CATPPUCCIN_ACCENT = config.catppuccin.accent;
         CC_STATUSLINE_THEME = "catppuccin-${config.catppuccin.flavor}";
-        CATPPUCCIN_NVIM_LIGHT_FLAVOR = "latte";
         APPEARANCE =
           if config.catppuccin.flavor == "latte"
           then "light"

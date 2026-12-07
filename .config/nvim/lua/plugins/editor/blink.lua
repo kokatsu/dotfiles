@@ -23,12 +23,7 @@ return {
       ['<CR>'] = { 'fallback' },
     },
 
-    appearance = {
-      nerd_font_variant = 'mono',
-    },
-
     completion = {
-      menu = { auto_show = true },
       documentation = { auto_show = true, auto_show_delay_ms = 200 },
     },
 
@@ -51,5 +46,4 @@ return {
 
     snippets = { preset = 'mini_snippets' },
   },
-  opts_extend = { 'sources.default' },
 }

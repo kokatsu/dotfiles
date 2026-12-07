@@ -6,7 +6,7 @@
 --   <leader>l*   : language extras (per-ft, defined in plugin specs)
 
 -- Navigation
-vim.keymap.set('n', 'gh', vim.lsp.buf.hover, { desc = 'LSP Hover', noremap = true, silent = true })
+vim.keymap.set('n', 'gh', vim.lsp.buf.hover, { desc = 'LSP Hover', silent = true })
 vim.keymap.set('n', 'gd', vim.lsp.buf.definition, { desc = 'Go to definition' })
 vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, { desc = 'Go to declaration' })
 
@@ -31,7 +31,6 @@ vim.keymap.set('n', '<leader>cs', vim.lsp.buf.document_symbol, { desc = 'Documen
 vim.keymap.set('n', '<leader>cS', vim.lsp.buf.workspace_symbol, { desc = 'Workspace symbols' })
 vim.keymap.set('n', '<leader>cd', vim.diagnostic.open_float, {
   desc = 'Diagnostic float',
-  noremap = true,
   silent = true,
 })
 vim.keymap.set('n', '<leader>ch', function()

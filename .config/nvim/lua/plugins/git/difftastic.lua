@@ -14,13 +14,8 @@ return {
     { '<leader>gq', '<cmd>DifftClose<cr>', desc = 'Close Diff' },
   },
   opts = {
-    -- difftastic は Nix で管理しているので自動ダウンロードは不要
-    download = false,
     vcs = 'git',
-    highlight_mode = 'treesitter',
     snacks_picker = { enabled = true },
   },
-  config = function(_, opts)
-    require('difftastic-nvim').setup(opts)
-  end,
+  main = 'difftastic-nvim',
 }

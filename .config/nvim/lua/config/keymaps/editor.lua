@@ -14,17 +14,14 @@ vim.keymap.set('i', '<ESC>', function()
   end
 end, {
   desc = 'Save file and exit insert mode',
-  noremap = true,
   silent = true,
 })
 
 vim.keymap.set('n', '<C-k>', "\"=strftime('%Y-%m-%d %H:%M:%S')<CR>p", {
   desc = 'Insert current date and time',
-  noremap = true,
 })
 vim.keymap.set('i', '<C-k>', "<C-r>=strftime('%Y-%m-%d %H:%M:%S')<CR>", {
   desc = 'Insert current date and time',
-  noremap = true,
 })
 
 -- Treesitter ベースの関数/クラス間移動 (nvim-treesitter-textobjects の move モジュール)

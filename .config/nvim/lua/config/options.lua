@@ -7,9 +7,6 @@ vim.o.fillchars = 'vert:│,fold: ,eob: '
 vim.o.winbar = '%=%m %f'
 
 vim.opt.mouse = 'a'
--- クリップボードはyank時のみ同期（autocmds.luaで制御）
-vim.opt.clipboard = ''
-
 -- WSL2環境ではxselを使用。WSLgがXクリップボードとWindowsクリップボードを
 -- 双方向同期するため、win32yank.exeを経由しなくてもWindows側と共有できる。
 -- win32yank.exeはWindowsプロセスの起動コスト(実測462ms)がyank/paste毎にかかり、

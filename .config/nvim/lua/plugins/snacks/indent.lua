@@ -13,7 +13,6 @@ M.opts = {
       and vim.bo[buf].buftype == ''
   end,
   indent = {
-    enabled = true,
     hl = {
       'SnacksIndent1',
       'SnacksIndent2',
@@ -36,7 +35,6 @@ M.opts = {
   },
   --- @type snacks.indent.Scope.Config
   scope = {
-    enabled = true,
     underline = true,
   },
 }

@@ -2,7 +2,6 @@
 
 local palette = require('utils.palette')
 local flavour = palette.flavor()
-local light_flavour = palette.light_flavor()
 
 return {
   'catppuccin/nvim',
@@ -10,7 +9,7 @@ return {
   priority = 1000,
   opts = {
     flavour = flavour,
-    background = { light = light_flavour, dark = flavour },
+    background = { dark = flavour },
     transparent_background = true,
     float = { transparent = true, solid = false },
     styles = {

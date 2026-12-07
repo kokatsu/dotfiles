@@ -3,36 +3,23 @@
 return {
   'neovim/nvim-lspconfig',
   init = function()
+    local function format(diagnostic)
+      if diagnostic.source then
+        return string.format('[%s] %s', diagnostic.source, diagnostic.message)
+      end
+      return diagnostic.message
+    end
+
     vim.diagnostic.config({
-      virtual_text = {
-        format = function(diagnostic)
-          if diagnostic.source then
-            return string.format('[%s] %s', diagnostic.source, diagnostic.message)
-          end
-          return diagnostic.message
-        end,
-      },
+      virtual_text = { format = format },
       severity_sort = true,
-      float = {
-        format = function(diagnostic)
-          if diagnostic.source then
-            return string.format('[%s] %s', diagnostic.source, diagnostic.message)
-          end
-          return diagnostic.message
-        end,
-      },
+      float = { format = format },
       signs = {
         text = {
           [vim.diagnostic.severity.ERROR] = '󰅚 ',
           [vim.diagnostic.severity.WARN] = '󰀪 ',
           [vim.diagnostic.severity.HINT] = '󰌶 ',
           [vim.diagnostic.severity.INFO] = ' ',
-        },
-        linehl = {
-          [vim.diagnostic.severity.ERROR] = 'DiagnosticErrorLine',
-          [vim.diagnostic.severity.WARN] = 'DiagnosticWarnLine',
-          [vim.diagnostic.severity.HINT] = 'DiagnosticHintLine',
-          [vim.diagnostic.severity.INFO] = 'DiagnosticInfoLine',
         },
       },
     })

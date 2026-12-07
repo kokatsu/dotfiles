@@ -55,10 +55,8 @@ end
 
 function M.grep_action()
   Snacks.picker.grep({
-    cmd = 'rg',
     ignored = true,
     hidden = true,
-    regex = true,
     exclude = common_exclude,
   })
 end
@@ -131,10 +129,8 @@ function M.grep_ft_action()
       vim.notify('failed to save grep file type history', vim.log.levels.WARN)
     end
     Snacks.picker.grep({
-      cmd = 'rg',
       ignored = true,
       hidden = true,
-      regex = true,
       ft = choice.name,
       exclude = common_exclude,
     })

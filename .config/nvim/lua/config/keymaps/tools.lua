@@ -2,14 +2,14 @@
 -- local メモは <leader>ML だと <leader>M と timeoutlen 待ちで衝突するため <leader>L に分離
 vim.keymap.set('n', '<leader>M', function()
   require('utils.memo').open()
-end, { noremap = true, desc = 'Create timestamped memo' })
+end, { desc = 'Create timestamped memo' })
 vim.keymap.set('n', '<leader>L', function()
   require('utils.memo').open({ local_memo = true })
-end, { noremap = true, desc = 'Create timestamped local memo' })
+end, { desc = 'Create timestamped local memo' })
 
 vim.keymap.set('n', '<leader>D', function()
   require('utils.daily').open()
-end, { noremap = true, desc = 'Open today diary' })
+end, { desc = 'Open today diary' })
 
 -- 現在の visual 選択の行範囲 (昇順) を返し、visual モードを抜ける
 local function visual_line_range()
@@ -24,41 +24,41 @@ end
 -- 選択行の UUID を SQL の IN 句用リスト ('uuid', ...) へ整形 (最終行カンマ無し)
 vim.keymap.set('x', '<leader>u', function()
   require('utils.sql').quote_uuid_list(visual_line_range())
-end, { noremap = true, desc = 'Quote UUIDs as SQL IN list' })
+end, { desc = 'Quote UUIDs as SQL IN list' })
 
 -- 選択クエリを psql の \copy (...) TO 'result.csv' WITH CSV HEADER へ変換しコピー
 vim.keymap.set('x', '<leader>yc', function()
   require('utils.sql').to_copy_csv(visual_line_range())
-end, { noremap = true, desc = 'Yank query as psql \\copy CSV command' })
+end, { desc = 'Yank query as psql \\copy CSV command' })
 vim.keymap.set('n', '<leader>yc', function()
   require('utils.sql').current_query_to_copy_csv()
-end, { noremap = true, desc = 'Yank current query as psql \\copy CSV command' })
+end, { desc = 'Yank current query as psql \\copy CSV command' })
 
 -- 選択クエリを COPY (...) TO STDOUT WITH CSV HEADER \g 'result.csv' へ変換しコピー
 vim.keymap.set('x', '<leader>yg', function()
   require('utils.sql').to_copy_stdout_csv(visual_line_range())
-end, { noremap = true, desc = 'Yank query as COPY ... TO STDOUT \\g CSV command' })
+end, { desc = 'Yank query as COPY ... TO STDOUT \\g CSV command' })
 vim.keymap.set('n', '<leader>yg', function()
   require('utils.sql').current_query_to_copy_stdout_csv()
-end, { noremap = true, desc = 'Yank current query as COPY ... TO STDOUT \\g CSV command' })
+end, { desc = 'Yank current query as COPY ... TO STDOUT \\g CSV command' })
 
 vim.keymap.set('n', '<leader>yb', function()
   require('utils.codeblock').yank_current()
-end, { noremap = true, desc = 'Yank current code block contents' })
+end, { desc = 'Yank current code block contents' })
 
 vim.keymap.set('n', '<leader>yp', function()
   local absolute_path = vim.fn.expand('%:p')
   local relative_path = vim.fn.fnamemodify(absolute_path, ':.')
   vim.fn.setreg('+', relative_path)
   vim.notify('Copied "' .. relative_path .. '" to the clipboard!')
-end, { noremap = true, desc = 'Copy current file path to clipboard (relative to cwd)' })
+end, { desc = 'Copy current file path to clipboard (relative to cwd)' })
 
 vim.keymap.set('n', '<leader>yP', function()
   local absolute_dir = vim.fn.expand('%:p:h')
   local relative_dir = vim.fn.fnamemodify(absolute_dir, ':.')
   vim.fn.setreg('+', relative_dir)
   vim.notify('Copied "' .. relative_dir .. '" to the clipboard!')
-end, { noremap = true, desc = 'Copy current directory path to clipboard (relative to cwd)' })
+end, { desc = 'Copy current directory path to clipboard (relative to cwd)' })
 
 vim.keymap.set('n', '<leader>yd', function()
   local diagnostics = vim.diagnostic.get(0)
@@ -79,7 +79,7 @@ vim.keymap.set('n', '<leader>yd', function()
   else
     vim.notify('カーソル位置に診断メッセージがありません', vim.log.levels.WARN)
   end
-end, { noremap = true, desc = 'Copy diagnostic at cursor' })
+end, { desc = 'Copy diagnostic at cursor' })
 
 vim.keymap.set('n', '<leader>yD', function()
   local diagnostics = vim.diagnostic.get(0)
@@ -100,4 +100,4 @@ vim.keymap.set('n', '<leader>yD', function()
   local all_messages = table.concat(messages, '\n')
   vim.fn.setreg('+', all_messages)
   vim.notify(string.format('%d個の診断メッセージをコピーしました', #diagnostics), vim.log.levels.INFO)
-end, { noremap = true, desc = 'Copy all diagnostics in buffer' })
+end, { desc = 'Copy all diagnostics in buffer' })
