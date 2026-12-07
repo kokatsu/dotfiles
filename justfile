@@ -394,7 +394,7 @@ mods-test:
       claude plugin test "$dir" || exit $?; \
     done
 
-# Verify the Claude OTLP receiver, feed, status, Windows watcher, daily and wallpaper scripts, failure handling, and activation retries
+# Verify the Claude OTLP receiver, feed, status, Windows watcher, WSL opener, daily and wallpaper scripts, failure handling, and activation retries
 reliability-test:
     node --test tests/test-claude-otel.ts
     node --test tests/test-feed-summarize.ts
@@ -404,6 +404,7 @@ reliability-test:
     bash tests/test-feed-status.sh
     bash tests/test-feed-watch.sh
     bash tests/test-status-dir.sh
+    bash tests/test-wsl-open.sh
     bash tests/test-windows-watch-install.sh
     bash tests/test-status-watch.sh
     bash tests/test-daily.sh

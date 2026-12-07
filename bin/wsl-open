@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Open URLs/files in Windows default application from WSL
-# Replaces wslview to avoid PowerShell Constrained Language Mode errors
-[ -z "$1" ] && exit 1
-# The empty "" fills start's window-title slot; without it a quoted
-# (space-containing) argument is consumed as the title and nothing opens
-cmd.exe /c start "" "${1//&/^&}" 2>/dev/null
+# Open a URL in the Windows default browser from WSL.
+# wslview fails under PowerShell's Constrained Language Mode, and cmd.exe
+# would parse the URL's | > ^ % as shell syntax.
+[ -n "${1:-}" ] || exit 1
+rc=0
+explorer.exe "$1" || rc=$?
+# explorer.exe exits 1 even after it opens the URL
+[ "$rc" -le 1 ]

@@ -128,7 +128,7 @@ agent_prompt() {
 # bin/wsl-open は PowerShell の Constrained Language Mode を避けるため wslview を
 # 置き換えたもの。PATH 経由で見つからない場合は配置先の絶対パスへ倒す。
 # macOS を先に分けるのは、bin/ が macOS でも PATH に入るため wsl-open が必ず
-# 見つかってしまい、中の cmd.exe 実行で落ちて後段まで来ないから
+# 見つかってしまい、中の explorer.exe 実行で落ちて後段まで来ないから
 open_url() {
   if [[ $(uname -s) == Darwin ]]; then
     /usr/bin/open "$1"

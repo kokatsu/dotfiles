@@ -13,7 +13,6 @@
       {
         aliases.co = "pr checkout";
       }
-      # bin/wsl-open escapes & for cmd.exe
       // lib.optionalAttrs isWSL {browser = "wsl-open";};
   };
 }

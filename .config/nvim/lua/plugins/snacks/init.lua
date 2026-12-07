@@ -3,7 +3,6 @@
 local bookmarks = require('plugins.snacks.bookmarks')
 local dashboard = require('plugins.snacks.dashboard')
 local explorer = require('plugins.snacks.explorer')
-local gitbrowse = require('plugins.snacks.gitbrowse')
 local indent = require('plugins.snacks.indent')
 local lazygit = require('plugins.snacks.lazygit')
 local picker = require('plugins.snacks.picker')
@@ -17,8 +16,6 @@ return {
   opts = {
     ---@class snacks.bigfile.Config
     bigfile = {},
-    ---@class snacks.gitbrowse.Config
-    gitbrowse = gitbrowse.opts,
     -- opts に載っているモジュールだけが有効化されるため、既定設定のまま使う場合も空テーブルを置く
     ---@class snacks.image.Config
     image = {},

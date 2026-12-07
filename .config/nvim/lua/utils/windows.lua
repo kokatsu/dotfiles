@@ -2,11 +2,13 @@
 
 local M = {}
 
---- URL を Windows 側の既定ブラウザで開く。
---- gsub は置換回数も返すため括弧で 1 値に絞る (cmd.exe に余分な引数を渡さない)
----@param url string
-function M.open_url(url)
-  vim.fn.jobstart({ 'cmd.exe', '/c', 'start', (url:gsub('&', '^&')) }, { detach = true })
+--- vim.ui.open を bin/wsl-open 経由にする。既定は wslview を先に選ぶが、
+--- wslview は PowerShell の Constrained Language Mode で失敗する
+---@param open fun(path: string, opt?: vim.ui.open.Opts): vim.SystemObj?, string?
+function M.open_with_wsl_open(open)
+  return function(path, opt)
+    return open(path, vim.tbl_extend('keep', opt or {}, { cmd = { 'wsl-open' } }))
+  end
 end
 
 function M.xsel_clipboard()

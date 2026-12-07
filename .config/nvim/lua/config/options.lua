@@ -17,9 +17,7 @@ if is_wsl and vim.fn.executable('xsel') == 1 then
 end
 
 if is_wsl then
-  vim.keymap.set('n', 'gx', function()
-    require('utils.windows').open_url(vim.fn.expand('<cfile>'))
-  end, { desc = 'Open URL in Windows browser' })
+  vim.ui.open = require('utils.windows').open_with_wsl_open(vim.ui.open)
   if vim.fn.executable('wslview') == 1 then
     vim.keymap.set('n', 'gX', function()
       vim.fn.jobstart({ 'wslview', vim.fn.expand('%:p') }, { detach = true })

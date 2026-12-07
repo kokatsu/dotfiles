@@ -887,6 +887,32 @@ test('Clipboard sync preserves the shape of a rectangular yank and paste', funct
   end)
 end)
 
+test('vim.ui.open on WSL runs wsl-open with the URL as its own argument', function()
+  local log = vim.fn.tempname()
+  local bin = vim.fn.tempname()
+  vim.fn.mkdir(bin, 'p')
+  vim.fn.writefile({ '#!/bin/sh', 'printf "%s\\n" "$#" "$@" >"' .. log .. '"' }, bin .. '/wsl-open')
+  vim.fn.setfperm(bin .. '/wsl-open', 'rwx------')
+  local path = vim.env.PATH
+  vim.env.PATH = bin .. ':' .. path
+  local ok, err = pcall(function()
+    local open = require('utils.windows').open_with_wsl_open(vim.ui.open)
+    local url = 'https://example.com/a|b?c=1&d=2'
+    for _ = 1, 2 do
+      local cmd = assert(open(url))
+      cmd:wait(2000)
+      local got = vim.fn.readfile(log)
+      assert(vim.deep_equal(got, { '1', url }), vim.inspect(got))
+    end
+    local cmd = assert(open(url, { cmd = { 'true' } }))
+    assert(cmd.cmd[1] == 'true', 'overrode an explicit cmd')
+  end)
+  vim.env.PATH = path
+  vim.fn.delete(bin, 'rf')
+  vim.fn.delete(log)
+  assert(ok, err)
+end)
+
 test('xsel preserves the register type only for the current Neovim copy', function()
   local provider = require('utils.windows').xsel_clipboard()
   local systemlist = vim.fn.systemlist
