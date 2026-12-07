@@ -48,8 +48,10 @@
     // ホストの git やツールが実行・読み込みするもののうち、書き換えても git status に出ないものを読み取り専用にする。
     // 足すときは ensure-bind-sources.sh にも足す
     "source=${localWorkspaceFolder}/.devcontainer,target=${containerWorkspaceFolder}/.devcontainer,type=bind,readonly",
-    // linked worktree では .git が参照ファイルのため、次の 2 つの bind で起動に失敗する
+    // linked worktree では .git が参照ファイルのため、次の 3 つの bind で起動に失敗する
     "source=${localWorkspaceFolder}/.git/hooks,target=${containerWorkspaceFolder}/.git/hooks,type=bind,readonly",
+    // info/exclude に載せたファイルは git status に出なくなる
+    "source=${localWorkspaceFolder}/.git/info,target=${containerWorkspaceFolder}/.git/info,type=bind,readonly",
     "source=${localWorkspaceFolder}/.git/config,target=${containerWorkspaceFolder}/.git/config,type=bind,readonly",
     "source=${localWorkspaceFolder}/hk.local.pkl,target=${containerWorkspaceFolder}/hk.local.pkl,type=bind,readonly",
     "source=${localWorkspaceFolder}/.gitleaks.local.toml,target=${containerWorkspaceFolder}/.gitleaks.local.toml,type=bind,readonly",

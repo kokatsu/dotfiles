@@ -37,5 +37,6 @@ file .gitleaks.local.toml ''
 file .claude/settings.local.json '{}'
 file .config/nvim/lua/plugins/snacks/exclude.lua 'return {}'
 file .config/wezterm/backgrounds.lua 'return {}'
+dir .git/info
 dir .config/zsh/config.d
 dir .config/zsh/functions.d
