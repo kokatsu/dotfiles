@@ -2,27 +2,56 @@
 # Usage: pstack-codex-seat REPO_ROOT < PROMPT
 #
 # Runs one read-only pstack seat on Codex. On success prints the seat's report
-# and exits 0. Otherwise reports the seat as vacant on stderr and exits nonzero;
-# its prompt and logs stay in the directory the message names.
+# and exits 0. Otherwise, including a run past PSTACK_SEAT_TIMEOUT seconds
+# (default 1800), reports the seat as vacant on stderr and exits nonzero; its
+# prompt and logs stay in the directory the message names.
 set -euo pipefail
 
 [[ $# -eq 1 ]] || {
   echo 'Usage: pstack-codex-seat REPO_ROOT < PROMPT' >&2
   exit 64
 }
+limit=${PSTACK_SEAT_TIMEOUT:-1800}
 out=$(mktemp -d "${TMPDIR:-/tmp}/pstack-codex-seat.XXXXXX")
 cat >"$out/prompt.md"
 [[ -s $out/prompt.md ]] || {
+  rm -rf "$out"
   echo 'pstack-codex-seat: the prompt on stdin is empty' >&2
   exit 64
 }
 
 rc=0
-codex exec -s read-only -C "$1" -o "$out/result.md" - <"$out/prompt.md" >"$out/stdout" 2>"$out/stderr" || rc=$?
+# 期限内に空席を返せるよう、専用のプロセスグループで動かし、期限でグループごと止める。
+# setsid で別セッションに移った子 (Codex のシェル実行など) には届かない。macOS には GNU timeout が無い
+perl -e '
+  my $limit = shift;
+  my $pid = fork() // die "fork: $!\n";
+  if (!$pid) { setpgrp(0, 0); exec @ARGV or die "exec $ARGV[0]: $!\n" }
+  setpgrp($pid, $pid);
+  my $timed_out = 0;
+  $SIG{$_} = sub { kill "TERM", -$pid } for qw(INT TERM HUP);
+  $SIG{ALRM} = sub {
+    $timed_out = 1;
+    kill "TERM", -$pid;
+    $SIG{ALRM} = sub { kill "KILL", -$pid };
+    alarm 30;
+  };
+  alarm $limit;
+  1 while waitpid($pid, 0) == -1 && $!{EINTR};
+  my $status = $?;
+  if ($timed_out) { kill "KILL", -$pid; exit 124 }
+  exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
+' "$limit" codex exec -s read-only -C "$1" -o "$out/result.md" - <"$out/prompt.md" >"$out/stdout" 2>"$out/stderr" || rc=$?
 if [[ $rc -eq 0 && -s $out/result.md ]]; then
   cat "$out/result.md"
+  rm -rf "$out"
   exit 0
 fi
-printf 'pstack-codex-seat: vacant (codex exited %s; logs in %s)\n' "$rc" "$out" >&2
+if ((rc == 124)); then
+  reason="timed out after ${limit}s"
+else
+  reason="exited $rc"
+fi
+printf 'pstack-codex-seat: vacant (codex %s; logs in %s)\n' "$reason" "$out" >&2
 tail -n 20 "$out/stderr" >&2
 exit $((rc == 0 ? 1 : rc))

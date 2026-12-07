@@ -24,6 +24,11 @@ fail)
   echo 'model unavailable' >&2
   exit 3
   ;;
+hang) exec sleep 30 ;;
+spawn)
+  (sleep 2 && touch "$FAKE_DIR/child-done") &
+  wait
+  ;;
 esac
 FAKE
 chmod +x "$work/bin/codex"
@@ -33,6 +38,8 @@ FAKE_MODE=ok "$seat" /repo <<<'review this' >"$work/out"
 [[ $(<"$work/out") == 'F1 finding' ]]
 [[ $(<"$work/stdin") == 'review this' ]]
 [[ $(tr '\n' ' ' <"$work/argv") == "exec -s read-only -C /repo -o $work/pstack-codex-seat."*"/result.md - " ]]
+# The prompt carries code context, so a successful run leaves nothing behind.
+! compgen -G "$work/pstack-codex-seat.*" >/dev/null || exit 1
 
 rc=0
 FAKE_MODE=fail "$seat" /repo <<<'review this' >"$work/out" 2>"$work/err" || rc=$?
@@ -46,11 +53,28 @@ FAKE_MODE=empty "$seat" /repo <<<'review this' >"$work/out" 2>"$work/err" || rc=
 [[ $rc == 1 && ! -s $work/out ]]
 grep -qF 'vacant (codex exited 0' "$work/err"
 
+# Nothing to run: no prompt is left behind either.
+rm -rf "$work"/pstack-codex-seat.*
 rc=0
 FAKE_MODE=ok "$seat" /repo </dev/null 2>/dev/null || rc=$?
 [[ $rc == 64 ]]
+! compgen -G "$work/pstack-codex-seat.*" >/dev/null || exit 1
 rc=0
 FAKE_MODE=ok "$seat" </dev/null 2>/dev/null || rc=$?
 [[ $rc == 64 ]]
+
+# A hung codex is a vacancy too, and its logs stay like any other failure.
+rc=0
+PSTACK_SEAT_TIMEOUT=1 FAKE_MODE=hang "$seat" /repo <<<'review this' >"$work/out" 2>"$work/err" || rc=$?
+[[ $rc == 124 && ! -s $work/out ]]
+grep -qF 'vacant (codex timed out after 1s' "$work/err"
+compgen -G "$work/pstack-codex-seat.*/prompt.md" >/dev/null
+
+# The deadline stops children left in the process group Codex runs in.
+rc=0
+PSTACK_SEAT_TIMEOUT=1 FAKE_MODE=spawn "$seat" /repo <<<'review this' >/dev/null 2>&1 || rc=$?
+[[ $rc == 124 ]]
+sleep 2
+[[ ! -e $work/child-done ]]
 
 echo 'PASS: pstack-codex-seat'
