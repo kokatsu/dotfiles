@@ -127,6 +127,8 @@ func TestPiGhHiddenSubcommand(t *testing.T) {
 		"gh agent-task list",
 		"gh extension install o/gh-x",
 		"gh workflow run ci.yml",
+		`gh repo vie\\w o/r`,
+		`gh \\-R o/r issue list`,
 		"git push",
 		"git push origin main",
 		"git -C . push --delete origin b",

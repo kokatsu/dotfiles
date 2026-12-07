@@ -56,12 +56,12 @@ func readWordInfo(word *syntax.Word) wordInfo {
 		case *syntax.Lit:
 			// 引用の外の glob とブレース展開は、ファイル名や複数の語に置き換わる。
 			if at := expansionAt(part.Value); at >= 0 {
-				add(strings.ReplaceAll(part.Value[:at], `\`, ""))
+				add(unescape(part.Value[:at], func(byte) bool { return true }))
 				info.splittable = true
 				unknown()
 				continue
 			}
-			add(strings.ReplaceAll(part.Value, `\`, ""))
+			add(unescape(part.Value, func(byte) bool { return true }))
 		case *syntax.SglQuoted:
 			if part.Dollar {
 				unknown()
@@ -72,7 +72,7 @@ func readWordInfo(word *syntax.Word) wordInfo {
 			for _, inner := range part.Parts {
 				switch inner := inner.(type) {
 				case *syntax.Lit:
-					add(inner.Value)
+					add(unescape(inner.Value, func(c byte) bool { return strings.IndexByte("$`\"\\", c) >= 0 }))
 				case *syntax.ParamExp:
 					// "$@" と添字つきは引用の中でも複数語に増える。
 					if inner.Param != nil && (inner.Param.Value == "@" || inner.Param.Value == "*") || inner.Index != nil {

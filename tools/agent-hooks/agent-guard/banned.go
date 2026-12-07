@@ -769,14 +769,14 @@ func commandVerdict(words, scripts []string, infos []wordInfo, fed bool) []verdi
 	if len(args) > 0 && (args[0] == "find" || args[0] == "fd") {
 		return out
 	}
-	out = append(out, piGhVerdicts(words, infos)...)
+	out = append(out, piGhVerdicts(words, scripts, infos)...)
 	if v := piGitVerdict(words, infos); v != "" {
 		out = append(out, v)
 	}
-	if v := ghAPIVerdict(words, infos); v != "" {
+	if v := ghAPIVerdict(scripts, infos); v != "" {
 		return append(out, v)
 	}
-	if v := ghAPIVerdict(args, alignInfos(words, infos, args)); v != "" {
+	if v := ghAPIVerdict(alignScripts(words, scripts, args), alignInfos(words, infos, args)); v != "" {
 		return append(out, v)
 	}
 	return out

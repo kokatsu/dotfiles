@@ -140,6 +140,8 @@ local cases: Listing<Case> = new {
   allow(#"gh api -X GET --hostname github.com r"#)
   // bash の渡す argv と読み取りがずれる形。空の展開で値を失った -p は次の語を食う
   block(#"gh api -X GET repos/o/r \-X DELETE"#)
+  block(#"gh api \\-X GET r"#)
+  allow(#"gh api -X GET r \\-X"#)
   block(#"v=; gh api repos/o/r/issues -f title=x -p"$v" --method=GET"#)
   block(#"v=; gh api -X GET -p"$v" --jq -XDELETE r"#)
   block(#"gh api -X GET -q gh "$E" -X DELETE"#)
