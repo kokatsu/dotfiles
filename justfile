@@ -76,10 +76,8 @@ lua-lint:
       echo "selene: $dir"; \
       (cd "$dir" && selene .) || exit $?; \
     done
-    @echo "selene: Neovim test scripts"
-    @selene --config .config/nvim/selene.toml tests/test-nvim-config.lua tests/test-nix-neovim.lua tests/test-kakehashi.lua
-    @echo "selene: tests/test-wezterm-links.lua"
-    @selene --config .config/nvim/selene.toml tests/test-wezterm-links.lua
+    @echo "selene: tests/*.lua"
+    @selene --config .config/nvim/selene.toml tests/*.lua
     @echo "selene: .config/yazi/init.lua"
     @selene .config/yazi/init.lua
     @echo "selene: .config/rex/init.lua"
@@ -365,7 +363,7 @@ herdr-peer-test:
 herdr-macos-notify-test:
     bash tests/test-herdr-macos-notify.sh
 
-# Verify layout scripts restore panes on failure and pane scripts surface errors
+# Verify pane scripts surface errors
 herdr-scripts-test:
     bash tests/test-herdr-scripts.sh
 
