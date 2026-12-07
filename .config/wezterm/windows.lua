@@ -10,7 +10,9 @@ M.apply_to_config = function(config)
     dom.default_cwd = '~'
   end
   config.wsl_domains = wsl_domains
-  config.default_domain = wsl_domains[1].name
+  if wsl_domains[1] then
+    config.default_domain = wsl_domains[1].name
+  end
   config.set_environment_variables = {
     WSLENV = 'WEZTERM_PANE',
   }

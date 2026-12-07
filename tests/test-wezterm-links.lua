@@ -170,6 +170,15 @@ assert(
     { 'wsl.exe', '-d', 'Ubuntu', '-e', 'wslview', '/work/日本語 project/report.html' }
   )
 )
+
+-- WSL のディストリビューションが 1 つも無い Windows でも設定を読み込める
+package.loaded.wezterm.default_wsl_domains = function()
+  return {}
+end
+local no_wsl = {}
+dofile(wezterm_dir .. '/windows.lua').apply_to_config(no_wsl)
+assert(no_wsl.default_domain == nil, 'chose a default domain without WSL')
+
 print(
   ('WezTerm links: %d filename cases, cancellation, HTML resolution, WSL argv and ordinary URL passed'):format(#cases)
 )
