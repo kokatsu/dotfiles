@@ -57,7 +57,7 @@ jobs:
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 0
-          token: ${{ secrets.RENOVATE_PUSH_TOKEN }} # zizmor: ignore[artipacked] 後段の git push がこの認証情報を使う
+          persist-credentials: false
 
       - name: Find PR merge base
         run: |
@@ -116,6 +116,9 @@ jobs:
           EXTRA_PACKAGES: ${{ steps.sync-flake.outputs.extra_packages }}
           DENO_PACKAGES: ${{ steps.update-deno.outputs.changed }}
           RUBY_PACKAGES: ${{ steps.update-ruby.outputs.changed }}
+          # PAT はこのステップにだけ渡す。checkout に持たせると、Renovate の更新内容を実行する前段のステップからも使える
+          PUSH_TOKEN: ${{ secrets.RENOVATE_PUSH_TOKEN }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -134,7 +137,9 @@ jobs:
           fi
 
           if [[ "$pushed" == "true" ]]; then
-            git push
+            auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+            echo "::add-mask::$auth"
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$HEAD_REF"
           else
             echo "No changes to commit"
           fi
