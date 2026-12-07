@@ -2,7 +2,6 @@
 # Claude Code (https://github.com/anthropics/claude-code)
 # ------------------------------------------------------------------------------
 
-# 注: 同じ OSC 1337 構築を .config/claude/hooks/notify.sh が複製（手動同期）
 function _wezterm_set_user_var() {
   printf "\033]1337;SetUserVar=%s=%s\007" "$1" "$(printf '%s' "$2" | base64)"
 }

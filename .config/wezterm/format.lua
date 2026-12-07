@@ -374,20 +374,10 @@ end
 --- WSLを考慮して実際のプロセス名を取得する
 --- WSL上のプロセスはwslhost.exeとして見えるため、WEZTERM_PROGユーザー変数を使用
 ---@param pane any
----@param use_method boolean? メソッド呼び出し（pane:get_*）を使うか、プロパティアクセス（pane.*）を使うか
 ---@return string
-local function get_process_name(pane, use_method)
-  local process_name
-  local wezterm_prog
-
-  if use_method then
-    process_name = pane:get_foreground_process_name() or ''
-    local user_vars = pane:get_user_vars()
-    wezterm_prog = user_vars and user_vars.WEZTERM_PROG or ''
-  else
-    process_name = pane.foreground_process_name or ''
-    wezterm_prog = pane.user_vars and pane.user_vars.WEZTERM_PROG or ''
-  end
+local function get_process_name(pane)
+  local process_name = pane.foreground_process_name or ''
+  local wezterm_prog = pane.user_vars and pane.user_vars.WEZTERM_PROG or ''
 
   if process_name:find('wslhost.exe') and wezterm_prog ~= '' then
     -- WEZTERM_PROGからコマンド名のみを取得（引数を除去）
@@ -400,18 +390,9 @@ local function get_process_name(pane, use_method)
 end
 
 ---@param pane any
----@param pattern string
----@param use_method boolean? メソッド呼び出しを使うか
----@return boolean
-local function is_process(pane, pattern, use_method)
-  local name = get_process_name(pane, use_method)
-  return name:find(pattern) ~= nil
-end
-
----@param pane any
 ---@return { icon: string, color: string }
 local function get_process_icon(pane)
-  local name = get_process_name(pane, false)
+  local name = get_process_name(pane)
 
   -- 完全一致で照合する（部分一致だと cargo が go にマッチする等の誤判定が起きる）
   local icon_info = process_icons[name]
@@ -420,24 +401,6 @@ local function get_process_icon(pane)
   end
 
   return default_icon
-end
-
-local function is_claude(pane)
-  return is_process(pane, 'claude', true)
-end
-
---- pane が属するタブの 1-based 位置を返す（見つからなければ nil）
----@param window any
----@param pane any
----@return integer?
-local function get_tab_id(window, pane)
-  for i, tab_info in ipairs(window:mux_window():tabs_with_info()) do
-    for _, p in ipairs(tab_info.tab:panes()) do
-      if p:pane_id() == pane:pane_id() then
-        return i
-      end
-    end
-  end
 end
 
 --- イベントハンドラを登録する
@@ -524,28 +487,6 @@ M.apply = function()
       { Foreground = { Color = bg_color } },
       { Text = right_edge },
     }
-  end)
-
-  -- Claude Code の通知（ターン終了 / 承認待ち）
-  -- notify.sh が CC 本体の pts に OSC 1337 SetUserVar=CLAUDE_LAST_MSG を
-  -- 直書きする。その user var 更新を user-var-changed で受けて toast を出す。
-  -- bell ではなく user-var-changed を使うのは、CC 自身の turn 終了 BEL と
-  -- notify.sh の書き込みのレースを避けるため。
-  -- 注: macOSでは toast_notification が動作しないため hooks + terminal-notifier 経由
-  wezterm.on('user-var-changed', function(window, pane, name, value)
-    if name ~= 'CLAUDE_LAST_MSG' then
-      return
-    end
-    if not is_claude(pane) then
-      return
-    end
-    if not value or value == '' then
-      return
-    end
-    -- 複数セッション時にどのタブが終わったか分かるようタイトルにタブ番号を付ける
-    local tab_id = get_tab_id(window, pane)
-    local title = tab_id and ('Claude Code (タブ ' .. tab_id .. ')') or 'Claude Code'
-    window:toast_notification(title, value, nil, 4000)
   end)
 end
 

@@ -34,17 +34,6 @@
   },
   "model": "opus",
   "hooks": {
-    "Notification": [
-      {
-        "matcher": "permission_prompt",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.config/claude/hooks/notify.sh permission"
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash|Monitor",
@@ -116,14 +105,6 @@
             "type": "command",
             "command": "~/.config/ai-writing/check-ai-writing.sh --stop",
             "timeout": 30
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.config/claude/hooks/notify.sh"
           }
         ]
       }

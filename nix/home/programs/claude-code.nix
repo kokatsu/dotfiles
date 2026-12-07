@@ -48,10 +48,6 @@ in {
       source = ../../../.config/claude/statusline.sh;
       executable = true;
     };
-    ".config/claude/hooks/notify.sh" = {
-      source = ../../../.config/claude/hooks/notify.sh;
-      executable = true;
-    };
     ".config/claude/keybindings.json".text = builtins.toJSON {
       "$schema" = "https://platform.claude.com/docs/schemas/claude-code/keybindings.json";
       "$docs" = "https://code.claude.com/docs/en/keybindings";
