@@ -378,6 +378,7 @@ dc-agent-test:
 # Verify nono-agent refuses unsafe directories, protects what runs outside the sandbox and cleans up
 nono-agent-test:
     bash tests/test-nono-agent.sh
+    bash tests/test-nono-agent-watch.sh
 
 # Verify the SessionStart report conditions and the hook entry point that launches them
 report-agent-session-test:

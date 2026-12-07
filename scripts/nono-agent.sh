@@ -243,18 +243,47 @@ done
 mounts+=("${read_only[@]}")
 
 unit=nono-agent-$$.scope
+timeout=${NONO_AGENT_WATCH_TIMEOUT:-10}
+export NONO_AGENT_WATCH_TIMEOUT=$timeout
+# 監視は確認が通るたびに ok を、外れたマウントのパスを書く。done は外側が systemd-run から戻ったときに書く
 exec 8> >(
-  if IFS= read -r lost; then
-    systemctl --user kill --signal=KILL "$unit"
-    printf '\r\nnono-agent: %s が外側で置き換えられ保護が外れたため、セッションを終了しました\r\n終了までに書き換えられた可能性があります。外で git などを使う前に中身を確認してください\r\n' "$lost" >&2
-  fi
+  stop_scope() {
+    if systemctl --user kill --signal=KILL "$unit"; then
+      printf '\r\nnono-agent: %sため、セッションを終了しました\r\n' "$1" >&2
+    else
+      printf '\r\nnono-agent: %sが、セッションを止められませんでした。%s を手動で止めてください\r\n' "$1" "$unit" >&2
+    fi
+  }
+  while :; do
+    if IFS= read -r -t "$timeout" line; then
+      case $line in
+      ok) continue ;;
+      done) exit 0 ;;
+      esac
+      stop_scope "$line が外側で置き換えられ保護が外れた"
+      printf '終了までに書き換えられた可能性があります。外で git などを使う前に中身を確認してください\r\n' >&2
+    elif (($? > 128)); then
+      stop_scope "マウント保護の監視から${timeout}秒間応答がなかった"
+    else
+      exit 0
+    fi
+    break
+  done
+  # 外側が done を書くときに SIGPIPE で止まらないよう、done まで読み続ける。
+  # 止められなかった監視が fd 8 を持ち続けると EOF は来ない
+  while IFS= read -r line && [[ $line != 'done' ]]; do :; done
 )
 watcher=$!
 status=0
 systemd-run --user --scope --quiet --collect --unit="$unit" --slice=claude.slice -p OOMPolicy=continue -- \
   bwrap "${mounts[@]}" --die-with-parent --chdir "$cwd" -- \
   perl "$NONO_AGENT_WATCH" "${watched[@]}" -- "${nono_command[@]}" 9<&- 10>&- || status=$?
+echo 'done' >&8 2>/dev/null || true
 exec 8>&-
 wait "$watcher" || true
+# 止まったままの監視プロセスは自分では終わらず、scope に残る
+if systemctl --user is-active --quiet "$unit" && ! systemctl --user stop "$unit"; then
+  printf 'nono-agent: 終了後に残った %s を止められませんでした。%s を手動で止めてください\r\n' "$unit" "$unit" >&2
+fi
 [[ ! -t 0 ]] || stty sane
 exit "$status"

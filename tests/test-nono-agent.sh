@@ -27,6 +27,11 @@ EOF
 cat >"$test_dir/bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 echo "systemctl $*" >>"$TEST_DIR/calls"
+case $2 in
+is-active) exit "${ACTIVE_STATUS:-0}" ;;
+stop) exit "${STOP_STATUS:-0}" ;;
+esac
+exit "${SYSTEMCTL_STATUS:-0}"
 EOF
 cat >"$test_dir/bin/bwrap" <<'EOF'
 #!/usr/bin/env bash
@@ -169,6 +174,33 @@ run 0 claude
 DURING='echo /lost >&8' run 0 claude
 grep -q '^systemctl --user kill --signal=KILL nono-agent-.*\.scope$' "$test_dir/calls"
 grep -Fq /lost "$test_dir/err"
+
+# 監視が黙ったまま正常に終わったら警告せず、残ったプロセスを scope ごと止める
+run 0 claude
+[[ ! -s $test_dir/err ]]
+grep -q '^systemctl --user stop nono-agent-.*\.scope$' "$test_dir/calls"
+if grep -q 'kill' "$test_dir/calls"; then exit 1; fi
+
+# 監視の ok が途切れたら scope を強制終了する。外側は done を書いて終了コードを返すところまで進む
+NONO_AGENT_WATCH_TIMEOUT=1 DURING='echo ok >&8; sleep 2.5' BWRAP_STATUS=7 run 7 claude
+grep -q '^systemctl --user kill --signal=KILL nono-agent-.*\.scope$' "$test_dir/calls"
+grep -q '^systemctl --user stop nono-agent-.*\.scope$' "$test_dir/calls"
+grep -Fq '1秒間応答がなかったため' "$test_dir/err"
+
+# scope を止められなかったらそれを知らせる。止まった監視が fd 8 を持ち続けても、done で読み手は終わる
+started=$SECONDS
+# shellcheck disable=SC2016
+SYSTEMCTL_STATUS=1 NONO_AGENT_WATCH_TIMEOUT=1 DURING='sleep 20 & echo $! >"$TEST_DIR/holder"; sleep 2.5' run 0 claude
+kill "$(<"$test_dir/holder")"
+((SECONDS - started < 10))
+grep -Fq '止められませんでした' "$test_dir/err"
+
+# 終了後に残った scope を止められなかったら知らせる。scope が既に無ければ何もしない
+STOP_STATUS=1 run 0 claude
+grep -q 'nono-agent-.*\.scope を手動で止めてください' "$test_dir/err"
+ACTIVE_STATUS=3 run 0 claude
+[[ ! -s $test_dir/err ]]
+if grep -q ' stop ' "$test_dir/calls"; then exit 1; fi
 
 # Codex は対話のときだけ --no-daemon を付ける
 run 0 codex
