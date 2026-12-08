@@ -81,11 +81,14 @@
       enabled: false,
     },
     {
-      description: 'Propose only versions that build with the go directive; the Go tools build with the Go from nixpkgs',
+      description: 'Propose only versions that build with the go directive; the Go tools build with the Go from nixpkgs. Tidy so go.sum drops entries of replaced versions',
       matchManagers: [
         'gomod',
       ],
       constraintsFiltering: 'strict',
+      postUpdateOptions: [
+        'gomodTidy',
+      ],
     },
     {
       matchDatasources: [
