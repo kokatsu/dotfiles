@@ -177,6 +177,9 @@ zsh-defer -a +1 +2 -c '_evalcache carapace _carapace zsh'
 # https://github.com/herdrdev/herdr/issues/4748
 [[ "$TERM_PROGRAM" == herdr ]] && export FORCE_HYPERLINK=1
 
+# herdr は画像を Kitty graphics でしか中継せず、設定の iterm ロゴは消える
+[[ "$TERM_PROGRAM" == herdr ]] && alias fastfetch='fastfetch --logo-type kitty'
+
 # ------------------------------------------------------------------------------
 # Cursor (https://www.cursor.com)
 # ------------------------------------------------------------------------------
