@@ -83,6 +83,12 @@ export default defineConfig(({ env }) => {
       name: 'devcontainer up (rebuild)',
       keyword: 'dcur',
       snippet:
+        'devcontainer up --workspace-folder . --remove-existing-container && docker image prune -f --filter label=devcontainer.metadata',
+    },
+    {
+      name: 'devcontainer up (rebuild without cache)',
+      keyword: 'dcurn',
+      snippet:
         'devcontainer up --workspace-folder . --remove-existing-container --build-no-cache && docker image prune -f --filter label=devcontainer.metadata',
     },
     {
