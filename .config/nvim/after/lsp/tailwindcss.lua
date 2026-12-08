@@ -12,7 +12,6 @@ return {
     'javascriptreact',
     'less',
     'liquid',
-    'markdown',
     'php',
     'sass',
     'scss',
