@@ -55,7 +55,7 @@ function cachedLookup<Key extends unknown[], Value>(
     const cacheKey = JSON.stringify(key);
     activeKey = cacheKey;
     const match = cached?.key === cacheKey;
-    // Codex times out resources/read after one second, even when gh is still running.
+    // Keep resources/read responsive while Git and GitHub lookups are in flight.
     if (
       !pending.has(cacheKey) &&
       (!match || (cached && performance.now() >= cached.refreshAt))

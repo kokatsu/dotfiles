@@ -73,7 +73,7 @@ claude)
 codex)
   command=("$NONO_AGENT_CODEX" -c 'sandbox_mode="danger-full-access"' -c 'approval_policy="on-request"')
   case ${1:-} in
-  a | apply | completion | doctor | e | exec | features | help | login | logout | mcp | plugin | review) ;;
+  completion | doctor | e | exec | features | help | login | logout | mcp | plugin | review) ;;
   *) command+=(--no-daemon) ;;
   esac
   command+=("$@")
