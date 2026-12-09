@@ -95,7 +95,7 @@ Most research finishes with the steps above. Read [reference.md](reference.md) w
 - Saving the page as a PDF
 - Other commands such as screenshots, snapshot diffs, and console logs
 
-## Critical Rules
+## Rules
 
 - **Prefer `read` for text retrieval**. Open a browser directly when interaction or JavaScript rendering is already known to be necessary.
 - **Always close a session you opened.** Every `open` must have a matching `close`.
