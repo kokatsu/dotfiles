@@ -1,10 +1,10 @@
 import type { PromptDecoration, Register } from 'claude-code';
 
-const FLAMINGO = 'claudeShimmer';
+const MARK = 'error';
 
 const run = (text: string, start: number, end: number): PromptDecoration[] => {
   if (end <= start) return [];
-  const marks: PromptDecoration[] = [{ start, end, backgroundColor: FLAMINGO }];
+  const marks: PromptDecoration[] = [{ start, end, backgroundColor: MARK }];
   // A newline has no cell to color, so it gets a display-only marker.
   for (let i = start; i < end; i++) {
     if (text[i] === '\n') {
@@ -13,7 +13,7 @@ const run = (text: string, start: number, end: number): PromptDecoration[] => {
         end: i,
         virtualText: '↵',
         color: 'inverseText',
-        backgroundColor: FLAMINGO,
+        backgroundColor: MARK,
       });
     }
   }

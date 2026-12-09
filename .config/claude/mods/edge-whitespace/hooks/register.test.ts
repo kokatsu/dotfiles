@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing';
 import { edgeWhitespace } from './register';
 
-const bg = 'claudeShimmer';
+const bg = 'error';
 const newline = (at: number) => ({
   start: at,
   end: at,
