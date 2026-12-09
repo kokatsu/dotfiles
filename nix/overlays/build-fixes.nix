@@ -32,6 +32,20 @@ in {
     });
   };
 
+  # devcontainer exec の PTY 入力では、UTF-8 の途中で Node.js の data イベントが分かれる。
+  devcontainer-utf8 = _final: prev: {
+    devcontainer = guardedOverride "devcontainer" "0.91.0" prev.devcontainer (old: {
+      postPatch =
+        (old.postPatch or "")
+        + ''
+          substituteInPlace src/spec-common/injectHeadless.ts \
+            --replace-fail \
+              'const listener = (data: Buffer): void => p.write!(data.toString());' \
+              $'const decoder = new StringDecoder();\n\t\t\tconst listener = (data: Buffer): void => p.write!(decoder.write(data));'
+        '';
+    });
+  };
+
   # cargo-setup-hook が LIBGIT2_NO_VENDOR などを export し、vendored な C ライブラリを
   # 使えなくなった。上流の修正 (nixpkgs#586174, #585457) は version を変えないので、
   # 依存が既に入っているかで guard する。
