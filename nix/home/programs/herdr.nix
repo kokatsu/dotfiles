@@ -9,7 +9,37 @@
   flavor = config.catppuccin.flavor;
   p = config.catppuccinLib.palettes.${flavor};
   accent = p.${config.catppuccin.accent};
-  names = config.catppuccinLib.flavorNames flavor;
+
+  # herdr 組み込みの Catppuccin は Mocha (catppuccin) と Latte だけ。ダーク flavor は
+  # catppuccin を土台に、組み込み Mocha と同じ対応で各トークンを差し替える
+  theme =
+    if flavor == "latte"
+    then {name = "catppuccin-latte";}
+    else {
+      name = "catppuccin";
+      custom =
+        {
+          panel_bg = p.mantle.hex;
+          active_row_bg = p.base.hex;
+          selection_bg = p.surface0.hex;
+          surface_dim = p.base.hex;
+        }
+        // lib.genAttrs [
+          "surface0"
+          "surface1"
+          "overlay0"
+          "overlay1"
+          "text"
+          "subtext0"
+          "mauve"
+          "green"
+          "yellow"
+          "red"
+          "blue"
+          "teal"
+          "peach"
+        ] (name: p.${name}.hex);
+    };
 
   scriptsDir = "${config.xdg.configHome}/herdr/scripts";
   # rows_by_agent は既定の行構成を丸ごと置き換えるため、表示したい行をすべて指定する。
@@ -66,10 +96,8 @@
       (name: type: type == "regular" && lib.hasSuffix ".sh" name)
       (builtins.readDir scriptsSrc));
 in {
-  # herdr: 組み込みテーマは catppuccin-mocha/catppuccin-latte 等のフレーバー別名で
-  # 用意されている (--default-config のコメントには載っていないが実機で受理を確認済み)。
-  # Ghostty と同じく catppuccin.flavor から導出する。accent はアクティブペイン枠色を
-  # 担うキー (ui.accent)。他ツールと同じ catppuccin.accent へ揃える
+  # herdr: テーマは catppuccin.flavor から導出する (上の theme)。accent はアクティブ
+  # ペイン枠色を担うキー (ui.accent)。他ツールと同じ catppuccin.accent へ揃える
   #
   # [[keys.command]] のポップアップ (.config/herdr/scripts/*.sh) は bind 時点での
   # 条件分岐ができないため claude/codex 判定はスクリプト内で実行時に行う。
@@ -98,7 +126,7 @@ in {
     enable = true;
     settings = {
       onboarding = false;
-      theme.name = names.kebab;
+      inherit theme;
       ui = {
         accent = accent.hex;
         show_agent_labels_on_pane_borders = true;
