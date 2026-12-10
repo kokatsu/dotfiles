@@ -5,13 +5,21 @@
 set -u
 
 line=$(CC_STATUSLINE_SHOW_COST=0 cc-statusline)
-fable=$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/claude-fable-usage" 2>/dev/null)
+# cc-statusline's separator color, and the fable-usage mod's line file, for the same theme
+theme=${CC_STATUSLINE_THEME:-}
+case $theme in
+catppuccin-latte) dim='38;2;156;160;176' ;;
+catppuccin-frappe) dim='38;2;115;121;148' ;;
+catppuccin-macchiato) dim='38;2;110;115;141' ;;
+catppuccin-mocha) dim='38;2;108;112;134' ;;
+*) dim='2' theme=default ;;
+esac
+fable=$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/claude-fable-usage.$theme" 2>/dev/null)
 
 printf '%s' "$line"
 if [[ -n $fable ]]; then
   if [[ $line == *$'\n'* ]]; then
-    # cc-statusline's own separator color
-    printf ' \033[38;2;108;112;134m|\033[0m %s' "$fable"
+    printf ' \033[%sm|\033[0m %s' "$dim" "$fable"
   else
     printf '\n%s' "$fable"
   fi

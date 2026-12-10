@@ -8,8 +8,9 @@ const FABLE_7_59 =
 // The same instant as FABLE_7_59, printed by a machine at +0800.
 const FABLE_6_59 =
   'Current week (Fable): 2% used · resets Nov 17, 6:59am (Asia/Taipei)\n';
-const LINE_FILE = '/cache/claude-fable-usage';
-const READING_FILE = `${LINE_FILE}.json`;
+const CACHE_BASE = '/cache/claude-fable-usage';
+const LINE_FILE = `${CACHE_BASE}.default`;
+const READING_FILE = `${CACHE_BASE}.json`;
 const MINUTE = 60 * 1000;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Match terminal escape sequences.
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
@@ -34,6 +35,7 @@ const world = (
     files = new Map<string, File>(),
     usageExit = 0,
     zone = '+0900',
+    theme = '',
   } = {},
 ) => {
   const clock = mock.clock(on, { now });
@@ -48,6 +50,8 @@ const world = (
       claimed.add(slot);
       return result(0, '');
     }
+    if (e.argv[0] === 'sh' && e.argv[2]?.includes('CC_STATUSLINE_THEME'))
+      return result(0, theme);
     if (e.argv[0] === 'sh') return result(0, '/cache');
     usageRuns += 1;
     return result(usageExit, usageExit === 0 ? usageStdout : '');
@@ -86,12 +90,17 @@ const world = (
         }
       : { deny: `ENOENT: ${e.path}` };
   });
-  const line = () => strip(files.get(LINE_FILE)?.text ?? '');
+  const raw = () => files.get(LINE_FILE)?.text ?? '';
+  const line = () => strip(raw());
   return {
     clock,
     files,
     line,
+    raw,
     usageRuns: () => usageRuns,
+    retheme: (t: string) => {
+      theme = t;
+    },
     relocate: (z: string, stdout: string) => {
       zone = z;
       usageStdout = stdout;
@@ -230,4 +239,52 @@ test('follows a time zone change during the session', async ($, on) => {
   await clock.advance(4 * MINUTE);
   expect(usageRuns()).toBe(2);
   expect(line()).toBe('🦋 Fable 2% 6d 16h 11/17 08:00');
+});
+
+test('colors the line with the CC_STATUSLINE_THEME palette', async ($, on) => {
+  const { clock, files } = world(on, FABLE_7_59, {
+    theme: 'catppuccin-macchiato',
+  });
+  await $.session.start(interactive);
+  await clock.settle();
+  expect(files.get(`${CACHE_BASE}.catppuccin-macchiato`)?.text).toBe(
+    '🦋 \x1b[38;2;110;115;141mFable\x1b[0m \x1b[38;2;166;218;149m2%\x1b[0m ' +
+      '\x1b[38;2;166;218;149m6d 17h\x1b[0m \x1b[38;2;110;115;141m11/17 08:00\x1b[0m',
+  );
+});
+
+test('falls back to plain ANSI colors without a known theme', async ($, on) => {
+  const { clock, raw } = world(on, FABLE_7_59);
+  await $.session.start(interactive);
+  await clock.settle();
+  expect(raw()).toBe(
+    '🦋 \x1b[2mFable\x1b[0m \x1b[32m2%\x1b[0m ' +
+      '\x1b[32m6d 17h\x1b[0m \x1b[2m11/17 08:00\x1b[0m',
+  );
+});
+
+test('an unknown theme named like an Object property falls back to ANSI', async ($, on) => {
+  const { clock, raw } = world(on, FABLE_7_59, { theme: 'constructor' });
+  await $.session.start(interactive);
+  await clock.settle();
+  expect(raw()).toBe(
+    '🦋 \x1b[2mFable\x1b[0m \x1b[32m2%\x1b[0m ' +
+      '\x1b[32m6d 17h\x1b[0m \x1b[2m11/17 08:00\x1b[0m',
+  );
+});
+
+test('sessions with different themes keep their own lines', async ($, on) => {
+  const { clock, files, retheme } = world(on, FABLE_7_59, {
+    theme: 'catppuccin-macchiato',
+  });
+  await $.session.start(interactive);
+  await clock.settle();
+  retheme('catppuccin-mocha');
+  await $.session.start(interactive);
+  await clock.settle();
+  await clock.advance(MINUTE);
+  const macchiato = files.get(`${CACHE_BASE}.catppuccin-macchiato`)?.text;
+  const mocha = files.get(`${CACHE_BASE}.catppuccin-mocha`)?.text;
+  expect(macchiato?.startsWith('🦋 \x1b[38;2;110;115;141m')).toBe(true);
+  expect(mocha?.startsWith('🦋 \x1b[38;2;108;112;134m')).toBe(true);
 });

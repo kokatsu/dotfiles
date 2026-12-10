@@ -203,6 +203,7 @@ ai-writing-check:
     fi
 
 llm-config-test:
+    bash tests/test-claude-statusline.sh
     bash tests/test-codex-launch.sh
     bash tests/test-format-post-tool-use.sh
     bash tests/test-commit-staging.sh

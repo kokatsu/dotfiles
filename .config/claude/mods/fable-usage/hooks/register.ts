@@ -45,13 +45,44 @@ const CACHE_DIR_ARGV = [
   'printf %s "${XDG_CACHE_HOME:-$HOME/.cache}"',
 ];
 const OFFSET_ARGV = ['date', '+%z'];
+const THEME_ARGV = ['sh', '-c', 'printf %s "$CC_STATUSLINE_THEME"'];
 
-// cc-statusline's default (Catppuccin Mocha) colors and thresholds, so this line
-// matches the 7d line the statusLine command prints above it.
-const DIM = '\x1b[38;2;108;112;134m';
-const GREEN = '\x1b[38;2;166;227;161m';
-const YELLOW = '\x1b[38;2;249;226;175m';
-const RED = '\x1b[38;2;243;139;168m';
+// cc-statusline's palettes and thresholds, picked by the same CC_STATUSLINE_THEME,
+// so this line matches the 7d line the statusLine command prints above it.
+type Palette = { dim: string; green: string; yellow: string; red: string };
+const rgb = (r: number, g: number, b: number) => `\x1b[38;2;${r};${g};${b}m`;
+const PALETTES: Record<string, Palette> = {
+  'catppuccin-latte': {
+    dim: rgb(156, 160, 176),
+    green: rgb(64, 160, 43),
+    yellow: rgb(223, 142, 29),
+    red: rgb(210, 15, 57),
+  },
+  'catppuccin-frappe': {
+    dim: rgb(115, 121, 148),
+    green: rgb(166, 209, 137),
+    yellow: rgb(229, 200, 144),
+    red: rgb(231, 130, 132),
+  },
+  'catppuccin-macchiato': {
+    dim: rgb(110, 115, 141),
+    green: rgb(166, 218, 149),
+    yellow: rgb(238, 212, 159),
+    red: rgb(237, 135, 150),
+  },
+  'catppuccin-mocha': {
+    dim: rgb(108, 112, 134),
+    green: rgb(166, 227, 161),
+    yellow: rgb(249, 226, 175),
+    red: rgb(243, 139, 168),
+  },
+};
+const ANSI: Palette = {
+  dim: '\x1b[2m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  red: '\x1b[31m',
+};
 const RESET = '\x1b[0m';
 
 type Reading = { percent: number; resetsAtMs?: number };
@@ -95,20 +126,25 @@ const formatDuration = (ms: number) => {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-const formatLine = (r: Reading, nowMs: number, offsetMs: number) => {
-  const usage = r.percent < 50 ? GREEN : r.percent < 80 ? YELLOW : RED;
-  let line = `🦋 ${DIM}Fable${RESET} ${usage}${r.percent}%${RESET}`;
+const formatLine = (
+  r: Reading,
+  nowMs: number,
+  offsetMs: number,
+  { dim, green, yellow, red }: Palette,
+) => {
+  const usage = r.percent < 50 ? green : r.percent < 80 ? yellow : red;
+  let line = `🦋 ${dim}Fable${RESET} ${usage}${r.percent}%${RESET}`;
   if (r.resetsAtMs !== undefined) {
     const remaining = r.resetsAtMs - nowMs;
     const time =
-      remaining < 30 * 60000 ? RED : remaining < 60 * 60000 ? YELLOW : GREEN;
+      remaining < 30 * 60000 ? red : remaining < 60 * 60000 ? yellow : green;
     const d = new Date(r.resetsAtMs + offsetMs);
     const stamp = `${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())} ${pad(
       d.getUTCHours(),
     )}:${pad(d.getUTCMinutes())}`;
     line += ` ${time}${formatDuration(
       remaining,
-    )}${RESET} ${DIM}${stamp}${RESET}`;
+    )}${RESET} ${dim}${stamp}${RESET}`;
   }
   return line;
 };
@@ -119,9 +155,15 @@ export const register: Register = (on) => {
     if (!e.isInteractive) return started;
 
     const cacheDir = (await $.process.run(CACHE_DIR_ARGV)).stdout;
-    const lineFile = `${cacheDir}/claude-fable-usage`;
-    const readingFile = `${lineFile}.json`;
-    const slotsDir = `${lineFile}.slots`;
+    const cacheBase = `${cacheDir}/claude-fable-usage`;
+    const readingFile = `${cacheBase}.json`;
+    const slotsDir = `${cacheBase}.slots`;
+    const theme = (await $.process.run(THEME_ARGV)).stdout;
+    const known = Object.hasOwn(PALETTES, theme);
+    const palette = known ? PALETTES[theme] : ANSI;
+    // Sessions share the reading but not the theme, so each theme renders to
+    // its own file: statusline.sh picks the same name.
+    const lineFile = `${cacheBase}.${known ? theme : 'default'}`;
 
     const claim = async () => {
       const slot = String(Math.floor((await $.clock.now()) / FETCH_MS));
@@ -158,7 +200,7 @@ export const register: Register = (on) => {
         await $.fs.read(readingFile),
       ) as Reading | null;
       const text = reading
-        ? formatLine(reading, await $.clock.now(), offsetMs)
+        ? formatLine(reading, await $.clock.now(), offsetMs, palette)
         : '';
       await $.fs.write(lineFile, text);
     };
