@@ -15,7 +15,7 @@ in {
 
       src = ../npm-locks/vite-plus;
 
-      npmDepsHash = "sha256-K3KID44GVuUlziRW3cU1C0J51BM8PVtZF80fQhCuZ+Q=";
+      npmDepsHash = "sha256-gCrFkzqcogXQ/aNHBs/i9Ny9Tuido92R5f5eWybAmZo=";
       npmFlags = npmInstallFlags.vite-plus;
       dontNpmBuild = true;
 
