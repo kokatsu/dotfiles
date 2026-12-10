@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Open a URL in the Windows default browser from WSL.
-# wslview fails under PowerShell's Constrained Language Mode, and cmd.exe
-# would parse the URL's | > ^ % as shell syntax.
+# wslview fails under PowerShell's Constrained Language Mode, cmd.exe would
+# parse the URL's | > ^ % as shell syntax, and explorer.exe opens File
+# Explorer instead of the browser for URLs with a query string.
 [ -n "${1:-}" ] || exit 1
-rc=0
-explorer.exe "$1" || rc=$?
-# explorer.exe exits 1 even after it opens the URL
-[ "$rc" -le 1 ]
+exec rundll32.exe url.dll,FileProtocolHandler "$1"
