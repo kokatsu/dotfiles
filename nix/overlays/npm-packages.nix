@@ -7,7 +7,7 @@ in {
   # vite-plus@<version>, then expose a wrapper around node_modules/vite-plus/bin/vp as $out/bin/vp.
   # Renovate: datasource=npm depName=vite-plus
   vite-plus = _final: prev: let
-    version = "1.8.0";
+    version = "1.9.0";
   in {
     vite-plus = prev.buildNpmPackage {
       pname = "vite-plus";
@@ -15,7 +15,7 @@ in {
 
       src = ../npm-locks/vite-plus;
 
-      npmDepsHash = "sha256-K3KID44GVuUlziRW3cU1C0J51BM8PVtZF80fQhCuZ+Q=";
+      npmDepsHash = "sha256-gCrFkzqcogXQ/aNHBs/i9Ny9Tuido92R5f5eWybAmZo=";
       npmFlags = npmInstallFlags.vite-plus;
       dontNpmBuild = true;
 
