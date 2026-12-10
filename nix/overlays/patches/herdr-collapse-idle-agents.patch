@@ -1,0 +1,41 @@
+--- a/src/client/shell/agent_sidebar.rs
++++ b/src/client/shell/agent_sidebar.rs
+@@ -212,10 +212,10 @@
+     let content_width = body.width.saturating_sub(u16::from(show_scrollbar));
+     let mut y = body.y;
+     for (index, row) in rows.iter().enumerate().skip(*agent_scroll) {
+-        let height = row_heights[index].min(body.height);
+-        if y.saturating_add(height) > body.bottom() {
++        if y >= body.bottom() {
+             break;
+         }
++        let height = row_heights[index].min(body.bottom() - y);
+         let rect = Rect::new(body.x, y, content_width, height);
+         render_row(buffer, rect, row, hits);
+         y = y
+@@ -292,7 +292,7 @@
+         .agent
+         .as_deref()
+         .and_then(crate::detect::parse_agent_label);
+-    let rows = crate::ui::sidebar_agent_rows(
++    let mut rows = crate::ui::sidebar_agent_rows(
+         &config.agents,
+         crate::ui::AgentTokenContext {
+             machine,
+@@ -310,6 +310,16 @@
+         },
+         state_text,
+     );
++    let expanded = agent.focused
++        || matches!(
++            agent.agent_status,
++            crate::api::schema::AgentStatus::Blocked
++                | crate::api::schema::AgentStatus::Working
++                | crate::api::schema::AgentStatus::Done
++        );
++    if !expanded {
++        rows.truncate(1);
++    }
+     Some(AgentRow {
+         pane_id: agent.pane_id.clone(),
+         status: agent.agent_status,

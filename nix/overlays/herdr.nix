@@ -13,6 +13,8 @@
           # herdr-nvim のサイドバーを最初から目的の幅で開くため。
           # 上流の提案: https://github.com/herdrdev/herdr/discussions/3541
           ./patches/herdr-plugin-pane-ratio.patch
+          # 上流はエージェントを状態によらず同じ行数で描くため、Agents 欄に数件しか入らない
+          ./patches/herdr-collapse-idle-agents.patch
         ];
     });
   in {

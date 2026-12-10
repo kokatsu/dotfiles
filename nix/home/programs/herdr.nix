@@ -14,6 +14,8 @@
   scriptsDir = "${config.xdg.configHome}/herdr/scripts";
   # rows_by_agent は既定の行構成を丸ごと置き換えるため、表示したい行をすべて指定する。
   # OSC タイトルは Claude Code のセッション要約と Codex のスレッド名を表示する。
+  # herdr-collapse-idle-agents.patch は idle のエージェントを 1 行目だけに畳むため、
+  # 同じ workspace のセッションを見分けられるよう 1 行目にタブ名を置く。
   # $wsnum は Spaces と同じ太字にし、エージェント名の色で種類を区別する。
   agentRows = color: [
     [
@@ -24,9 +26,6 @@
         bold = true;
         dim = false;
       }
-      "workspace"
-    ]
-    [
       {
         token = "tab";
         fg = p.subtext0.hex;
@@ -34,6 +33,7 @@
         dim = false;
       }
     ]
+    ["workspace"]
     [
       {
         token = "agent";
