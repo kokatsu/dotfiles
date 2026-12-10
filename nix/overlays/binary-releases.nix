@@ -71,9 +71,9 @@ in {
     # ため artifact 自体の prefetch を省き、scripts/update-hashes.ts が変換する。
     hashSource = "sha256sums";
     hashes = {
-      "aarch64-darwin" = "sha256-uUXYiqUTxuqnu4ys+OgWIuh2U+crIFurrNiWI2IACRU=";
-      "aarch64-linux" = "sha256-bq4QS/b+nbCrJUm9JBU0M+PNhQcqj5pgjeQHHUmZLJg=";
-      "x86_64-linux" = "sha256-ue5Bt5wmyDFwAYKPxt1Oows4yLGR7FOujVa/MUhnIoE=";
+      "aarch64-darwin" = "sha256-IRjr2mTt07V8KOScgXm+vOYnBveYgd1mz9g/xbJFVlU=";
+      "aarch64-linux" = "sha256-gpNuoPupaYWdXo9EVzMX+JOJGqEdbuczQRZADU+bOAc=";
+      "x86_64-linux" = "sha256-6PMFc05DjYAtAazyPgVYMCXARpuDgW+3ASom+yv4PB4=";
     };
     platformMap = {
       "aarch64-darwin" = "aarch64-apple-darwin";
