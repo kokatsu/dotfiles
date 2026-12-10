@@ -1,8 +1,15 @@
 {
+  config,
+  lib,
   pkgs,
   inputs,
   ...
 }: let
+  # Latte はライトなので、暗い背景では Mocha を使う
+  darkFlavor =
+    if config.catppuccin.flavor == "latte"
+    then "catppuccin-mocha"
+    else "catppuccin-${config.catppuccin.flavor}";
   # opener の `for` は WSL と素の Linux を区別できないため、実行時に判定する
   openWithDefaultApp = arg: "if command -v wslview >/dev/null 2>&1; then wslview ${arg}; elif [ \"$(uname)\" = \"Darwin\" ]; then open ${arg}; else xdg-open ${arg}; fi";
 in {
@@ -197,7 +204,7 @@ in {
     };
     theme = {
       flavor = {
-        dark = "catppuccin-mocha";
+        dark = darkFlavor;
         light = "catppuccin-latte";
       };
     };
@@ -217,10 +224,7 @@ in {
       vcs-files = pkgs.yaziPlugins.vcs-files;
       zoom = pkgs.yaziPlugins.zoom;
     };
-    flavors = {
-      catppuccin-latte = "${inputs.yazi-flavors}/catppuccin-latte.yazi";
-      catppuccin-mocha = "${inputs.yazi-flavors}/catppuccin-mocha.yazi";
-    };
+    flavors = lib.genAttrs ["catppuccin-latte" darkFlavor] (name: "${inputs.yazi-flavors}/${name}.yazi");
   };
   xdg.configFile."yazi/git-changes.sh".source = ../../../.config/yazi/git-changes.sh;
 }

@@ -18,7 +18,7 @@
 
   catppuccin = {
     autoEnable = false;
-    flavor = "mocha";
+    flavor = "macchiato";
     accent = "blue";
   };
 
