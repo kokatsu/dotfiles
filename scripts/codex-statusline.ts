@@ -163,7 +163,7 @@ function compactTokens(count: number) {
   return String(count);
 }
 
-function limitRemaining(account: Record<string, unknown>, minutes: number) {
+function limitWindow(account: Record<string, unknown>, minutes: number) {
   const limits = account.rate_limits;
   if (!Array.isArray(limits)) return;
   const snapshot = limits
@@ -178,8 +178,18 @@ function limitRemaining(account: Record<string, unknown>, minutes: number) {
   const usedPercent = number(window?.used_percent);
   if (usedPercent !== undefined) {
     const remaining = 100 - Math.min(100, Math.max(0, usedPercent));
-    return Number(remaining.toFixed(0));
+    return {
+      remaining: Number(remaining.toFixed(0)),
+      resetsAt: number(window?.resets_at),
+    };
   }
+}
+
+function formatCountdown(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return minutes > 0 ? `${minutes}m` : '<1m';
 }
 
 function displayPath(cwd: string) {
@@ -203,10 +213,16 @@ type BadgeNode = {
   children: [string] | [IconNode, string];
 };
 
+type RowNode = {
+  type: 'row';
+  props: { gap: number; wrap: 'nowrap' };
+  children: (string | TextNode | BadgeNode)[];
+};
+
+type StatusLineValue = string | TextNode | BadgeNode | RowNode;
+
 type StatusLineItem =
-  | string
-  | TextNode
-  | BadgeNode
+  | StatusLineValue
   | { type: 'link'; props: { href: string }; children: TextNode[] };
 
 function coloredText(
@@ -235,6 +251,26 @@ function usageBadge(
   return { type: 'badge', props: { color }, children };
 }
 
+function withResetCountdown(
+  label: TextNode | BadgeNode,
+  resetsAt: number | undefined,
+): TextNode | BadgeNode | RowNode {
+  if (resetsAt === undefined) return label;
+  const ms = resetsAt * 1_000 - Date.now();
+  if (ms <= 0) return label;
+  const minutes = Math.floor(ms / 60_000);
+  const color = minutes < 30 ? 'danger' : minutes < 60 ? 'warning' : 'success';
+  return {
+    type: 'row',
+    props: { gap: 1, wrap: 'nowrap' },
+    children: [
+      label,
+      '·',
+      { type: 'badge', props: { color }, children: [formatCountdown(minutes)] },
+    ],
+  };
+}
+
 function render(state: Record<string, unknown>) {
   const configured = record(state.config).statusline_items;
   const items = Array.isArray(configured)
@@ -248,8 +284,8 @@ function render(state: Record<string, unknown>) {
   const total = record(usage.total);
   const used = number(context.used_percentage);
   const usedPercent = used === undefined ? undefined : Math.round(used);
-  const fiveHourRemaining = limitRemaining(account, 300);
-  const weeklyRemaining = limitRemaining(account, 10_080);
+  const fiveHour = limitWindow(account, 300);
+  const weekly = limitWindow(account, 10_080);
   const window = number(context.context_window_size);
   const cwd = string(record(thread.workspace).cwd);
   const showChanges = items.includes('branch-changes');
@@ -286,7 +322,7 @@ function render(state: Record<string, unknown>) {
     .filter(Boolean)
     .join(' ');
 
-  const values: Record<string, string | TextNode | BadgeNode | undefined> = {
+  const values: Record<string, StatusLineValue | undefined> = {
     'model-with-reasoning': modelLabel
       ? coloredText(
           [{ type: 'icon', props: { name: 'code' } }, ` ${modelLabel}`],
@@ -322,19 +358,25 @@ function render(state: Record<string, unknown>) {
         ? undefined
         : `${compactTokens(outputTokens)} out`,
     'five-hour-limit':
-      fiveHourRemaining === undefined
+      fiveHour === undefined
         ? undefined
-        : `5h ${fiveHourRemaining}% left`,
+        : withResetCountdown(
+            coloredText(`5h ${fiveHour.remaining}% left`, 'five-hour-limit'),
+            fiveHour.resetsAt,
+          ),
     'weekly-limit':
-      weeklyRemaining === undefined
+      weekly === undefined
         ? undefined
-        : usageBadge(
-            [
-              { type: 'icon', props: { name: 'timer' } },
-              `Weekly ${weeklyRemaining}% left`,
-            ],
-            100 - weeklyRemaining,
-            80,
+        : withResetCountdown(
+            usageBadge(
+              [
+                { type: 'icon', props: { name: 'timer' } },
+                `Weekly ${weekly.remaining}% left`,
+              ],
+              100 - weekly.remaining,
+              80,
+            ),
+            weekly.resetsAt,
           ),
     'codex-version': string(record(state.app).cli_version),
   };
