@@ -69,7 +69,7 @@ type ExtensionAPI = {
 };
 
 // Same palettes as cc-statusline, picked by the same CC_STATUSLINE_THEME so
-// the Claude Code and Pi status lines follow one flavor.
+// the Claude Code and Pi status lines follow one style.
 type Palette = {
   model: string;
   green: string;
@@ -82,50 +82,31 @@ type Palette = {
   xhigh: string;
 };
 const rgb = (r: number, g: number, b: number) => `\x1b[38;2;${r};${g};${b}m`;
+// Storm differs from Night only in its backgrounds.
+const night: Palette = {
+  model: rgb(122, 162, 247),
+  green: rgb(158, 206, 106),
+  yellow: rgb(224, 175, 104),
+  red: rgb(247, 118, 142),
+  dim: rgb(86, 95, 137),
+  low: rgb(224, 175, 104),
+  medium: rgb(158, 206, 106),
+  high: rgb(137, 135, 209),
+  xhigh: rgb(167, 165, 240),
+};
 const palettes: Record<string, Palette> = {
-  'catppuccin-latte': {
-    model: rgb(30, 102, 245),
-    green: rgb(64, 160, 43),
-    yellow: rgb(223, 142, 29),
-    red: rgb(210, 15, 57),
-    dim: rgb(156, 160, 176),
-    low: rgb(223, 142, 29),
-    medium: rgb(64, 160, 43),
-    high: rgb(114, 135, 253),
-    xhigh: rgb(136, 57, 239),
-  },
-  'catppuccin-frappe': {
-    model: rgb(140, 170, 238),
-    green: rgb(166, 209, 137),
-    yellow: rgb(229, 200, 144),
-    red: rgb(231, 130, 132),
-    dim: rgb(115, 121, 148),
-    low: rgb(229, 200, 144),
-    medium: rgb(166, 209, 137),
-    high: rgb(186, 187, 241),
-    xhigh: rgb(202, 158, 230),
-  },
-  'catppuccin-macchiato': {
-    model: rgb(138, 173, 244),
-    green: rgb(166, 218, 149),
-    yellow: rgb(238, 212, 159),
-    red: rgb(237, 135, 150),
-    dim: rgb(110, 115, 141),
-    low: rgb(238, 212, 159),
-    medium: rgb(166, 218, 149),
-    high: rgb(183, 189, 248),
-    xhigh: rgb(198, 160, 246),
-  },
-  'catppuccin-mocha': {
-    model: rgb(137, 180, 250),
-    green: rgb(166, 227, 161),
-    yellow: rgb(249, 226, 175),
-    red: rgb(243, 139, 168),
-    dim: rgb(108, 112, 134),
-    low: rgb(249, 226, 175),
-    medium: rgb(166, 227, 161),
-    high: rgb(180, 190, 254),
-    xhigh: rgb(203, 166, 247),
+  'tokyonight-night': night,
+  'tokyonight-storm': night,
+  'tokyonight-day': {
+    model: rgb(46, 125, 233),
+    green: rgb(88, 117, 57),
+    yellow: rgb(140, 108, 62),
+    red: rgb(245, 42, 101),
+    dim: rgb(132, 140, 181),
+    low: rgb(140, 108, 62),
+    medium: rgb(88, 117, 57),
+    high: rgb(96, 88, 181),
+    xhigh: rgb(121, 108, 231),
   },
 };
 const ansi: Palette = {

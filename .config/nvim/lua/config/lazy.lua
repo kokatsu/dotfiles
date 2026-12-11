@@ -12,7 +12,6 @@ require('lazy').setup({
   spec = {
     require('plugins.ui.barbar'),
     require('plugins.editor.blink'),
-    require('plugins.ui.catppuccin'),
     require('plugins.ui.colorizer'),
     require('plugins.git.difftastic'),
     require('plugins.editor.fff'),
@@ -29,9 +28,10 @@ require('lazy').setup({
     require('plugins.lang.rustaceanvim'),
     require('plugins.snacks'),
     require('plugins.lang.typescript-tools'),
+    require('plugins.ui.tokyonight'),
     require('plugins.ui.which-key'),
   },
-  install = { colorscheme = { 'catppuccin-' .. palette.flavor() } },
+  install = { colorscheme = { 'tokyonight-' .. palette.style() } },
   -- Nix store files share an mtime, so same-size edits can reuse stale bytecode.
   performance = { cache = { enabled = false } },
   checker = { enabled = true },

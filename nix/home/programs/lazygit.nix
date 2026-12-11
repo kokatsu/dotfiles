@@ -1,16 +1,17 @@
 {
   lib,
   config,
+  inputs,
   pkgs,
   isWSL,
   ...
 }: let
-  catppuccinTheme = "${config.catppuccin.sources.lazygit}/${config.catppuccin.flavor}/${config.catppuccin.accent}.yml";
+  inherit (config.tokyonight) style;
+  theme = config.tokyonightLib.recolorFile "lazygit-theme.yml" "${inputs.tokyonight}/extras/lazygit/tokyonight_${style}.yml";
 in {
-  # catppuccin/nix は theme の store パスを LG_CONFIG_FILE として sessionVariables に書くが、
+  # テーマは LG_CONFIG_FILE で読ませる。sessionVariables に store パスを書くと、
   # 起動時の環境を持ち続ける長寿命プロセス (herdr サーバー等) では旧パスが GC で消え
   # lazygit が起動しなくなる。wrapper なら常に現行世代のパスを渡せる
-  catppuccin.lazygit.enable = false;
 
   programs.lazygit = {
     enable = true;
@@ -24,7 +25,7 @@ in {
       nativeBuildInputs = [pkgs.makeWrapper];
       postBuild = ''
         wrapProgram $out/bin/lazygit \
-          --set LG_CONFIG_FILE "${catppuccinTheme},${config.xdg.configHome}/lazygit/config.yml" \
+          --set LG_CONFIG_FILE "${theme},${config.xdg.configHome}/lazygit/config.yml" \
           --set GIT_CONFIG_COUNT 1 \
           --set GIT_CONFIG_KEY_0 status.showUntrackedFiles \
           --set GIT_CONFIG_VALUE_0 all
@@ -45,8 +46,8 @@ in {
         # 既定は "02 Jan 06" / "3:04PM" (12時間表記)
         timeFormat = "2006-01-02";
         shortTimeFormat = "15:04";
-        # 色名はターミナルパレット (= catppuccin) を参照するため flavor 追従する
-        # wrapper が先に読ませる catppuccin テーマの gui.theme とはキー単位でマージされる
+        # 色名はターミナルパレット (= Tokyo Night) を参照するため style に追従する
+        # wrapper が先に読ませる Tokyo Night テーマの gui.theme とはキー単位でマージされる
         theme.branchColorPatterns = {
           "^main$" = "green";
           "^[0-9]{8}$" = "blue";
@@ -64,12 +65,12 @@ in {
           }
           {
             name = "delta";
-            # 明暗は catppuccin flavor から導出 (latte だけ light)。
+            # 明暗は Tokyo Night の style から導出 (day だけ light)。
             # git config の side-by-side は 1 列あたり 80 桁を割ると折り返しだらけに
             # なるので、狭い欄では外す。--features=-side-by-side は features を丸ごと
-            # 置き換えて catppuccin の配色まで外すため、追加指定の DELTA_FEATURES を使う
+            # 丸ごと置き換えるため、追加指定の DELTA_FEATURES を使う
             command = "{{if lt .width 160}}DELTA_FEATURES=+-side-by-side {{end}}delta ${
-              if config.catppuccin.flavor == "latte"
+              if style == "day"
               then "--light"
               else "--dark"
             } --paging=never --width={{width}}";

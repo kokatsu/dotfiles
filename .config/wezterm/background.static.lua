@@ -40,7 +40,7 @@ local function get_base_background()
   ---@diagnostic disable-next-line: missing-fields
   return {
     source = {
-      Color = '__CATPPUCCIN_BASE__',
+      Color = '__TOKYONIGHT_BG__',
     },
     opacity = base_opacity,
     width = '100%',
@@ -137,7 +137,7 @@ end
 ---@param trailing? string
 local function choice_label(active, icon, label, trailing)
   return wezterm.format({
-    { Foreground = { Color = active and colors.palette.accent or colors.palette.text } },
+    { Foreground = { Color = active and colors.palette.accent or colors.palette.fg } },
     ---@diagnostic disable-next-line: missing-fields
     { Attribute = { Intensity = active and 'Bold' or 'Normal' } },
     {

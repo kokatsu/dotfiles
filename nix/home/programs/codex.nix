@@ -6,7 +6,7 @@
   isDevcontainer,
   ...
 }: let
-  palette = config.catppuccinLib.palettes.${config.catppuccin.flavor};
+  palette = config.tokyonightLib.palettes.${config.tokyonight.style};
   mkConfig = (pkgs.formats.toml {}).generate "codex-config.toml";
   settings = {
     approval_policy = "on-request";
@@ -47,13 +47,13 @@
           CODEX_STATUSLINE_COLORS = builtins.toJSON {
             model-with-reasoning = palette.blue.hex;
             current-dir = palette.teal.hex;
-            git-branch = palette.mauve.hex;
-            pull-request-number = palette.sky.hex;
-            branch-changes = palette.subtext0.hex;
+            git-branch = palette.magenta.hex;
+            pull-request-number = palette.cyan.hex;
+            branch-changes = palette.fg_dark.hex;
             branch-additions = palette.green.hex;
             branch-deletions = palette.red.hex;
-            context-window-size = palette.subtext0.hex;
-            codex-version = palette.subtext0.hex;
+            context-window-size = palette.fg_dark.hex;
+            codex-version = palette.fg_dark.hex;
           };
           XDG_CACHE_HOME = config.xdg.cacheHome;
         };
@@ -83,6 +83,8 @@
       };
     };
     tui = {
+      # themes/ の .tmTheme をファイル名で選ぶ (下の codexThemes)
+      theme = "tokyonight-${config.tokyonight.style}";
       collapse_turn_details = true;
       copy_on_select_clear_selection = true;
       disable_paste_burst = true;
@@ -122,6 +124,11 @@
     // lib.optionalAttrs (!isDevcontainer) {
       "${config.xdg.dataHome}/nono-agent/codex" = mkConfig (removeAttrs settings ["marketplaces" "plugins"]);
     };
+  codexThemes = lib.mapAttrs' (dir: _:
+    lib.nameValuePair "${dir}/themes/tokyonight-${config.tokyonight.style}.tmTheme" {
+      source = config.tokyonightLib.tmTheme config.tokyonight.style;
+    })
+  codexConfigs;
 in {
   home = {
     packages = [
@@ -130,104 +137,106 @@ in {
         exec ${pkgs.bash}/bin/bash ${../../../scripts/codex-launch.sh} ${lib.getExe pkgs.codex} "$@"
       ''))
     ];
-    file = {
-      ".config/codex/AGENTS.md".source = import ../agent-instructions.nix {inherit lib pkgs;} "codex-AGENTS.md" {
-        title = ''
-          # Codex Configuration
+    file =
+      codexThemes
+      // {
+        ".config/codex/AGENTS.md".source = import ../agent-instructions.nix {inherit lib pkgs;} "codex-AGENTS.md" {
+          title = ''
+            # Codex Configuration
 
-        '';
-        memory = ''
-          ## Memory
+          '';
+          memory = ''
+            ## Memory
 
-          When saving memories or context to files, write in English regardless of the
-          conversation language. Follow the session's rules for when saving is allowed.
+            When saving memories or context to files, write in English regardless of the
+            conversation language. Follow the session's rules for when saving is allowed.
 
-        '';
-        afterEnvironment = "";
-        testingHeading = ''
-          ## Testing and delegation
+          '';
+          afterEnvironment = "";
+          testingHeading = ''
+            ## Testing and delegation
 
-        '';
-        afterTesting = ''
-          When subagent delegation is authorized, use it for independent work that
-          benefits from parallel execution. Give each agent a bounded task and integrate
-          its results before reporting completion. Keep simple edits with one agent.
+          '';
+          afterTesting = ''
+            When subagent delegation is authorized, use it for independent work that
+            benefits from parallel execution. Give each agent a bounded task and integrate
+            its results before reporting completion. Keep simple edits with one agent.
 
-          ## pstack
+            ## pstack
 
-          When a `pstack:` skill tells you to read the Claude Code adapter, read
-          `$CODEX_HOME/pstack-adapter.md` instead and follow its mappings.
+            When a `pstack:` skill tells you to read the Claude Code adapter, read
+            `$CODEX_HOME/pstack-adapter.md` instead and follow its mappings.
 
-        '';
-      };
-      # plugin add はキャッシュを plugin.json の version の名前で作る
-      ".config/codex/pstack-adapter.md".text =
-        builtins.replaceStrings ["@pstackRoot@"] [
-          "${config.xdg.configHome}/codex/plugins/cache/cursor-plugins/pstack/${(lib.importJSON "${inputs.cursor-plugins}/pstack/plugin.json").version}/"
-        ]
-        (builtins.readFile ../../../.config/codex/pstack-adapter.md);
+          '';
+        };
+        # plugin add はキャッシュを plugin.json の version の名前で作る
+        ".config/codex/pstack-adapter.md".text =
+          builtins.replaceStrings ["@pstackRoot@"] [
+            "${config.xdg.configHome}/codex/plugins/cache/cursor-plugins/pstack/${(lib.importJSON "${inputs.cursor-plugins}/pstack/plugin.json").version}/"
+          ]
+          (builtins.readFile ../../../.config/codex/pstack-adapter.md);
 
-      # built-in skills (.system) を残すため、共有するskillだけを個別にリンクする。
-      ".config/codex/skills/browser-research".source = ../../../.config/codex/skills/browser-research;
-      ".config/codex/skills/herdr-peer".source = ../../../.config/codex/skills/herdr-peer;
+        # built-in skills (.system) を残すため、共有するskillだけを個別にリンクする。
+        ".config/codex/skills/browser-research".source = ../../../.config/codex/skills/browser-research;
+        ".config/codex/skills/herdr-peer".source = ../../../.config/codex/skills/herdr-peer;
 
-      ".config/codex/hooks.json" = {
-        # Codex は中身や並びの変わったフックを承認されるまで実行しない。対話モードは起動時に
-        # 承認を求めるが、codex exec には承認の手順が無い。
-        onChange = ''
-          warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec（pstack・herdr-peer を含む）では agent-guard が実行されない可能性があります。"
-        '';
-        text = let
-          # herdr.nix が配置する共有フック (Claude Code 側と同じ実装)。
-          reportSession = [
-            {
-              hooks = [
-                {
-                  command = "bash '${config.xdg.configHome}/herdr/hooks/report-agent-session.sh' session codex";
-                  timeout = 10;
-                  type = "command";
-                }
-              ];
-            }
-          ];
-          guard = {
-            # Codex が stderr を拒否理由としてモデルに渡すのは exit 2 のときだけ。
-            command = "test -x '${config.home.profileDirectory}/bin/agent-guard' || { echo 'agent-guard not found; run home-manager switch' >&2; exit 2; }; exec '${config.home.profileDirectory}/bin/agent-guard' codex";
-            onFailure = "block";
-            type = "command";
-          };
-        in
-          builtins.toJSON {
-            hooks = {
-              PostToolUse = [
-                {
-                  matcher = "^apply_patch$";
-                  hooks = [
-                    {
-                      command = "bash '${config.xdg.configHome}/ai-writing/check-ai-writing.sh'";
-                      timeout = 15;
-                      type = "command";
-                    }
-                  ];
-                }
-              ];
-              # apply_patch を Bash の matcher に足さず後ろに別の組で置くのは、承認済みの
-              # Bash 側の組を変えないため。変えると承認し直すまで Bash のガードが止まる。
-              PreToolUse = [
-                {
-                  matcher = "^Bash$";
-                  hooks = [guard];
-                }
-                {
-                  matcher = "^apply_patch$";
-                  hooks = [guard];
-                }
-              ];
-              SessionStart = reportSession;
+        ".config/codex/hooks.json" = {
+          # Codex は中身や並びの変わったフックを承認されるまで実行しない。対話モードは起動時に
+          # 承認を求めるが、codex exec には承認の手順が無い。
+          onChange = ''
+            warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec（pstack・herdr-peer を含む）では agent-guard が実行されない可能性があります。"
+          '';
+          text = let
+            # herdr.nix が配置する共有フック (Claude Code 側と同じ実装)。
+            reportSession = [
+              {
+                hooks = [
+                  {
+                    command = "bash '${config.xdg.configHome}/herdr/hooks/report-agent-session.sh' session codex";
+                    timeout = 10;
+                    type = "command";
+                  }
+                ];
+              }
+            ];
+            guard = {
+              # Codex が stderr を拒否理由としてモデルに渡すのは exit 2 のときだけ。
+              command = "test -x '${config.home.profileDirectory}/bin/agent-guard' || { echo 'agent-guard not found; run home-manager switch' >&2; exit 2; }; exec '${config.home.profileDirectory}/bin/agent-guard' codex";
+              onFailure = "block";
+              type = "command";
             };
-          };
+          in
+            builtins.toJSON {
+              hooks = {
+                PostToolUse = [
+                  {
+                    matcher = "^apply_patch$";
+                    hooks = [
+                      {
+                        command = "bash '${config.xdg.configHome}/ai-writing/check-ai-writing.sh'";
+                        timeout = 15;
+                        type = "command";
+                      }
+                    ];
+                  }
+                ];
+                # apply_patch を Bash の matcher に足さず後ろに別の組で置くのは、承認済みの
+                # Bash 側の組を変えないため。変えると承認し直すまで Bash のガードが止まる。
+                PreToolUse = [
+                  {
+                    matcher = "^Bash$";
+                    hooks = [guard];
+                  }
+                  {
+                    matcher = "^apply_patch$";
+                    hooks = [guard];
+                  }
+                ];
+                SessionStart = reportSession;
+              };
+            };
+        };
       };
-    };
 
     # git管理の設定とCodex自身が書き戻すローカル状態をマージする。
     activation.mergeCodexConfig =

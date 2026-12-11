@@ -55,7 +55,7 @@ in {
       // {
         "${config.xdg.configHome}/zsh/.zshrc".source = ../../../.config/zsh/.zshrc;
         "${config.xdg.configHome}/zsh/ls-colors".source = pkgs.runCommand "ls-colors" {} ''
-          ${lib.getExe pkgs.vivid} generate catppuccin-${config.catppuccin.flavor} > "$out"
+          ${lib.getExe pkgs.vivid} generate tokyonight-${config.tokyonight.style} | sed ${config.tokyonightLib.recolorSed} > "$out"
         '';
         "${config.xdg.configHome}/zsh/config.d".source = config.lib.file.mkOutOfStoreSymlink "${validDotfilesDir}/.config/zsh/config.d";
         "${config.xdg.configHome}/zsh/functions.d".source = config.lib.file.mkOutOfStoreSymlink "${validDotfilesDir}/.config/zsh/functions.d";

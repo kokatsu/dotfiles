@@ -58,31 +58,31 @@ print('')
 
 local palette = require('utils.palette')
 
-local function with_catppuccin_flavor(flavor, fn)
-  local previous = vim.env.CATPPUCCIN_FLAVOR
-  vim.env.CATPPUCCIN_FLAVOR = flavor
+local function with_tokyonight_style(style, fn)
+  local previous = vim.env.TOKYONIGHT_STYLE
+  vim.env.TOKYONIGHT_STYLE = style
   local ok, err = pcall(fn)
-  vim.env.CATPPUCCIN_FLAVOR = previous
+  vim.env.TOKYONIGHT_STYLE = previous
   if not ok then
     error(err)
   end
 end
 
-test('Catppuccin flavor defaults when the value is unset', function()
-  with_catppuccin_flavor(nil, function()
-    assert_true(palette.flavor() == 'mocha', 'unexpected default flavor')
+test('Tokyo Night style defaults when the value is unset', function()
+  with_tokyonight_style(nil, function()
+    assert_true(palette.style() == 'night', 'unexpected default style')
   end)
 end)
 
-test('Catppuccin flavor rejects an empty value', function()
-  with_catppuccin_flavor('', function()
-    assert_true(palette.flavor() == 'mocha', 'empty flavor did not use the default')
+test('Tokyo Night style rejects an empty value', function()
+  with_tokyonight_style('', function()
+    assert_true(palette.style() == 'night', 'empty style did not use the default')
   end)
 end)
 
-test('Catppuccin flavor keeps a custom value', function()
-  with_catppuccin_flavor('frappe', function()
-    assert_true(palette.flavor() == 'frappe', 'custom flavor was not preserved')
+test('Tokyo Night style keeps a custom value', function()
+  with_tokyonight_style('day', function()
+    assert_true(palette.style() == 'day', 'custom style was not preserved')
   end)
 end)
 

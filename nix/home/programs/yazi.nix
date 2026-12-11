@@ -5,11 +5,51 @@
   inputs,
   ...
 }: let
-  # Latte はライトなので、暗い背景では Mocha を使う
-  darkFlavor =
-    if config.catppuccin.flavor == "latte"
-    then "catppuccin-mocha"
-    else "catppuccin-${config.catppuccin.flavor}";
+  # 配布ファイルは theme.toml 形式で、dark と light を同時に指定できないため flavor に組み直す。
+  # tmtheme.xml はプレビューのシンタックスハイライト
+  darkStyle =
+    if config.tokyonight.style == "day"
+    then "night"
+    else config.tokyonight.style;
+  # 配布ファイルは古い yazi のキー配置なので、yazi 26.9 の配置へ移す。
+  # 対応先の無い tab_width、separator_open/close、help.footer は捨てて yazi の既定値に任せる
+  migrateTheme = t:
+    lib.removeAttrs t ["completion"]
+    // {
+      mgr = lib.removeAttrs t.mgr ["hovered" "preview_hovered" "tab_active" "tab_inactive" "tab_width"];
+      indicator = {
+        current = t.mgr.hovered;
+        preview = t.mgr.preview_hovered;
+      };
+      tabs = {
+        active = t.mgr.tab_active;
+        inactive = t.mgr.tab_inactive;
+      };
+      status = lib.removeAttrs t.status ["separator_open" "separator_close"];
+      cmp = t.completion;
+      # rules は name が url に変わり、mime は "**/" で始まる URL 形式で照合する
+      filetype.rules = map (r:
+        lib.removeAttrs r ["name"]
+        // lib.optionalAttrs (r ? name) {url = r.name;}
+        // lib.optionalAttrs (r ? mime) {mime = "**/${r.mime}";})
+      t.filetype.rules;
+      confirm = lib.removeAttrs t.confirm ["content"] // {body = t.confirm.content;};
+      help =
+        lib.removeAttrs t.help ["on" "run" "footer"]
+        // {
+          chord = t.help.on;
+          action = t.help.run;
+        };
+    };
+  flavorToml = style:
+    (pkgs.formats.toml {}).generate "flavor.toml"
+    (migrateTheme (builtins.fromTOML (builtins.readFile "${inputs.tokyonight}/extras/yazi/tokyonight_${style}.toml")));
+  mkFlavor = style:
+    pkgs.runCommand "tokyonight-${style}.yazi" {} ''
+      mkdir "$out"
+      sed ${config.tokyonightLib.recolorSed} ${flavorToml style} > "$out/flavor.toml"
+      cp ${config.tokyonightLib.tmTheme style} "$out/tmtheme.xml"
+    '';
   # opener の `for` は WSL と素の Linux を区別できないため、実行時に判定する
   openWithDefaultApp = arg: "if command -v wslview >/dev/null 2>&1; then wslview ${arg}; elif [ \"$(uname)\" = \"Darwin\" ]; then open ${arg}; else xdg-open ${arg}; fi";
 in {
@@ -204,8 +244,8 @@ in {
     };
     theme = {
       flavor = {
-        dark = darkFlavor;
-        light = "catppuccin-latte";
+        dark = "tokyonight-${darkStyle}";
+        light = "tokyonight-day";
       };
     };
     initLua = ../../../.config/yazi/init.lua;
@@ -224,7 +264,10 @@ in {
       vcs-files = pkgs.yaziPlugins.vcs-files;
       zoom = pkgs.yaziPlugins.zoom;
     };
-    flavors = lib.genAttrs ["catppuccin-latte" darkFlavor] (name: "${inputs.yazi-flavors}/${name}.yazi");
+    flavors = {
+      "tokyonight-${darkStyle}" = mkFlavor darkStyle;
+      tokyonight-day = mkFlavor "day";
+    };
   };
   xdg.configFile."yazi/git-changes.sh".source = ../../../.config/yazi/git-changes.sh;
 }

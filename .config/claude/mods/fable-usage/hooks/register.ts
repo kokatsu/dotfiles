@@ -50,33 +50,7 @@ const THEME_ARGV = ['sh', '-c', 'printf %s "$CC_STATUSLINE_THEME"'];
 // cc-statusline's palettes and thresholds, picked by the same CC_STATUSLINE_THEME,
 // so this line matches the 7d line the statusLine command prints above it.
 type Palette = { dim: string; green: string; yellow: string; red: string };
-const rgb = (r: number, g: number, b: number) => `\x1b[38;2;${r};${g};${b}m`;
-const PALETTES: Record<string, Palette> = {
-  'catppuccin-latte': {
-    dim: rgb(156, 160, 176),
-    green: rgb(64, 160, 43),
-    yellow: rgb(223, 142, 29),
-    red: rgb(210, 15, 57),
-  },
-  'catppuccin-frappe': {
-    dim: rgb(115, 121, 148),
-    green: rgb(166, 209, 137),
-    yellow: rgb(229, 200, 144),
-    red: rgb(231, 130, 132),
-  },
-  'catppuccin-macchiato': {
-    dim: rgb(110, 115, 141),
-    green: rgb(166, 218, 149),
-    yellow: rgb(238, 212, 159),
-    red: rgb(237, 135, 150),
-  },
-  'catppuccin-mocha': {
-    dim: rgb(108, 112, 134),
-    green: rgb(166, 227, 161),
-    yellow: rgb(249, 226, 175),
-    red: rgb(243, 139, 168),
-  },
-};
+const PALETTES: Record<string, Palette> = {};
 const ANSI: Palette = {
   dim: '\x1b[2m',
   green: '\x1b[32m',

@@ -9,7 +9,7 @@ local M = {}
 M.show_status_badge = function(window, message)
   window:set_right_status(wezterm.format({
     { Background = { Color = colors.palette.red } },
-    { Foreground = { Color = colors.palette.crust } },
+    { Foreground = { Color = colors.palette.bg_dark1 } },
     { Text = ' ' .. message .. ' ' },
   }))
 end
@@ -31,29 +31,29 @@ local process_icons = {
   ['python3'] = { icon = nf.dev_python, color = colors.palette.yellow },
   ['node'] = { icon = nf.md_nodejs, color = colors.palette.green },
   ['npm'] = { icon = nf.md_npm, color = colors.palette.red },
-  ['pnpm'] = { icon = nf.md_npm, color = colors.palette.peach },
+  ['pnpm'] = { icon = nf.md_npm, color = colors.palette.orange },
   ['deno'] = { icon = nf.seti_typescript, color = colors.palette.yellow },
-  ['bun'] = { icon = nf.md_food_croissant, color = colors.palette.peach },
-  ['cargo'] = { icon = nf.dev_rust, color = colors.palette.peach },
-  ['rustc'] = { icon = nf.dev_rust, color = colors.palette.peach },
-  ['go'] = { icon = nf.md_language_go, color = colors.palette.sky },
-  ['git'] = { icon = nf.dev_git, color = colors.palette.peach },
-  ['lazygit'] = { icon = nf.dev_git, color = colors.palette.peach },
-  ['git-graph'] = { icon = nf.dev_git, color = colors.palette.peach },
-  ['gh'] = { icon = nf.dev_github_badge, color = colors.palette.lavender },
+  ['bun'] = { icon = nf.md_food_croissant, color = colors.palette.orange },
+  ['cargo'] = { icon = nf.dev_rust, color = colors.palette.orange },
+  ['rustc'] = { icon = nf.dev_rust, color = colors.palette.orange },
+  ['go'] = { icon = nf.md_language_go, color = colors.palette.cyan },
+  ['git'] = { icon = nf.dev_git, color = colors.palette.orange },
+  ['lazygit'] = { icon = nf.dev_git, color = colors.palette.orange },
+  ['git-graph'] = { icon = nf.dev_git, color = colors.palette.orange },
+  ['gh'] = { icon = nf.dev_github_badge, color = colors.palette.purple },
   ['bat'] = { icon = nf.md_file_document, color = colors.palette.yellow },
   ['eza'] = { icon = nf.md_folder, color = colors.palette.blue },
-  ['fd'] = { icon = nf.md_file_search, color = colors.palette.mauve },
-  ['make'] = { icon = nf.seti_makefile, color = colors.palette.peach },
-  ['nix'] = { icon = nf.linux_nixos, color = colors.palette.sky },
-  ['ssh'] = { icon = nf.md_ssh, color = colors.palette.mauve },
-  ['claude'] = { icon = nf.md_robot_happy, color = colors.palette.peach },
-  ['zsh'] = { icon = nf.dev_terminal, color = colors.palette.text },
-  ['bash'] = { icon = nf.dev_terminal, color = colors.palette.text },
-  ['fish'] = { icon = nf.dev_terminal, color = colors.palette.text },
+  ['fd'] = { icon = nf.md_file_search, color = colors.palette.magenta },
+  ['make'] = { icon = nf.seti_makefile, color = colors.palette.orange },
+  ['nix'] = { icon = nf.linux_nixos, color = colors.palette.cyan },
+  ['ssh'] = { icon = nf.md_ssh, color = colors.palette.magenta },
+  ['claude'] = { icon = nf.md_robot_happy, color = colors.palette.orange },
+  ['zsh'] = { icon = nf.dev_terminal, color = colors.palette.fg },
+  ['bash'] = { icon = nf.dev_terminal, color = colors.palette.fg },
+  ['fish'] = { icon = nf.dev_terminal, color = colors.palette.fg },
 }
 
-local default_icon = { icon = nf.md_folder_marker, color = colors.palette.text }
+local default_icon = { icon = nf.md_folder_marker, color = colors.palette.fg }
 
 -- *-watch スクリプトが書く JSON キャッシュの読み込み。
 -- 読み手は status bar の更新ごとに呼ばれるので、ファイル I/O は 30 秒に 1 回に抑える
@@ -198,9 +198,9 @@ local function format_feed_status()
       -- 詰めると隣とくっついて見える
       local service_icon = feed_service_icon(info)
       local icons = feed_kind_icon(info) .. (service_icon and (' ' .. service_icon) or '')
-      table.insert(elements, { Foreground = { Color = colors.palette.overlay1 } })
+      table.insert(elements, { Foreground = { Color = colors.palette.dark5 } })
       table.insert(elements, { Text = icons .. ' ' })
-      table.insert(elements, { Foreground = { Color = colors.palette.text } })
+      table.insert(elements, { Foreground = { Color = colors.palette.fg } })
       table.insert(elements, { Text = tostring(info.unread_count) .. ' ' })
     end
   end
@@ -215,7 +215,7 @@ local function format_feed_last_updated()
   end
 
   return {
-    { Foreground = { Color = colors.palette.overlay1 } },
+    { Foreground = { Color = colors.palette.dark5 } },
     { Text = nf.md_clock_outline .. ' ' .. os.date('%H:%M', data.last_updated) .. ' ' },
   }
 end
@@ -241,7 +241,7 @@ local function format_disk_status()
       local color = info.level == 'critical' and colors.palette.red or colors.palette.yellow
       table.insert(elements, { Foreground = { Color = color } })
       table.insert(elements, { Text = '󰋊 ' })
-      table.insert(elements, { Foreground = { Color = colors.palette.text } })
+      table.insert(elements, { Foreground = { Color = colors.palette.fg } })
       table.insert(elements, {
         Text = info.label .. ' ' .. tostring(info.used_percent) .. '% / ' .. tostring(info.available_gib) .. 'G free ',
       })
@@ -284,21 +284,21 @@ local github_icon = utf8.char(0xea84)
 local service_status_colors = {
   none = colors.palette.green,
   minor = colors.palette.yellow,
-  major = colors.palette.peach,
+  major = colors.palette.orange,
   critical = colors.palette.red,
 }
 
 local service_component_colors = {
   degraded_performance = colors.palette.yellow,
-  partial_outage = colors.palette.peach,
+  partial_outage = colors.palette.orange,
   major_outage = colors.palette.red,
-  under_maintenance = colors.palette.sky,
+  under_maintenance = colors.palette.cyan,
 }
 
 local service_impact_colors = {
   none = colors.palette.yellow,
   minor = colors.palette.yellow,
-  major = colors.palette.peach,
+  major = colors.palette.orange,
   critical = colors.palette.red,
 }
 
@@ -348,7 +348,7 @@ local function format_service_status(filename, icon)
   local color
 
   if not data or not data.last_updated or os.time() - data.last_updated > SERVICE_STATUS_TTL then
-    color = colors.palette.overlay1
+    color = colors.palette.dark5
   else
     local components = data.components or {}
     local incidents = data.incidents or {}
@@ -464,16 +464,16 @@ M.apply = function()
     local icon_color
     if tab.is_active then
       bg_color = default_color
-      fg_color = colors.palette.crust
-      icon_color = colors.palette.crust
+      fg_color = colors.palette.bg_dark1
+      icon_color = colors.palette.bg_dark1
     else
-      bg_color = hover and colors.palette.surface1 or colors.palette.mantle
-      fg_color = hover and colors.palette.text or colors.palette.subtext0
+      bg_color = hover and colors.palette.fg_gutter or colors.palette.bg_dark
+      fg_color = hover and colors.palette.fg or colors.palette.fg_dark
       icon_color = icon_info.color
     end
 
     return {
-      { Background = { Color = colors.palette.crust } },
+      { Background = { Color = colors.palette.bg_dark1 } },
       { Foreground = { Color = bg_color } },
       { Text = left_edge },
       { Background = { Color = bg_color } },
@@ -483,7 +483,7 @@ M.apply = function()
       { Foreground = { Color = fg_color } },
       { Text = title .. suffix },
       { Attribute = { Intensity = 'Normal' } },
-      { Background = { Color = colors.palette.crust } },
+      { Background = { Color = colors.palette.bg_dark1 } },
       { Foreground = { Color = bg_color } },
       { Text = right_edge },
     }

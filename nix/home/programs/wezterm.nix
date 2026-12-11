@@ -10,9 +10,28 @@
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
   # gitignore 対象のため flake のソースに入らず、作業ツリーから直接リンクする
   backgroundsLua = "${validDotfilesDir}/.config/wezterm/backgrounds.lua";
-  p = config.catppuccinLib.palettes.${config.catppuccin.flavor};
-  accent = p.${config.catppuccin.accent};
-  names = config.catppuccinLib.flavorNames config.catppuccin.flavor;
+  inherit (config.tokyonight) style;
+  p = config.tokyonightLib.palettes.${style};
+  paletteLua = lib.generators.toLua {} ({accent = p.blue.hex;}
+    // lib.genAttrs [
+      "magenta"
+      "purple"
+      "red"
+      "orange"
+      "yellow"
+      "green"
+      "cyan"
+      "blue1"
+      "blue"
+      "fg"
+      "fg_dark"
+      "dark5"
+      "fg_gutter"
+      "bg_highlight"
+      "bg"
+      "bg_dark"
+      "bg_dark1"
+    ] (name: p.${name}.hex));
 in {
   home = {
     file = {
@@ -20,9 +39,9 @@ in {
         staticContent = builtins.readFile ../../../.config/wezterm/background.static.lua;
       in
         builtins.replaceStrings
-        ["__CATPPUCCIN_BASE__" "__BASE_OPACITY__"]
+        ["__TOKYONIGHT_BG__" "__BASE_OPACITY__"]
         [
-          p.base.hex
+          p.bg.hex
           (
             if isDarwin
             then "0.85"
@@ -33,49 +52,41 @@ in {
       ".config/wezterm/colors.lua".text =
         # lua
         ''
+          local wezterm = require('wezterm')
+
           local M = {}
 
-          local color_scheme = '${names.spaced}'
+          local color_scheme = 'tokyonight_${style}'
 
-          local palette = {
-            accent = '${accent.hex}',
-            mauve = '${p.mauve.hex}',
-            red = '${p.red.hex}',
-            peach = '${p.peach.hex}',
-            yellow = '${p.yellow.hex}',
-            green = '${p.green.hex}',
-            sky = '${p.sky.hex}',
-            sapphire = '${p.sapphire.hex}',
-            blue = '${p.blue.hex}',
-            lavender = '${p.lavender.hex}',
-            text = '${p.text.hex}',
-            subtext0 = '${p.subtext0.hex}',
-            overlay1 = '${p.overlay1.hex}',
-            surface1 = '${p.surface1.hex}',
-            surface0 = '${p.surface0.hex}',
-            base = '${p.base.hex}',
-            mantle = '${p.mantle.hex}',
-            crust = '${p.crust.hex}',
-          }
+          local recolor = ${lib.generators.toLua {} config.tokyonightLib.recolor}
+
+          local palette = ${paletteLua}
 
           M.palette = palette
 
           M.apply_to_config = function(config)
+            local scheme = wezterm.color.get_builtin_schemes()[color_scheme]
+            for _, key in ipairs({ 'ansi', 'brights' }) do
+              for i, c in ipairs(scheme[key]) do
+                scheme[key][i] = recolor[c:lower()] or c
+              end
+            end
+            config.color_schemes = { [color_scheme] = scheme }
             config.color_scheme = color_scheme
             config.colors = {
-              cursor_bg = palette.sapphire,
-              cursor_fg = palette.base,
-              cursor_border = palette.sapphire,
-              compose_cursor = palette.peach,
+              cursor_bg = palette.blue1,
+              cursor_fg = palette.bg,
+              cursor_border = palette.blue1,
+              compose_cursor = palette.orange,
               split = palette.accent,
               tab_bar = {
-                background = palette.crust,
-                new_tab = { bg_color = palette.crust, fg_color = palette.accent },
-                new_tab_hover = { bg_color = palette.surface1, fg_color = palette.accent },
+                background = palette.bg_dark1,
+                new_tab = { bg_color = palette.bg_dark1, fg_color = palette.accent },
+                new_tab_hover = { bg_color = palette.fg_gutter, fg_color = palette.accent },
               },
             }
-            config.command_palette_bg_color = palette.surface0
-            config.command_palette_fg_color = palette.text
+            config.command_palette_bg_color = palette.bg_highlight
+            config.command_palette_fg_color = palette.fg
           end
 
           return M

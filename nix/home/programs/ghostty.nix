@@ -1,4 +1,12 @@
-{config, ...}: {
+{
+  config,
+  inputs,
+  ...
+}: let
+  themeName = "tokyonight_${config.tokyonight.style}";
+in {
+  xdg.configFile."ghostty/themes/${themeName}".source = config.tokyonightLib.recolorFile themeName "${inputs.tokyonight}/extras/ghostty/${themeName}";
+
   programs.ghostty = {
     enable = true;
     # macOS は Homebrew、WSL はホスト側のターミナルを使う。ここでは設定だけを管理。
@@ -58,8 +66,7 @@
         "ctrl+shift+l=inspector:toggle"
         "global:ctrl+grave_accent=toggle_quick_terminal"
       ];
-      # Ghostty に同梱されたテーマのファイル名 (例: Catppuccin Mocha)。
-      theme = (config.catppuccinLib.flavorNames config.catppuccin.flavor).spaced;
+      theme = themeName;
     };
   };
 }

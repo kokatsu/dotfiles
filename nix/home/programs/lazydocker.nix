@@ -1,7 +1,5 @@
 {config, ...}: let
-  flavor = config.catppuccin.flavor;
-  p = config.catppuccinLib.palettes.${flavor};
-  accent = p.${config.catppuccin.accent};
+  p = config.tokyonightLib.palettes.${config.tokyonight.style};
 in {
   programs.lazydocker = {
     enable = true;
@@ -9,10 +7,10 @@ in {
       gui = {
         sidePanelWidth = 0.333;
         theme = {
-          activeBorderColor = [accent.hex "bold"];
-          inactiveBorderColor = [p.overlay0.hex];
-          selectedLineBgColor = [p.surface0.hex];
-          optionsTextColor = [accent.hex];
+          activeBorderColor = [p.blue.hex "bold"];
+          inactiveBorderColor = [p.comment.hex];
+          selectedLineBgColor = [p.bg_visual.hex];
+          optionsTextColor = [p.blue.hex];
         };
       };
 

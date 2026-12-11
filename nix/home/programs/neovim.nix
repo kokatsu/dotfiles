@@ -11,6 +11,7 @@ in {
   xdg.configFile =
     {
       "kakehashi/kakehashi.toml".source = pkgs.kakehashi-config;
+      "nvim/lua/utils/recolor.lua".text = "return ${lib.generators.toLua {} config.tokyonightLib.recolor}\n";
       nvim = {
         source = lib.fileset.toSource {
           root = nvim;

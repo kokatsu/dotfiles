@@ -1,4 +1,4 @@
--- ハイライト設定 (flavor 非依存のもの; flavor 連動は catppuccin.nvim の custom_highlights へ)
+-- ハイライト設定 (style 非依存のもの; style 連動は tokyonight.nvim の on_highlights へ)
 
 vim.api.nvim_set_hl(0, 'SnacksPicker', { bg = 'NONE' })
 vim.api.nvim_set_hl(0, 'SnacksPickerBorder', { bg = 'NONE' })

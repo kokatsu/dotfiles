@@ -1,25 +1,5 @@
 {
   "nodes": {
-    "catppuccin": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796392436,
-        "narHash": "sha256-nsdqvA9bfTGSHRV2ixXHzflDCsug/g5JobtidNYRNg4=",
-        "owner": "catppuccin",
-        "repo": "nix",
-        "rev": "03f1745409304d845eb408645d815c5469ad9939",
-        "type": "github"
-      },
-      "original": {
-        "owner": "catppuccin",
-        "repo": "nix",
-        "type": "github"
-      }
-    },
     "cc-statusline": {
       "inputs": {
         "nixpkgs": [
@@ -292,7 +272,6 @@
     },
     "root": {
       "inputs": {
-        "catppuccin": "catppuccin",
         "cc-statusline": "cc-statusline",
         "cursor-plugins": "cursor-plugins",
         "herdr-numbering": "herdr-numbering",
@@ -307,7 +286,7 @@
         "pkl-neovim": "pkl-neovim",
         "rex": "rex",
         "tmux-grammar": "tmux-grammar",
-        "yazi-flavors": "yazi-flavors",
+        "tokyonight": "tokyonight",
         "zeno-zsh": "zeno-zsh",
         "zim-completion": "zim-completion",
         "zim-environment": "zim-environment",
@@ -355,19 +334,20 @@
         "type": "github"
       }
     },
-    "yazi-flavors": {
+    "tokyonight": {
       "flake": false,
       "locked": {
-        "lastModified": 1794244702,
-        "narHash": "sha256-lITDt1QvL54u6gbJiGixPyP6lk72f3rkiNPDrUg6G8I=",
-        "owner": "yazi-rs",
-        "repo": "flavors",
-        "rev": "38c08d8eb9ea0d28c8c911a249a08f27ba2151ac",
+        "lastModified": 1761247814,
+        "narHash": "sha256-kQsV0x8/ycFp3+S6YKyiKFsAG5taOdQmx/dMuDqGyEQ=",
+        "owner": "folke",
+        "repo": "tokyonight.nvim",
+        "rev": "545d72cde6400835d895160ecb5853874fd5156d",
         "type": "github"
       },
       "original": {
-        "owner": "yazi-rs",
-        "repo": "flavors",
+        "owner": "folke",
+        "ref": "v4.14.1",
+        "repo": "tokyonight.nvim",
         "type": "github"
       }
     },

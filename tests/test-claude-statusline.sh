@@ -10,9 +10,7 @@ trap 'rm -rf -- "$test_dir"' EXIT
 mkdir -p "$test_dir/bin"
 export PATH="$test_dir/bin:$PATH"
 export XDG_CACHE_HOME="$test_dir"
-for name in catppuccin-macchiato catppuccin-latte default; do
-  printf 'fable-%s' "$name" >"$test_dir/claude-fable-usage.$name"
-done
+printf 'fable-default' >"$test_dir/claude-fable-usage.default"
 cat >"$test_dir/bin/cc-statusline" <<'STUB'
 #!/usr/bin/env bash
 printf 'top\nweekly'
@@ -27,9 +25,7 @@ check() {
   if [[ $got == "$want" ]]; then pass "separator for '$theme'"; else fail "separator for '$theme': $(printf %q "$got")"; fi
 }
 
-check catppuccin-macchiato '38;2;110;115;141' catppuccin-macchiato
-check catppuccin-latte '38;2;156;160;176' catppuccin-latte
 check '' '2' default
-check constructor '2' default
+check tokyonight-night '2' default
 
 ((failures == 0))

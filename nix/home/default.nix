@@ -2,7 +2,6 @@
   pkgs,
   lib,
   config,
-  inputs,
   username,
   ...
 }: let
@@ -14,7 +13,7 @@
 in {
   imports = [
     ./ai-writing.nix
-    ./catppuccin-palette.nix
+    ./tokyonight-palette.nix
     ./packages.nix
     ./files.nix
     ./activation.nix
@@ -56,62 +55,11 @@ in {
     ./services/claude-otel.nix
     ./services/devcontainer-transcripts.nix
     ./services/watch.nix
-    ./themes/catppuccin-env.nix
+    ./themes/tokyonight-env.nix
     ./themes/claude-code.nix
   ];
 
-  catppuccin = {
-    enable = true;
-    # port 自動有効化フラグ。enable の現行値 (true) を明示して移行警告を抑制。
-    # release 27.05 以降は port の enable デフォルトが autoEnable 基準に切り替わる。
-    autoEnable = true;
-    flavor = "mocha";
-    accent = "blue";
-
-    # ポート生成に使う whiskers を nixpkgs の prebuilt 版に差し替える。
-    # catppuccin/nix 同梱の whiskers は自前ビルド (= cache.nixos.org に無く毎回
-    # ソースコンパイル) で、しかも nativeBuildInput のためランタイム closure に
-    # 入らず GC されやすい → ポート再ビルドのたびに再コンパイルされ switch が遅い。
-    # nixpkgs の catppuccin-whiskers はバイナリキャッシュ済み。
-    sources = let
-      base = inputs.catppuccin.packages.${pkgs.stdenv.hostPlatform.system};
-      fastBuild = base.buildCatppuccinPort.override {
-        whiskers = pkgs.catppuccin-whiskers;
-      };
-      # 現在有効な integration が参照する Whiskers 製 port だけを差し替える。
-      # package set 全体の mapAttrs は、未使用 port の derivation まで評価するため避ける。
-      # Catppuccin 対応プログラムを追加した場合は、必要な port をこのリストにも追加する。
-      whiskersPorts = [
-        "bat"
-        "btop"
-        "eza"
-        "fzf"
-        "glamour"
-        "lazygit"
-      ];
-      overridePort = name: let
-        drv = base.${name};
-      in
-        # pkgs/<port> 由来 (override 可) は引数だけ差し替えて固有設定を維持。
-        if drv ? override
-        then
-          drv.override (old:
-            (lib.optionalAttrs (old ? buildCatppuccinPort) {buildCatppuccinPort = fastBuild;})
-            // (lib.optionalAttrs (old ? whiskers) {whiskers = pkgs.catppuccin-whiskers;}))
-        # sources.json のみ由来 (override なし) は fast 版で同名 port を再生成。
-        else fastBuild {port = name;};
-    in
-      builtins.listToAttrs (map (name: {
-          inherit name;
-          value = overridePort name;
-        })
-        whiskersPorts);
-    # 手動管理 or カスタムテンプレートで管理
-    nvim.enable = false;
-    ghostty.enable = false;
-    wezterm.enable = false;
-    yazi.enable = false;
-  };
+  tokyonight.style = "night";
 
   programs.home-manager.enable = true;
 
@@ -172,11 +120,11 @@ in {
         # ルート (CVE-2026-111943 の emSign など) が残る。OS のストアだけを使わせる
         DENO_TLS_CA_STORE = "system";
         CLAUDE_CODE_CERT_STORE = "system";
-        # Catppuccin 対応の自前設定が参照する共通の flavor。
-        CATPPUCCIN_FLAVOR = config.catppuccin.flavor;
-        CC_STATUSLINE_THEME = "catppuccin-${config.catppuccin.flavor}";
+        # Tokyo Night 対応の自前設定が参照する共通の style。
+        TOKYONIGHT_STYLE = config.tokyonight.style;
+        CC_STATUSLINE_THEME = "tokyonight-${config.tokyonight.style}";
         APPEARANCE =
-          if config.catppuccin.flavor == "latte"
+          if config.tokyonight.style == "day"
           then "light"
           else "dark";
       }

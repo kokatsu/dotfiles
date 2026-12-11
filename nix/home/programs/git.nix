@@ -1,8 +1,14 @@
 {
+  config,
+  inputs,
   lib,
   pkgs,
   ...
-}: {
+}: let
+  inherit (config.tokyonight) style;
+  p = config.tokyonightLib.palettes.${style};
+  rgb = color: "${toString color.rgb.r};${toString color.rgb.g};${toString color.rgb.b}";
+in {
   # 参考: https://blog.gitbutler.com/how-git-core-devs-configure-git/
   programs.git = {
     enable = true;
@@ -13,6 +19,8 @@
     # git 自身の色付きの差分をそのまま通す。settings 経由だと mkForce が
     # iniContent まで届かない
     iniContent.interactive.diffFilter = lib.mkForce "cat";
+    # delta の差分の配色 ([delta] の minus-style など)
+    includes = [{path = "${inputs.tokyonight}/extras/delta/tokyonight_${style}.gitconfig";}];
     settings = {
       alias = {
         a = "add";
@@ -34,31 +42,30 @@
         lf = "log --pretty=fuller";
         # Conventional Commit の種類ごとに背景色とアイコンを付ける。
         # https://www.nerdfonts.com/cheat-sheet
-        # https://catppuccin.com/palette/
-        # feat: nf-md-shimmer rgb(137, 220, 235)
-        # fix: nf-md-bug rgb(243, 139, 168)
-        # chore: nf-md-broom rgb(203, 166, 247)
-        # docs: nf-md-file_document rgb(148, 226, 213)
-        # style: nf-md-palette rgb(250, 179, 135)
-        # test: nf-md-test_tube rgb(180, 190, 254)
-        # refactor: nf-fa-recycle rgb(166, 227, 161)
-        # ci: nf-md-rocket_launch rgb(137, 180, 250)
-        # build: nf-md-crane rgb(245, 194, 231)
-        # perf: nf-fa-bolt rgb(249, 226, 175)
+        # feat: nf-md-shimmer
+        # fix: nf-md-bug
+        # chore: nf-md-broom
+        # docs: nf-md-file_document
+        # style: nf-md-palette
+        # test: nf-md-test_tube
+        # refactor: nf-fa-recycle
+        # ci: nf-md-rocket_launch
+        # build: nf-md-crane
+        # perf: nf-fa-bolt
         lg = lib.concatStrings [
           "!f() { "
           "        git log --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' -n 30 --color=always \"$@\" | "
           "        sed -E     "
-          "        -e 's/(feat)(\\(.*\\))?:/\\x1b[48;2;137;220;235m\\x1b[30m 󱕅 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(fix)(\\(.*\\))?:/\\x1b[48;2;243;139;168m\\x1b[30m 󰃤 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(chore)(\\(.*\\))?:/\\x1b[48;2;203;166;247m\\x1b[30m 󰃢 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(docs)(\\(.*\\))?:/\\x1b[48;2;148;226;213m\\x1b[30m 󰈙 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(style)(\\(.*\\))?:/\\x1b[48;2;250;179;135m\\x1b[30m 󰏘 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(test)(\\(.*\\))?:/\\x1b[48;2;180;190;254m\\x1b[30m 󰙨 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(refactor)(\\(.*\\))?:/\\x1b[48;2;166;227;161m\\x1b[30m  \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(ci)(\\(.*\\))?:/\\x1b[48;2;137;180;250m\\x1b[30m 󱓞 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(build)(\\(.*\\))?:/\\x1b[48;2;245;194;231m\\x1b[30m 󰡢 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(perf)(\\(.*\\))?:/\\x1b[48;2;249;226;175m\\x1b[30m  \\1\\2: \\x1b[0m/' ;     }; f"
+          "        -e 's/(feat)(\\(.*\\))?:/\\x1b[48;2;${rgb p.cyan}m\\x1b[38;2;${rgb p.bg}m 󱕅 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(fix)(\\(.*\\))?:/\\x1b[48;2;${rgb p.red}m\\x1b[38;2;${rgb p.bg}m 󰃤 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(chore)(\\(.*\\))?:/\\x1b[48;2;${rgb p.magenta}m\\x1b[38;2;${rgb p.bg}m 󰃢 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(docs)(\\(.*\\))?:/\\x1b[48;2;${rgb p.teal}m\\x1b[38;2;${rgb p.bg}m 󰈙 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(style)(\\(.*\\))?:/\\x1b[48;2;${rgb p.orange}m\\x1b[38;2;${rgb p.bg}m 󰏘 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(test)(\\(.*\\))?:/\\x1b[48;2;${rgb p.purple}m\\x1b[38;2;${rgb p.bg}m 󰙨 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(refactor)(\\(.*\\))?:/\\x1b[48;2;${rgb p.green}m\\x1b[38;2;${rgb p.bg}m  \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(ci)(\\(.*\\))?:/\\x1b[48;2;${rgb p.blue}m\\x1b[38;2;${rgb p.bg}m 󱓞 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(build)(\\(.*\\))?:/\\x1b[48;2;${rgb p.green1}m\\x1b[38;2;${rgb p.bg}m 󰡢 \\1\\2: \\x1b[0m/'     "
+          "        -e 's/(perf)(\\(.*\\))?:/\\x1b[48;2;${rgb p.yellow}m\\x1b[38;2;${rgb p.bg}m  \\1\\2: \\x1b[0m/' ;     }; f"
         ];
         lh = "log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%H %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' --graph";
         lm = "!f() { author=$(git config user.name); git log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s' --author=\"$author\" --graph; }; f";
@@ -197,6 +204,8 @@
     enable = true;
     enableGitIntegration = true;
     options = {
+      # bat に登録したテーマ名。delta は bat のキャッシュからテーマを読む
+      syntax-theme = "tokyonight_${style}";
       side-by-side = true;
       line-numbers = true;
       navigate = true;

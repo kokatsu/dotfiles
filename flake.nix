@@ -14,11 +14,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    catppuccin = {
-      url = "github:catppuccin/nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     cc-statusline = {
       url = "github:kokatsu/cc-statusline";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -65,12 +60,10 @@
       flake = false;
     };
 
-    # yazi の Catppuccin flavor (nix/home/programs/yazi.nix が配置する)。
-    # catppuccin/nix の yazi port は theme.toml 形式で、dark/light の flavor を同時に指定できない
-    # 更新: nix flake update yazi-flavors
-    # https://github.com/yazi-rs/flavors
-    yazi-flavors = {
-      url = "github:yazi-rs/flavors";
+    # Neovim 以外のツールのテーマファイル (extras/) を使う
+    # Renovate: datasource=github-releases depName=folke/tokyonight.nvim
+    tokyonight = {
+      url = "github:folke/tokyonight.nvim/v4.14.1";
       flake = false;
     };
 
@@ -139,7 +132,6 @@
     nixpkgs,
     nix-darwin,
     home-manager,
-    catppuccin,
     ...
   }: let
     # 環境変数から読み込み (--impure フラグが必要)
@@ -221,7 +213,6 @@
         };
         modules = [
           ./nix/home
-          catppuccin.homeModules.catppuccin
           inputs.nix-index-database.homeModules.nix-index
         ];
         extraSpecialArgs = {
@@ -243,7 +234,6 @@
         };
         modules = [
           ./nix/devcontainer/home.nix
-          catppuccin.homeModules.catppuccin
         ];
         extraSpecialArgs = {
           inherit inputs validDotfilesDir;
@@ -325,7 +315,7 @@
     # などの pure 評価がこの属性を素通りするよう存在チェックで公開を絞る。
     # CI 用の設定はここではなく `checks.<system>.home` で公開する。system 名前空間を
     # 持たない homeConfigurations に置くと `nix flake check` が他 system 分まで強制
-    # 評価し、catppuccin の IFD (importTOML) が異 platform のビルドを要求して落ちる。
+    # 評価し、IFD が異 platform のビルドを要求して落ちる。
     homeConfigurations = lib.optionalAttrs (builtins ? currentSystem) {
       ${finalUsername} = mkHomeConfig {
         system = currentSystem;

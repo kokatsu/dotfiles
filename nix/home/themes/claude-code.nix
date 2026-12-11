@@ -1,22 +1,20 @@
 {config, ...}: let
-  # Claude Code カスタムテーマ (2.1.118+): 4 flavor (latte/frappe/macchiato/mocha) を
-  # ~/.config/claude/themes/ に生成。`/theme` で "Catppuccin <Flavor>" を選択。
+  # Claude Code カスタムテーマ (2.1.118+): Tokyo Night の night、storm、day を
+  # ~/.config/claude/themes/ に生成。`/theme` で "Tokyo Night"、"Tokyo Night Storm"、"Tokyo Night Day" のどれかを選択。
   # 注: diff 描画は起動時のテーマを握ったままで、switch してもファイルウォッチでは
   #     反映されない (2.1.246 で実測)。色を変えたら Claude Code の再起動が必要。
-  mkClaudeTheme = flavor: let
-    p = config.catppuccinLib.palettes.${flavor};
-    names = config.catppuccinLib.flavorNames flavor;
+  mkClaudeTheme = style: let
+    p = config.tokyonightLib.palettes.${style};
     themeBase =
-      if flavor == "latte"
+      if style == "day"
       then "light"
       else "dark";
     # Claude Code は `rgb(r,g,b)` / `#rrggbb` / `ansi256(n)` / `ansi:<name>` を受理する
     # diff 系は行背景・単語背景ともに override が効く (2.1.246 で修正)
     # diffAddedWord/diffRemovedWord は前景色ではなく変更単語の「背景色」。
     blend = fg: bg: ratio: let
-      c = (config.catppuccinLib.blend fg bg ratio).rgb;
+      c = (config.tokyonightLib.blend fg bg ratio).rgb;
     in "rgb(${toString c.r},${toString c.g},${toString c.b})";
-    diffRatio = config.catppuccinLib.diffRatio flavor;
     # dark の単語背景は base ブレンドを使わない。ブレンドは彩度を 10% 前後まで
     # 落として灰色に寄せるため、単語帯の文字と分離せず「白地に白文字」に見える。
     # なお単語帯の文字色はシンタックスハイライタ側の #f8f8f2 固定で、
@@ -52,44 +50,53 @@
     # light は前景が暗い文字なので、明るい単語背景でも読める。ブレンドのままでよい。
     diffWord = fg:
       if themeBase == "light"
-      then blend fg p.base 25
+      then blend fg p.bg 25
       else vivid fg 2000 360;
   in
     builtins.toJSON {
-      name = names.spaced;
+      name =
+        {
+          night = "Tokyo Night";
+          storm = "Tokyo Night Storm";
+          day = "Tokyo Night Day";
+        }
+        .${
+          style
+        };
       base = themeBase;
       overrides = {
-        diffAdded = blend p.green p.base diffRatio.line;
-        diffRemoved = blend p.red p.base diffRatio.line;
-        diffAddedDimmed = blend p.green p.base diffRatio.dim;
-        diffRemovedDimmed = blend p.red p.base diffRatio.dim;
+        diffAdded = p.diff_add.hex;
+        diffRemoved = p.diff_delete.hex;
+        diffAddedDimmed = blend p.diff_add p.bg 50;
+        diffRemovedDimmed = blend p.diff_delete p.bg 50;
 
-        text = p.text.hex;
-        inverseText = p.base.hex;
-        inactive = p.overlay1.hex;
-        inactiveShimmer = p.overlay2.hex;
-        subtle = p.surface1.hex;
+        text = p.fg.hex;
+        inverseText = p.bg.hex;
+        inactive = p.dark5.hex;
+        # shimmer は元の色との差を小さくする。差が大きいと待機中の明滅が目に障る
+        inactiveShimmer = blend p.fg_dark p.dark5 40;
+        subtle = p.fg_gutter.hex;
 
-        claude = p.peach.hex;
-        claudeShimmer = p.flamingo.hex;
-        claudeBlue_FOR_SYSTEM_SPINNER = p.lavender.hex;
-        claudeBlueShimmer_FOR_SYSTEM_SPINNER = p.sky.hex;
+        claude = p.orange.hex;
+        claudeShimmer = p.yellow.hex;
+        claudeBlue_FOR_SYSTEM_SPINNER = p.blue.hex;
+        claudeBlueShimmer_FOR_SYSTEM_SPINNER = p.cyan.hex;
 
-        autoAccept = p.mauve.hex;
-        permission = p.lavender.hex;
-        permissionShimmer = p.sky.hex;
-        suggestion = p.lavender.hex;
-        remember = p.lavender.hex;
-        merged = p.mauve.hex;
+        autoAccept = p.magenta.hex;
+        permission = p.blue.hex;
+        permissionShimmer = p.cyan.hex;
+        suggestion = p.blue.hex;
+        remember = p.blue.hex;
+        merged = p.magenta.hex;
 
-        bashBorder = p.pink.hex;
-        promptBorder = p.overlay0.hex;
-        promptBorderShimmer = p.overlay1.hex;
+        bashBorder = p.purple.hex;
+        promptBorder = p.comment.hex;
+        promptBorderShimmer = blend p.dark5 p.comment 70;
 
         planMode = p.teal.hex;
-        ide = p.sapphire.hex;
-        fastMode = p.peach.hex;
-        fastModeShimmer = p.flamingo.hex;
+        ide = p.blue1.hex;
+        fastMode = p.orange.hex;
+        fastModeShimmer = p.yellow.hex;
 
         success = p.green.hex;
         error = p.red.hex;
@@ -99,48 +106,48 @@
         diffAddedWord = diffWord p.green;
         diffRemovedWord = diffWord p.red;
 
-        userMessageBackground = p.surface0.hex;
-        userMessageBackgroundHover = p.surface1.hex;
-        messageActionsBackground = p.mantle.hex;
-        selectionBg = p.surface1.hex;
-        bashMessageBackgroundColor = p.surface0.hex;
-        memoryBackgroundColor = p.surface0.hex;
+        userMessageBackground = p.bg_highlight.hex;
+        userMessageBackgroundHover = p.fg_gutter.hex;
+        messageActionsBackground = p.bg_dark.hex;
+        selectionBg = p.bg_visual.hex;
+        bashMessageBackgroundColor = p.bg_highlight.hex;
+        memoryBackgroundColor = p.bg_highlight.hex;
 
         red_FOR_SUBAGENTS_ONLY = p.red.hex;
         blue_FOR_SUBAGENTS_ONLY = p.blue.hex;
         green_FOR_SUBAGENTS_ONLY = p.green.hex;
         yellow_FOR_SUBAGENTS_ONLY = p.yellow.hex;
-        purple_FOR_SUBAGENTS_ONLY = p.mauve.hex;
-        orange_FOR_SUBAGENTS_ONLY = p.peach.hex;
-        pink_FOR_SUBAGENTS_ONLY = p.pink.hex;
-        cyan_FOR_SUBAGENTS_ONLY = p.sky.hex;
+        purple_FOR_SUBAGENTS_ONLY = p.magenta.hex;
+        orange_FOR_SUBAGENTS_ONLY = p.orange.hex;
+        pink_FOR_SUBAGENTS_ONLY = p.magenta2.hex;
+        cyan_FOR_SUBAGENTS_ONLY = p.cyan.hex;
 
-        briefLabelYou = p.sapphire.hex;
-        briefLabelClaude = p.peach.hex;
+        briefLabelYou = p.blue1.hex;
+        briefLabelClaude = p.orange.hex;
 
-        rate_limit_fill = p.lavender.hex;
-        rate_limit_empty = p.surface1.hex;
+        rate_limit_fill = p.blue.hex;
+        rate_limit_empty = p.fg_gutter.hex;
 
         rainbow_red = p.red.hex;
-        rainbow_orange = p.peach.hex;
+        rainbow_orange = p.orange.hex;
         rainbow_yellow = p.yellow.hex;
         rainbow_green = p.green.hex;
         rainbow_blue = p.blue.hex;
-        rainbow_indigo = p.lavender.hex;
-        rainbow_violet = p.mauve.hex;
+        rainbow_indigo = p.purple.hex;
+        rainbow_violet = p.magenta.hex;
 
-        rainbow_red_shimmer = p.maroon.hex;
-        rainbow_orange_shimmer = p.flamingo.hex;
+        rainbow_red_shimmer = p.red1.hex;
+        rainbow_orange_shimmer = p.yellow.hex;
         rainbow_yellow_shimmer = p.yellow.hex;
-        rainbow_green_shimmer = p.teal.hex;
-        rainbow_blue_shimmer = p.sapphire.hex;
-        rainbow_indigo_shimmer = p.lavender.hex;
-        rainbow_violet_shimmer = p.pink.hex;
+        rainbow_green_shimmer = p.green1.hex;
+        rainbow_blue_shimmer = p.blue1.hex;
+        rainbow_indigo_shimmer = p.purple.hex;
+        rainbow_violet_shimmer = p.magenta2.hex;
       };
     };
 in {
-  home.file = builtins.listToAttrs (map (flavor: {
-    name = ".config/claude/themes/catppuccin-${flavor}.json";
-    value = {text = mkClaudeTheme flavor;};
-  }) ["latte" "frappe" "macchiato" "mocha"]);
+  home.file = builtins.listToAttrs (map (style: {
+    name = ".config/claude/themes/tokyonight-${style}.json";
+    value = {text = mkClaudeTheme style;};
+  }) ["night" "storm" "day"]);
 }

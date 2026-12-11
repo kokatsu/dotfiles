@@ -6,39 +6,27 @@
   validDotfilesDir,
   ...
 }: let
-  flavor = config.catppuccin.flavor;
-  p = config.catppuccinLib.palettes.${flavor};
-  accent = p.${config.catppuccin.accent};
-
-  # herdr 組み込みの Catppuccin は Mocha (catppuccin) と Latte だけ。ダーク flavor は
-  # catppuccin を土台に、組み込み Mocha と同じ対応で各トークンを差し替える
+  inherit (config.tokyonight) style;
+  p = config.tokyonightLib.palettes.${style};
+  # 組み込みテーマの mauve は上流の紫のままなので、置き換え後のパレットの色で上書きする。
+  # storm の組み込みテーマは無いため、night を土台に背景系のトークンを差し替える
   theme =
-    if flavor == "latte"
-    then {name = "catppuccin-latte";}
+    if style == "day"
+    then {
+      name = "tokyo-night-day";
+      custom.mauve = p.purple.hex;
+    }
     else {
-      name = "catppuccin";
+      name = "tokyo-night";
       custom =
-        {
-          panel_bg = p.mantle.hex;
-          active_row_bg = p.base.hex;
-          selection_bg = p.surface0.hex;
-          surface_dim = p.base.hex;
-        }
-        // lib.genAttrs [
-          "surface0"
-          "surface1"
-          "overlay0"
-          "overlay1"
-          "text"
-          "subtext0"
-          "mauve"
-          "green"
-          "yellow"
-          "red"
-          "blue"
-          "teal"
-          "peach"
-        ] (name: p.${name}.hex);
+        {mauve = p.magenta.hex;}
+        // lib.optionalAttrs (style == "storm") {
+          panel_bg = p.bg.hex;
+          surface_dim = p.bg.hex;
+          active_row_bg = p.bg_highlight.hex;
+          selection_bg = p.bg_visual.hex;
+          surface0 = p.bg_highlight.hex;
+        };
     };
 
   scriptsDir = "${config.xdg.configHome}/herdr/scripts";
@@ -52,13 +40,13 @@
       "state_icon"
       {
         token = "$wsnum";
-        fg = p.subtext0.hex;
+        fg = p.fg_dark.hex;
         bold = true;
         dim = false;
       }
       {
         token = "tab";
-        fg = p.subtext0.hex;
+        fg = p.fg_dark.hex;
         bold = false;
         dim = false;
       }
@@ -75,7 +63,7 @@
     [
       {
         token = "terminal_title_stripped";
-        fg = p.subtext0.hex;
+        fg = p.fg_dark.hex;
         bold = false;
         dim = false;
       }
@@ -96,9 +84,6 @@
       (name: type: type == "regular" && lib.hasSuffix ".sh" name)
       (builtins.readDir scriptsSrc));
 in {
-  # herdr: テーマは catppuccin.flavor から導出する (上の theme)。accent はアクティブ
-  # ペイン枠色を担うキー (ui.accent)。他ツールと同じ catppuccin.accent へ揃える
-  #
   # [[keys.command]] のポップアップ (.config/herdr/scripts/*.sh) は bind 時点での
   # 条件分岐ができないため claude/codex 判定はスクリプト内で実行時に行う。
   #
@@ -128,7 +113,7 @@ in {
       onboarding = false;
       inherit theme;
       ui = {
-        accent = accent.hex;
+        accent = p.blue.hex;
         show_agent_labels_on_pane_borders = true;
         # デフォルトの "auto" は分割していないペインに枠を描かないので、単独
         # ペインのタブでは上の agent label も出ない。"always" は
@@ -175,9 +160,9 @@ in {
           agents = {
             row_gap = 1;
             rows_by_agent = {
-              claude = agentRows p.peach.hex;
+              claude = agentRows p.orange.hex;
               codex = agentRows p.blue.hex;
-              pi = agentRows p.pink.hex;
+              pi = agentRows p.magenta.hex;
             };
           };
           spaces = {
@@ -187,7 +172,7 @@ in {
                 "state_icon"
                 {
                   token = "$number";
-                  fg = p.subtext0.hex;
+                  fg = p.fg_dark.hex;
                   bold = true;
                   dim = false;
                 }

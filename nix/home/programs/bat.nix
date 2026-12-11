@@ -1,6 +1,13 @@
-{pkgs, ...}: {
+{
+  config,
+  pkgs,
+  ...
+}: let
+  themeName = "tokyonight_${config.tokyonight.style}";
+in {
   programs.bat = {
     enable = true;
+    themes.${themeName}.src = config.tokyonightLib.tmTheme config.tokyonight.style;
     # pkl: bat は syntect 経由で .sublime-syntax のみ対応 (.tmLanguage は不可)。
     # Package Control "Pkl (Pickle)" の公式ソースから取得し、cache は自動再構築。
     syntaxes.pkl = {
@@ -13,6 +20,7 @@
       file = "syntaxes/Pkl.sublime-syntax";
     };
     config = {
+      theme = themeName;
       italic-text = "always";
       paging = "never";
       map-syntax = [

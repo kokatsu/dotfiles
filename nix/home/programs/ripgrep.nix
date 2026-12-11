@@ -1,5 +1,5 @@
 {config, ...}: let
-  p = config.catppuccinLib.palettes.${config.catppuccin.flavor};
+  p = config.tokyonightLib.palettes.${config.tokyonight.style};
   rgb = color: "${toString color.rgb.r},${toString color.rgb.g},${toString color.rgb.b}";
 in {
   programs.ripgrep = {
@@ -34,7 +34,7 @@ in {
       "--colors=path:fg:${rgb p.blue}"
       "--colors=line:fg:${rgb p.green}"
       "--colors=match:bg:${rgb p.yellow}"
-      "--colors=match:fg:${rgb p.base}"
+      "--colors=match:fg:${rgb p.bg}"
       "--colors=match:style:nobold"
     ];
   };

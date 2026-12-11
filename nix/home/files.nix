@@ -6,15 +6,14 @@
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
-  flavor = config.catppuccin.flavor;
-  p = config.catppuccinLib.palettes.${flavor};
-  names = config.catppuccinLib.flavorNames flavor;
+  inherit (config.tokyonight) style;
+  p = config.tokyonightLib.palettes.${style};
   releaseAgeDays = 7;
 in {
   home.file =
     {
       ".agent-browser/config.json".text = builtins.toJSON {maxOutput = 20000;};
-      ".config/git-graph/models/catppuccin-${flavor}.toml".source = (pkgs.formats.toml {}).generate "git-graph-model.toml" {
+      ".config/git-graph/models/tokyonight.toml".source = (pkgs.formats.toml {}).generate "git-graph-model.toml" {
         persistence = ["^(master|main|trunk)$" "^(develop|dev)$" "^release.*$" "^hotfix.*$" "^bugfix.*$" "^feature.*$"];
         order = ["^(master|main|trunk)$" "^(hotfix|release).*$" "^(develop|dev)$"];
         terminal_colors = {
@@ -32,12 +31,12 @@ in {
           matches = [
             ["^(master|main|trunk)$" [p.blue.hex]]
             ["^(develop|dev)$" [p.yellow.hex]]
-            ["^(feature|fork/).*$" [p.mauve.hex p.lavender.hex]]
+            ["^(feature|fork/).*$" [p.magenta.hex p.purple.hex]]
             ["^release.*$" [p.green.hex]]
             ["^(bugfix|hotfix).*$" [p.red.hex]]
             ["^tags/.*$" [p.teal.hex]]
           ];
-          unknown = [p.peach.hex p.pink.hex p.sapphire.hex p.sky.hex];
+          unknown = [p.orange.hex p.magenta2.hex p.blue1.hex p.cyan.hex];
         };
       };
       ".config/gomi/config.yaml".source = (pkgs.formats.yaml {}).generate "gomi-config.yaml" {
@@ -57,13 +56,12 @@ in {
           density = "spacious";
           preview = {
             syntax_highlight = true;
-            colorscheme = names.kebab;
             directory_command = "ls -F -A --color=always";
           };
           style.list_view = {
-            cursor = p.mauve.hex;
+            cursor = p.magenta.hex;
             selected = p.green.hex;
-            filter_match = p.peach.hex;
+            filter_match = p.orange.hex;
             filter_prompt = p.blue.hex;
             indent_on_select = false;
           };

@@ -3,8 +3,7 @@
   config,
   ...
 }: let
-  flavor = config.catppuccin.flavor;
-  p = config.catppuccinLib.palettes.${flavor};
+  p = config.tokyonightLib.palettes.${config.tokyonight.style};
 
   rgb = c: "${toString c.rgb.r};${toString c.rgb.g};${toString c.rgb.b}";
   # Nix の文字列エスケープに \e / \u はないので、ESC は JSON 経由で作る
@@ -12,7 +11,7 @@
 
   # nf-md-pokeball をパレット 10 色 × 3 周
   pokeballs = let
-    cycle = with p; [red blue yellow mauve green pink sky peach lavender teal];
+    cycle = with p; [red blue yellow magenta green purple cyan orange blue1 teal];
   in
     "{#1}"
     + lib.concatMapStringsSep " " (c: "{#38;2;${rgb c}}󰐝") (builtins.concatMap (_: cycle) [1 2 3])
@@ -20,7 +19,7 @@
 
   heading = title: {
     type = "custom";
-    format = "{#1}{#4}${esc}[38;2;${rgb p.mauve}m${title}:{#}{#}";
+    format = "{#1}{#4}${esc}[38;2;${rgb p.magenta}m${title}:{#}{#}";
   };
 
   entry = type: key: {inherit type key;};

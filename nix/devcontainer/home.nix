@@ -9,18 +9,12 @@
   # 設定を生成する module はホストと共有し、ホストの他の module は読まない
   imports = [
     ../home/ai-writing.nix
-    ../home/catppuccin-palette.nix
+    ../home/tokyonight-palette.nix
     ../home/programs/claude-code.nix
     ../home/programs/codex.nix
     ../home/programs/pi.nix
     ../home/themes/claude-code.nix
   ];
-
-  catppuccin = {
-    autoEnable = false;
-    flavor = "mocha";
-    accent = "blue";
-  };
 
   manual.manpages.enable = false;
 
