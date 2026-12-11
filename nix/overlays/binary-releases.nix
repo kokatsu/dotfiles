@@ -66,14 +66,14 @@ in {
   # Renovate: datasource=github-releases depName=openai/codex
   codex = mkBinaryRelease rec {
     pname = "codex";
-    version = "0.176.0";
+    version = "0.177.0";
     # hash は release の codex-package_SHA256SUMS (publisher 公開 checksum) から取得する
     # ため artifact 自体の prefetch を省き、scripts/update-hashes.ts が変換する。
     hashSource = "sha256sums";
     hashes = {
-      "aarch64-darwin" = "sha256-IRjr2mTt07V8KOScgXm+vOYnBveYgd1mz9g/xbJFVlU=";
-      "aarch64-linux" = "sha256-gpNuoPupaYWdXo9EVzMX+JOJGqEdbuczQRZADU+bOAc=";
-      "x86_64-linux" = "sha256-6PMFc05DjYAtAazyPgVYMCXARpuDgW+3ASom+yv4PB4=";
+      "aarch64-darwin" = "sha256-aztGG7XyLtQEkbJf8gxbRse51R145T8BjvzyNc3Bk6E=";
+      "aarch64-linux" = "sha256-RwFXgABD1h7bf0EaAGFDrAlQyLw8riIE5yffjltl3u0=";
+      "x86_64-linux" = "sha256-e/jiT840rEYbS0/rmQMIMe0IPuOcOjJvqt9Xt17vrhQ=";
     };
     platformMap = {
       "aarch64-darwin" = "aarch64-apple-darwin";
