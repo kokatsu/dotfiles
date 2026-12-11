@@ -32,25 +32,6 @@
     lib.genList (n: lib.concatStringsSep "/" (lib.take (n + 1) parts)) (lib.length parts))
   livePaths);
 
-  # Codex はサブエージェントのセッションでも呼ぶので、nono-agent が後で選び直す
-  recordSession = pkgs.writeShellScriptBin "nono-agent-record-session" ''
-    [ -n "''${NONO_AGENT_SESSION_REF:-}" ] || exit 0
-    ${lib.getExe pkgs.jq} -r '
-      select(.agent_id == null and (.hook_event_name // "SessionStart") == "SessionStart")
-      | .transcript_path | strings | select(startswith("/"))
-    ' >>"$NONO_AGENT_SESSION_REF"
-  '';
-  sessionStartHook = {
-    hooks = [
-      {
-        type = "command";
-        # Codex は中身の変わったフックを承認し直すまで実行しないため、ストアのパスを避ける
-        command = "${config.home.profileDirectory}/bin/nono-agent-record-session";
-        timeout = 5;
-      }
-    ];
-  };
-
   mkProfile = {
     name,
     allow,
@@ -143,17 +124,24 @@ in {
     "nono-agent/codex/AGENTS.md".source = config.home.file.".config/codex/AGENTS.md".source;
     "nono-agent/codex/pstack-adapter.md".source = config.home.file.".config/codex/pstack-adapter.md".source;
     "nono-agent/claude/session-plugin/.claude-plugin/plugin.json".text = builtins.toJSON {name = "nono-agent-session";};
-    "nono-agent/claude/session-plugin/hooks/hooks.json".text = builtins.toJSON {hooks.SessionStart = [sessionStartHook];};
-    "nono-agent/codex/hooks.json".text = let
-      base = builtins.fromJSON config.home.file.".config/codex/hooks.json".text;
-    in
-      builtins.toJSON (lib.recursiveUpdate base {
-        hooks.SessionStart = (base.hooks.SessionStart or []) ++ [sessionStartHook];
-      });
+    "nono-agent/claude/session-plugin/hooks/hooks.json".text = builtins.toJSON {
+      hooks.SessionStart = [
+        {
+          hooks = [
+            {
+              type = "command";
+              # サブエージェントは自分の ID で動くので、メインのセッションを名乗らせない
+              command = ''test -z "''${DOTFILES_CLAUDE_SESSION_REF:-}" || jq -r 'select(.agent_id == null) | .transcript_path | strings | select(startswith("/"))' >>"$DOTFILES_CLAUDE_SESSION_REF"'';
+              timeout = 5;
+            }
+          ];
+        }
+      ];
+    };
+    "nono-agent/codex/hooks.json".text = config.home.file.".config/codex/hooks.json".text;
   };
 
   home.packages = [
-    recordSession
     (pkgs.writeShellApplication {
       name = "nono-agent";
       runtimeInputs = [pkgs.coreutils pkgs.git pkgs.jq pkgs.nono] ++ lib.optionals isLinux [pkgs.bubblewrap pkgs.findutils pkgs.gnused pkgs.perl pkgs.util-linux];
@@ -165,7 +153,7 @@ in {
         NONO_AGENT_DOTFILES = validDotfilesDir;
         NONO_AGENT_LIVE_PATHS = lib.concatStringsSep " " livePaths;
       };
-      text = builtins.readFile ../../../scripts/nono-agent.sh;
+      text = builtins.readFile ../../../scripts/agent-resume.sh + builtins.readFile ../../../scripts/nono-agent.sh;
     })
   ];
 }

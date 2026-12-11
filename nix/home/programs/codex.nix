@@ -232,7 +232,22 @@ in {
                     hooks = [guard];
                   }
                 ];
-                SessionStart = reportSession;
+                # 別の組にして、承認済みの報告フックの組を変えない。
+                # nono-agent と dc-agent が記録先を渡し、終了後に再開コマンドを出す。
+                # サブエージェントのセッションも記録されるので、読む側が選び直す
+                SessionStart =
+                  reportSession
+                  ++ [
+                    {
+                      hooks = [
+                        {
+                          command = ''test -z "''${DOTFILES_CODEX_SESSION_REF:-}" || jq -r 'select((.hook_event_name // "SessionStart") == "SessionStart") | .transcript_path | strings | select(startswith("/"))' >>"$DOTFILES_CODEX_SESSION_REF"'';
+                          timeout = 5;
+                          type = "command";
+                        }
+                      ];
+                    }
+                  ];
               };
             };
         };

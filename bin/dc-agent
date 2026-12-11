@@ -23,18 +23,22 @@ shift
 export HERDR_AGENT=$agent
 
 command=("$agent" "$@")
+token=''
 if [[ -n ${HERDR_PANE_ID:-} ]]; then
   metadata=(--display-agent $'\uf4b7'"  $agent" --token "dc_agent_pid=$$")
   clear_metadata=(--clear-display-agent --clear-token dc_agent_pid)
   if [[ $agent == claude || $agent == pi ]]; then
     token=$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')
-    launcher="$(dirname "$(realpath -- "${BASH_SOURCE[0]}")")/../scripts/dc-agent-session.sh"
-    command=(bash -c "$(<"$launcher")" dc-agent-session "$token" "$agent" "$@")
     metadata+=(--token "path_picker_session=$token")
     clear_metadata+=(--clear-token path_picker_session)
   fi
   herdr pane report-metadata "$HERDR_PANE_ID" --source devcontainer "${metadata[@]}" >/dev/null || true
   trap 'herdr pane report-metadata "$HERDR_PANE_ID" --source devcontainer "${clear_metadata[@]}" >/dev/null || true' EXIT
+fi
+
+if [[ $agent == claude || $agent == codex || -n $token ]]; then
+  scripts="$(dirname "$(realpath -- "${BASH_SOURCE[0]}")")/../scripts"
+  command=(bash -c "$(<"$scripts/agent-resume.sh")"$'\n'"$(<"$scripts/dc-agent-session.sh")" dc-agent-session "$token" "$agent" "$@")
 fi
 
 devcontainer exec --workspace-folder . "${command[@]}"

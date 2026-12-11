@@ -12,7 +12,8 @@ repo_root=$(git rev-parse --show-toplevel)
 test_dir=$(mktemp -d)
 trap 'rm -rf -- "$test_dir"' EXIT
 # /tmp からの起動は拒否されるため、/tmp だけを除いた写しを使う
-sed 's#^/tmp/\* | ##' "$repo_root/scripts/nono-agent.sh" >"$test_dir/nono-agent.sh"
+# nono.nix と同じく共有の処理を前に連結する
+cat "$repo_root/scripts/agent-resume.sh" "$repo_root/scripts/nono-agent.sh" | sed 's#^/tmp/\* | ##' >"$test_dir/nono-agent.sh"
 mkdir -p "$test_dir/bin" "$test_dir/home" "$test_dir/repo"
 export TEST_DIR="$test_dir" HOME="$test_dir/home"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
@@ -249,9 +250,11 @@ cat >"$test_dir/codex-sub.jsonl" <<'EOF'
 {"type":"turn_context","payload":{"model":"gpt-sub","effort":"low"}}
 EOF
 # shellcheck disable=SC2016
-record='printf "%s\n" "$@" >>"$(sed -n "s/^NONO_AGENT_SESSION_REF=//p" "$TEST_DIR/args")"'
+record='printf "%s\n" "$@" >>"$(sed -nE "s/^DOTFILES_(CLAUDE|CODEX)_SESSION_REF=//p" "$TEST_DIR/args")"'
 DURING="set -- $test_dir/11111111-2222-3333-4444-555555555555.jsonl; $record" run_tty --allow /x claude
 grep -Fxq -- "--plugin-dir" "$test_dir/args"
+# 記録先は自分のエージェントの分だけ渡す
+if grep -q '^DOTFILES_CODEX_SESSION_REF=' "$test_dir/args"; then exit 1; fi
 grep -Fxq '再開: nono-agent --allow /x claude --resume 11111111-2222-3333-4444-555555555555' "$test_dir/out"
 [[ -z $(find "$HOME/.local/share/nono-agent" -name 'session.*') ]]
 DURING="set -- $test_dir/codex-main.jsonl $test_dir/codex-sub.jsonl; $record" run_tty codex
@@ -296,6 +299,28 @@ run 0 claude --resume 11111111-2222-3333-4444-555555555555 -- -r literal
 has_arg high
 run 0 claude -- --resume 11111111-2222-3333-4444-555555555555
 lacks_arg high
+# 対話でない exec の再開や、別の書き方で指定した model には補わない
+run 0 codex exec resume main-id prompt
+lacks_arg gpt-b
+lacks_arg --no-daemon
+run 0 codex resume main-id -mother
+lacks_arg model_reasoning_effort=xhigh
+run 0 codex resume main-id -c 'model="other"'
+lacks_arg model_reasoning_effort=xhigh
+# ID の前のオプションと、その値は ID として扱わない
+run 0 codex -c x=y resume --all -C sub main-id
+grep -Fx -A2 -- main-id "$test_dir/args" | tr '\n' ' ' | grep -Fq 'main-id -m gpt-b '
+run 0 codex -m resume
+lacks_arg model_reasoning_effort=xhigh
+run 0 codex resume main-id --config=model=other
+lacks_arg model_reasoning_effort=xhigh
+run 0 codex resume main-id -cmodel=other
+lacks_arg model_reasoning_effort=xhigh
+# 接続先を自分で選んでいれば --no-daemon を足さない
+run 0 codex --remote ws://x
+lacks_arg --no-daemon
+run 0 codex --no-daemon
+[[ $(grep -cFx -- --no-daemon "$test_dir/args") == 1 ]]
 run 0 codex resume missing-id
 lacks_arg gpt-b
 

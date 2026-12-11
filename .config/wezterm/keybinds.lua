@@ -125,8 +125,8 @@ local unified_keys = {
     action = act.QuickSelectArgs({
       label = 'copy resume',
       patterns = {
-        '(?:nono-agent(?: [^ ]+)*? )?claude --resume [0-9a-f-]{36}',
-        '(?:nono-agent(?: [^ ]+)*? )?codex resume [0-9a-f-]{36}',
+        '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?claude --resume [0-9a-f-]{36}',
+        '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?codex resume [0-9a-f-]{36}',
       },
     }),
   },
