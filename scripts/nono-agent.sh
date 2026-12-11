@@ -21,6 +21,7 @@ done
 (($# > 0)) || usage
 agent=$1
 shift
+resume_prefix=(nono-agent "${nono_args[@]}" "$agent")
 
 cwd=$(pwd -P)
 home=$(realpath -- "$HOME")
@@ -65,15 +66,68 @@ fi
 
 data=$home/.local/share/nono-agent
 mkdir -p "$data/claude/tmp" "$data/codex/tmp" "$data/pi/tmp"
+session_ref=$data/$agent/tmp/session.$$
+
+# Claude Code と Codex は再開しても model と effort を戻さないため、最後の対話リクエストの値を
+# 再開のフラグにして出す。対話のリクエストが無ければ何も出さない
+session_flags() {
+  case $agent in
+  claude)
+    jq -rn 'last(inputs | select(.type == "api-request" and .querySource == "repl_main_thread"))
+      | .params | ("--model", .model), (.output_config.effort // empty | "--effort", .)' "$1"
+    ;;
+  codex)
+    jq -rn 'last(inputs | select(.type == "turn_context")) | .payload
+      | ("-m", .model), (.effort // empty | "-c", "model_reasoning_effort=\(.)")' "$1"
+    ;;
+  esac
+}
+
+# 補うフラグは再開する ID の直後に置く。末尾だと `--` の後ろに入り、引数として扱われる
+# `--` より後ろはプロンプトなので、オプションとして読まない
+resumed='' resume_at=0 interactive=1 options_end=$#
+for ((i = 1; i <= $#; i++)); do
+  if [[ ${!i} == -- ]]; then
+    options_end=$((i - 1))
+    break
+  fi
+done
+case $agent in
+claude)
+  for ((i = 1; i <= options_end; i++)); do
+    case ${!i} in
+    --resume | -r) ((i == options_end)) || resume_at=$((i + 1)) ;;
+    -p | --print) interactive='' ;;
+    esac
+  done
+  ((resume_at == 0)) ||
+    resumed=$(find "$data/claude/projects" -mindepth 2 -maxdepth 2 -name "${!resume_at}.jsonl" -print -quit 2>/dev/null) || true
+  ;;
+codex)
+  if [[ ${1:-} == resume && -n ${2:-} ]]; then
+    resume_at=2
+    resumed=$(find "$data/codex/sessions" -name "rollout-*-$2.jsonl" -print -quit 2>/dev/null) || true
+  fi
+  ;;
+esac
+if [[ -n $resumed ]]; then
+  mapfile -t resume_flags < <(session_flags "$resumed")
+  for arg in "${@:1:options_end}"; do
+    case $arg in
+    -m | --model | --model=* | --effort | --effort=* | *model_reasoning_effort=*) resume_flags=() ;;
+    esac
+  done
+  set -- "${@:1:resume_at}" "${resume_flags[@]}" "${@:resume_at+1}"
+fi
 
 case $agent in
 claude)
-  command=("$NONO_AGENT_CLAUDE" "$@")
+  command=("$NONO_AGENT_CLAUDE" --plugin-dir "$data/claude/session-plugin" "$@")
   ;;
 codex)
   command=("$NONO_AGENT_CODEX" -c 'sandbox_mode="danger-full-access"' -c 'approval_policy="on-request"')
   case ${1:-} in
-  completion | doctor | e | exec | features | help | login | logout | mcp | plugin | review) ;;
+  completion | doctor | e | exec | features | help | login | logout | mcp | plugin | review) interactive='' ;;
   *) command+=(--no-daemon) ;;
   esac
   command+=("$@")
@@ -91,6 +145,7 @@ env_args=(
   TMPDIR="$data/$agent/tmp"
   TMPPREFIX="$data/$agent/tmp/zsh"
   NONO_AGENT_DATA="$data"
+  NONO_AGENT_SESSION_REF="$session_ref"
 )
 if [[ $agent == pi ]]; then
   env_args+=(
@@ -121,6 +176,34 @@ list_risky() {
   find . -path ./.git -prune -o -mindepth 2 -name .git -print 2>/dev/null | sed 's|^\./||' | sort || true
 }
 
+# Claude Code と Codex が終了時に出す再開コマンドは nono-agent を通らない。
+# ペインの幅で折り返すと拾えないので、model と effort は付けずに再開時に補う
+# shellcheck disable=SC2329 # trap から呼ぶ
+print_resume() {
+  local transcript='' candidate
+  # 過去の対話リクエストは今回が対話だったことを示さない。-p などの出力に混ぜない
+  [[ -n $interactive && -t 1 && -s $session_ref ]] || return 0
+  case $agent in
+  claude) transcript=$(tail -n 1 -- "$session_ref") ;;
+  codex)
+    while IFS= read -r candidate; do
+      # サブエージェントの source はオブジェクト
+      if [[ -f $candidate ]] && head -n 1 -- "$candidate" | jq -e '.payload.source == "cli"' >/dev/null; then
+        transcript=$candidate
+        break
+      fi
+    done < <(tac -- "$session_ref")
+    ;;
+  esac
+  [[ -f $transcript && -n $(session_flags "$transcript") ]] || return 0
+  printf '\n再開:'
+  case $agent in
+  claude) printf ' %q' "${resume_prefix[@]}" --resume "$(basename -- "$transcript" .jsonl)" ;;
+  codex) printf ' %q' "${resume_prefix[@]}" resume "$(head -n 1 -- "$transcript" | jq -r .payload.id)" ;;
+  esac
+  printf '\n'
+}
+
 locked=''
 # shellcheck disable=SC2329 # trap から呼ぶ
 cleanup() {
@@ -149,6 +232,8 @@ cleanup() {
     herdr pane report-metadata "$HERDR_PANE_ID" --source nono \
       --clear-display-agent >/dev/null || true
   fi
+  print_resume || true
+  rm -f -- "$session_ref"
 }
 trap cleanup EXIT
 

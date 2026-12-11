@@ -54,12 +54,19 @@ run() {
   shift
   : >"$test_dir/calls"
   : >"$test_dir/args"
-  bash -euo pipefail "$test_dir/nono-agent.sh" "$@" 2>"$test_dir/err" </dev/null || got=$?
+  bash -euo pipefail "$test_dir/nono-agent.sh" "$@" >"$test_dir/out" 2>"$test_dir/err" </dev/null || got=$?
   if ((got != want)); then
     printf 'nono-agent %s: exit %s, want %s\n' "$*" "$got" "$want" >&2
     cat "$test_dir/err" >&2
     exit 1
   fi
+}
+# 端末に出すときだけ再開コマンドを出すので、pty の中で動かす。
+# script は $SHELL で起動するので、PATH を設定し直さない bash にする
+run_tty() {
+  : >"$test_dir/args"
+  SHELL=$(command -v bash) script -qec "$(printf '%q ' bash -euo pipefail "$test_dir/nono-agent.sh" "$@")" /dev/null </dev/null |
+    tr -d '\r' >"$test_dir/out"
 }
 has_arg() { grep -Fxq -- "$1" "$test_dir/args"; }
 lacks_arg() { ! has_arg "$1"; }
@@ -224,5 +231,72 @@ HERDR_PANE_ID=p1 HERDR_SOCKET_PATH=/sock run 0 claude
 has_arg HERDR_SOCKET_PATH
 grep -q 'report-metadata p1 --source nono --display-agent' "$test_dir/calls"
 grep -q 'report-metadata p1 --source nono --clear-display-agent' "$test_dir/calls"
+
+# 終了後に、記録されたセッションを nono-agent で再開するコマンドを出す
+cat >"$test_dir/claude.jsonl" <<'EOF'
+{"type":"api-request","querySource":"repl_main_thread","params":{"model":"claude-a","output_config":{"effort":"low"}}}
+{"type":"api-request","querySource":"agent","params":{"model":"claude-sub"}}
+{"type":"api-request","querySource":"repl_main_thread","params":{"model":"claude-b[1m]","output_config":{"effort":"high"}}}
+EOF
+mv "$test_dir/claude.jsonl" "$test_dir/11111111-2222-3333-4444-555555555555.jsonl"
+cat >"$test_dir/codex-main.jsonl" <<'EOF'
+{"type":"session_meta","payload":{"id":"main-id","source":"cli"}}
+{"type":"turn_context","payload":{"model":"gpt-a","effort":"low"}}
+{"type":"turn_context","payload":{"model":"gpt-b","effort":"xhigh"}}
+EOF
+cat >"$test_dir/codex-sub.jsonl" <<'EOF'
+{"type":"session_meta","payload":{"id":"sub-id","source":{"subagent":"review"}}}
+{"type":"turn_context","payload":{"model":"gpt-sub","effort":"low"}}
+EOF
+# shellcheck disable=SC2016
+record='printf "%s\n" "$@" >>"$(sed -n "s/^NONO_AGENT_SESSION_REF=//p" "$TEST_DIR/args")"'
+DURING="set -- $test_dir/11111111-2222-3333-4444-555555555555.jsonl; $record" run_tty --allow /x claude
+grep -Fxq -- "--plugin-dir" "$test_dir/args"
+grep -Fxq '再開: nono-agent --allow /x claude --resume 11111111-2222-3333-4444-555555555555' "$test_dir/out"
+[[ -z $(find "$HOME/.local/share/nono-agent" -name 'session.*') ]]
+DURING="set -- $test_dir/codex-main.jsonl $test_dir/codex-sub.jsonl; $record" run_tty codex
+grep -Fxq '再開: nono-agent codex resume main-id' "$test_dir/out"
+# 対話のセッションが記録されないか、端末に出さないなら何も出さない
+run_tty claude
+[[ ! -s $test_dir/out ]]
+DURING="set -- $test_dir/codex-sub.jsonl; $record" run_tty codex
+[[ ! -s $test_dir/out ]]
+DURING="set -- $test_dir/codex-main.jsonl; $record" run 0 codex
+[[ ! -s $test_dir/out ]]
+DURING="set -- $test_dir/11111111-2222-3333-4444-555555555555.jsonl; $record" run_tty claude -p --resume x
+[[ ! -s $test_dir/out ]]
+DURING="set -- $test_dir/codex-main.jsonl; $record" run_tty codex exec resume x
+[[ ! -s $test_dir/out ]]
+
+# 会話の保存先がまだ無くても、再開は CLI に任せる
+run 0 codex resume --help
+has_arg --help
+run 0 claude --resume 11111111-2222-3333-4444-555555555555
+lacks_arg --model
+
+# 再開するときは最後の対話リクエストの model と effort を補う。指定があれば補わない
+data=$HOME/.local/share/nono-agent
+mkdir -p "$data/claude/projects/p" "$data/codex/sessions/2026/12/11"
+cp "$test_dir/11111111-2222-3333-4444-555555555555.jsonl" "$data/claude/projects/p/"
+cp "$test_dir/codex-main.jsonl" "$data/codex/sessions/2026/12/11/rollout-2026-12-11T00-00-00-main-id.jsonl"
+run 0 claude --resume 11111111-2222-3333-4444-555555555555
+grep -Fx -A1 -- --model "$test_dir/args" | grep -Fxq 'claude-b[1m]'
+has_arg high
+run 0 claude -r 11111111-2222-3333-4444-555555555555 --model other
+lacks_arg 'claude-b[1m]'
+lacks_arg high
+run 0 codex resume main-id -- prompt
+grep -Fx -A6 -- main-id "$test_dir/args" | tr '\n' ' ' | grep -Fq 'main-id -m gpt-b -c model_reasoning_effort=xhigh -- prompt'
+run 0 claude --resume 11111111-2222-3333-4444-555555555555 -- prompt
+grep -Fx -A7 -- --resume "$test_dir/args" | tr '\n' ' ' | grep -Fq -- '--model claude-b[1m] --effort high -- prompt'
+# `--` より後ろはプロンプトとして扱う
+run 0 codex resume main-id -- --model
+has_arg model_reasoning_effort=xhigh
+run 0 claude --resume 11111111-2222-3333-4444-555555555555 -- -r literal
+has_arg high
+run 0 claude -- --resume 11111111-2222-3333-4444-555555555555
+lacks_arg high
+run 0 codex resume missing-id
+lacks_arg gpt-b
 
 echo "nono-agent: ok"
