@@ -23,6 +23,9 @@ return {
     -- mini.splitjoin: 1行 ↔ 複数行の切り替え（gS でトリガー）
     require('mini.splitjoin').setup()
 
+    require('mini.move').setup()
+    require('mini.trailspace').setup()
+
     -- mini.ai: テキストオブジェクト拡張
     local ai = require('mini.ai')
     local gen_spec = ai.gen_spec

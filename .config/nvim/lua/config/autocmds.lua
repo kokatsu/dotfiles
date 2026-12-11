@@ -358,3 +358,16 @@ vim.api.nvim_create_autocmd('QuitPre', {
   end,
   desc = 'Close help and quickfix windows on quit',
 })
+
+-- mini.trailspace は VeryLazy で読まれるため、起動直後の書き込み (nvim file +wq) にも効くようここで張る
+vim.api.nvim_create_autocmd('BufWritePre', {
+  group = vim.api.nvim_create_augroup('trim_trailing_whitespace', { clear = true }),
+  callback = function()
+    if vim.bo.buftype ~= '' or vim.tbl_contains({ 'diff', 'gitcommit', 'markdown' }, vim.bo.filetype) then
+      return
+    end
+    local pos = vim.api.nvim_win_get_cursor(0)
+    vim.cmd([[keeppatterns %s/\s\+$//e]])
+    pcall(vim.api.nvim_win_set_cursor, 0, pos)
+  end,
+})

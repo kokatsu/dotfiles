@@ -129,84 +129,6 @@ check_specs(config_dir .. '/lua/plugins', 'plugins')
 
 print('')
 
--- move.lua keymaps
-for _, case in ipairs({
-  { 'n', 1, '<M-j>', { 'b', 'a', 'c' } },
-  { 'n', 2, '<M-k>', { 'b', 'a', 'c' } },
-  { 'n', 1, '<M-l>', { '\ta', 'b', 'c' } },
-  { 'n', 1, '<M-l><M-h>', { 'a', 'b', 'c' } },
-  { 'x', 1, 'Vj<M-j><Esc>', { 'c', 'a', 'b' } },
-  { 'x', 2, 'Vj<M-k><Esc>', { 'b', 'c', 'a' } },
-  { 'x', 1, 'Vj<M-l><Esc>', { '\ta', '\tb', 'c' } },
-  { 'x', 1, 'Vj<M-l><M-h><Esc>', { 'a', 'b', 'c' } },
-}) do
-  test(string.format('%s (%s) moves lines', case[3], case[1]), function()
-    local buf = vim.api.nvim_create_buf(false, true)
-    vim.api.nvim_set_current_buf(buf)
-    vim.bo[buf].expandtab = false
-    vim.bo[buf].shiftwidth = 0
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'a', 'b', 'c' })
-    vim.api.nvim_win_set_cursor(0, { case[2], 0 })
-    vim.cmd.normal({ vim.keycode(case[3]), mods = { silent = true } })
-    local got = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-    vim.api.nvim_buf_delete(buf, { force = true })
-    assert_true(vim.deep_equal(got, case[4]), vim.inspect(got))
-  end)
-end
-
-print('')
-
--- trailspace.lua
-test('Trailspace highlight is visible after startup', function()
-  local hl = vim.api.nvim_get_hl(0, { name = 'Trailspace' })
-  assert_true(hl.bg ~= nil, 'Trailspace highlight has no background right after loading')
-end)
-
-test('Trailspace match is added in normal buffers', function()
-  vim.cmd('doautocmd BufWinEnter')
-  -- matchadd is deferred via vim.schedule; flush the event loop
-  vim.wait(10, function()
-    return false
-  end)
-  local found = false
-  for _, match in ipairs(vim.fn.getmatches()) do
-    if match.group == 'Trailspace' then
-      found = true
-      break
-    end
-  end
-  assert_true(found, 'Trailspace match not found in window')
-end)
-
-test('trailspace trims trailing whitespace on BufWritePre', function()
-  local buf = vim.api.nvim_create_buf(true, false)
-  vim.api.nvim_set_current_buf(buf)
-  vim.bo.buftype = ''
-  vim.bo.filetype = 'lua'
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'hello   ', 'world  ', 'clean' })
-  vim.api.nvim_exec_autocmds('BufWritePre', { group = 'trailspace', buffer = buf })
-  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  assert_true(lines[1] == 'hello', 'line 1: expected "hello", got "' .. lines[1] .. '"')
-  assert_true(lines[2] == 'world', 'line 2: expected "world", got "' .. lines[2] .. '"')
-  assert_true(lines[3] == 'clean', 'line 3: expected "clean", got "' .. lines[3] .. '"')
-  vim.api.nvim_buf_delete(buf, { force = true })
-end)
-
-test('trailing whitespace is NOT trimmed for markdown', function()
-  local buf = vim.api.nvim_create_buf(true, false)
-  vim.api.nvim_set_current_buf(buf)
-  vim.bo.buftype = ''
-  vim.bo.filetype = 'markdown'
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'hello   ', 'world  ' })
-  vim.api.nvim_exec_autocmds('BufWritePre', { group = 'trailspace', buffer = buf })
-  local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-  assert_true(lines[1] == 'hello   ', 'line 1: trailing spaces were removed')
-  assert_true(lines[2] == 'world  ', 'line 2: trailing spaces were removed')
-  vim.api.nvim_buf_delete(buf, { force = true })
-end)
-
-print('')
-
 -- SQL helpers
 local codeblock = dofile(vim.fn.getcwd() .. '/.config/nvim/lua/utils/codeblock.lua')
 package.loaded['utils.codeblock'] = codeblock
@@ -683,7 +605,7 @@ test('session autosave skips one-off edits such as git commit', function()
       return stub
     end,
   })
-  local names = { 'surround', 'align', 'splitjoin', 'ai', 'snippets', 'sessions' }
+  local names = { 'surround', 'align', 'splitjoin', 'move', 'trailspace', 'ai', 'snippets', 'sessions' }
   local prev = {}
   local writes = 0
   for _, name in ipairs(names) do
@@ -734,6 +656,20 @@ test('session autosave skips one-off edits such as git commit', function()
   end
   assert(ok, err)
 end)
+
+for _, case in ipairs({ { 'lua', 'a' }, { 'markdown', 'a  ' } }) do
+  test(string.format('autocmds.lua trims trailing whitespace on save for %s', case[1]), function()
+    dofile(config_dir .. '/lua/config/autocmds.lua')
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = case[1]
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'a  ' })
+    vim.api.nvim_exec_autocmds('BufWritePre', { group = 'trim_trailing_whitespace', buffer = buf })
+    local got = vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1]
+    vim.api.nvim_buf_delete(buf, { force = true })
+    assert_true(got == case[2], vim.inspect(got))
+  end)
+end
 
 test('dashboard restores the current cwd session and ignores legacy names', function()
   local dir, cwd = vim.fn.tempname(), vim.fn.getcwd()

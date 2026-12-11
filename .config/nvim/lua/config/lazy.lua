@@ -13,7 +13,6 @@ require('lazy').setup({
     require('plugins.ui.barbar'),
     require('plugins.editor.blink'),
     require('plugins.ui.colorizer'),
-    require('plugins.git.difftastic'),
     require('plugins.editor.fff'),
     require('plugins.git.gitsigns'),
     require('plugins.lang.lazydev'),
