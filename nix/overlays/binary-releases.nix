@@ -169,7 +169,7 @@ in {
   # Renovate: datasource=github-releases depName=k1LoW/deck
   deck-slides = mkBinaryRelease rec {
     pname = "deck-slides";
-    version = "1.24.5";
+    version = "1.24.6";
     hashes = {
       "aarch64-darwin" = "sha256-tfOBpciVWPnF1awZCR+tMFxFQLlBOTONsRonkZGUqsw=";
       "aarch64-linux" = "sha256-0xMRc8HoKlrmUo76qiS8BxuKMAtn3oq2CXl4Hfzpuvo=";
