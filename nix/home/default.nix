@@ -65,7 +65,7 @@ in {
     # port 自動有効化フラグ。enable の現行値 (true) を明示して移行警告を抑制。
     # release 27.05 以降は port の enable デフォルトが autoEnable 基準に切り替わる。
     autoEnable = true;
-    flavor = "macchiato";
+    flavor = "mocha";
     accent = "blue";
 
     # ポート生成に使う whiskers を nixpkgs の prebuilt 版に差し替える。

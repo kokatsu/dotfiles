@@ -173,7 +173,7 @@
   "advisorModel": "fable",
   "awaySummaryEnabled": false,
   "tui": "fullscreen",
-  "theme": "custom:catppuccin-macchiato",
+  "theme": "custom:catppuccin-mocha",
   "preferredNotifChannel": "terminal_bell",
   "idleCompaction": false,
   "agentPushNotifEnabled": true
