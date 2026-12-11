@@ -96,13 +96,13 @@
       ];
       status_line = [
         "model-with-reasoning"
+        "context-used"
+        "weekly-limit"
+        "context-window-size"
         "branch-changes"
         "current-dir"
         "git-branch"
         "pull-request-number"
-        "context-used"
-        "context-window-size"
-        "weekly-limit"
         "codex-version"
       ];
       status_line_provider = {

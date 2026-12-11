@@ -5,12 +5,6 @@ import { argv, env, stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
 
 const uri = 'ui://dotfiles-statusline/footer';
-const workspaceItems = new Set([
-  'current-dir',
-  'git-branch',
-  'pull-request-number',
-  'branch-changes',
-]);
 const tool = {
   name: 'statusline',
   title: 'Dotfiles status line',
@@ -381,12 +375,10 @@ function render(state: Record<string, unknown>) {
     'codex-version': string(record(state.app).cli_version),
   };
 
-  const left: StatusLineItem[] = [];
-  const right: StatusLineItem[] = [];
+  const children: StatusLineItem[] = [];
   for (const item of items) {
     const value = Object.hasOwn(values, item) ? values[item] : undefined;
     if (!value) continue;
-    const children = workspaceItems.has(item) ? left : right;
     if (children.length) children.push('·');
     children.push(
       item === 'pull-request-number' && pr
@@ -400,20 +392,11 @@ function render(state: Record<string, unknown>) {
           : value,
     );
   }
-  const groups = [left, right].filter((children) => children.length);
-  return groups.length
+  return children.length
     ? {
         type: 'row',
-        props: {
-          gap: 2,
-          wrap: 'wrap',
-          justify: left.length ? 'between' : 'end',
-        },
-        children: groups.map((children) => ({
-          type: 'row',
-          props: { gap: 1, wrap: 'wrap' },
-          children,
-        })),
+        props: { gap: 1, rowGap: 0, wrap: 'wrap' },
+        children,
       }
     : null;
 }
