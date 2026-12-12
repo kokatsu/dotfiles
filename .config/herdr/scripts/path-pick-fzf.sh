@@ -1,5 +1,5 @@
 #!/bin/bash
-# prefix+alt+c で fzf を起動し、選択したパスを起動元ペイン (Claude Code / Codex CLI / シェル) に送信する
+# Herdr / Rex の prefix+alt+c で fzf を起動し、選択したパスを起動元ペイン (Claude Code / Codex CLI / シェル) に送信する
 # ファイルとディレクトリを fuzzy に絞り込めるほか、Ctrl-l で選択中のディレクトリへ潜り、
 # Ctrl-h で親へ上がれる。複数選択 (Tab) 対応、プレビュー付き
 
@@ -55,9 +55,9 @@ esac
 
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 
-cd "${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}"
+cd "${REX_ORIGIN_CWD:-${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}}"
 
 state=$(mktemp -t path-pick-fzf.XXXXXX)
 trap 'rm -f "$state" "$state.picked"' EXIT

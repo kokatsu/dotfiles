@@ -854,6 +854,12 @@ rex_case claude claude idle
   bash "$scripts/paste-clipboard-image.sh")
 expect_last_call 'rex: paste image' "$test_dir/rex-calls.jsonl" '["send","-s","b1","-b","b1","--","@.images/clip 1.png "]'
 
+touch "$test_dir/repo/a b.txt"
+rex_case codex codex idle
+(cd / && FZF_PICK='a b' PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
+  bash "$scripts/path-pick-fzf.sh")
+expect_last_call 'rex: path pick' "$test_dir/rex-calls.jsonl" '["send","-s","b1","-b","b1","--","a b.txt "]'
+
 printf '#!/usr/bin/env bash\nexit 1\n' >"$test_dir/bin/save-clipboard-image"
 rex_case claude claude idle
 if PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \

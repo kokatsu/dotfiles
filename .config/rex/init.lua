@@ -29,7 +29,6 @@ rex.bind('ctrl+space>w', 'session.switch')
 for i = 1, 9 do
   rex.bind('ctrl+space>' .. i, 'client.tab.goto', { index = i })
 end
-rex.bind('ctrl+space>alt+c', 'pane.insert_path')
 
 local function focused_cwd(ctx)
   local r = rex.block.call('com.superlogical.terminal', 'process', { block_id = ctx.block_id })
@@ -68,6 +67,8 @@ end
 
 popup('lazygit', 'Lazygit', 'ctrl+space>l', { 'lazygit' })
 popup('yazi', 'Yazi', 'ctrl+space>alt+y', { 'yazi' })
+-- pane.insert_path picks only one path
+popup('path_pick', 'パスを選んで挿入', 'ctrl+space>alt+c', { scripts .. 'path-pick-fzf.sh' })
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
 popup(
   'copy_claude_response',
