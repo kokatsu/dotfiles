@@ -1,6 +1,5 @@
 --# selene: allow(undefined_variable) -- rex は Rex が注入するグローバル
 -- Herdr
-rex.bind('ctrl+space>ctrl+space', 'pane.send_key', { key = 'ctrl+space' })
 rex.bind('alt+down', 'pane.focus', { direction = 'down' })
 rex.bind('alt+left', 'pane.focus', { direction = 'left' })
 rex.bind('alt+right', 'pane.focus', { direction = 'right' })
@@ -154,6 +153,20 @@ local function call(method, params)
   end
   return r
 end
+
+-- pane.send_key with ctrl+space reaches the program as nothing; the server's key event sends NUL
+rex.action({
+  name = 'send_ctrl_space',
+  title = 'Ctrl+Space をペインに送る',
+  run = function(ctx)
+    call('block.event', {
+      session_id = ctx.session_id,
+      block_id = ctx.block_id,
+      event = { type = 'key', payload = { key = 'space', mods = 'ctrl', text = '' } },
+    })
+  end,
+})
+rex.bind('ctrl+space>ctrl+space', 'send_ctrl_space')
 
 local function focused_block(session_id)
   local view = call('session.view', { session_id = session_id })
