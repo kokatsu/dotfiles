@@ -17,4 +17,11 @@ if [[ -n $fable ]]; then
     printf '\n%s' "$fable"
   fi
 fi
+# Herdr shows today's cost once for the window in its tab bar (programs/herdr.nix). Rex has no
+# such place, so a Rex pane outside Herdr adds it as the last row. With empty input cc-statusline
+# prints only that row; asking for it in the first call would leave the Fable row nothing to tell
+# the rate-limit row from
+if [[ -n ${REX_BLOCK:-} && -z ${HERDR_PANE_ID:-} && ${CC_STATUSLINE_SHOW_COST-} != 0 ]]; then
+  printf '\n%s' "$(cc-statusline </dev/null)"
+fi
 echo
