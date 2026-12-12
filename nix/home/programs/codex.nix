@@ -12,8 +12,8 @@
     approval_policy = "on-request";
     check_for_update_on_startup = false;
     file_opener = "none";
-    model = "gpt-6.2-sol";
-    model_reasoning_effort = "medium";
+    model = "gpt-6.3-astra";
+    model_reasoning_effort = "high";
     model_verbosity = "low";
     plan_mode_reasoning_effort = "xhigh";
     project_doc_fallback_filenames = [
