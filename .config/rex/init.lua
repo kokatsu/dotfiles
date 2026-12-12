@@ -257,8 +257,9 @@ local function sessions()
   return call('session.list', {}).sessions
 end
 
-local function show(session_id, block_id)
-  rex.client.queue('session.select', { session_id = session_id })
+-- Selecting only the session keeps the client on its current tab, even when the block is in another
+local function show(session_id, window_id, block_id)
+  rex.client.queue('session.select', { session_id = session_id, window_id = window_id })
   call('session.focus_block', { session_id = session_id, block_id = block_id })
 end
 
@@ -275,7 +276,12 @@ local function agents()
             local r = rex.block.call('com.superlogical.terminal', 'program_status', { block_id = block.block_id })
             local rec = r and (r.records or {})[1]
             if rec then
-              table.insert(list, { session_id = s.session_id, block_id = block.block_id, state = rec.state })
+              table.insert(list, {
+                session_id = s.session_id,
+                window_id = window.window_id,
+                block_id = block.block_id,
+                state = rec.state,
+              })
             end
           end
         end
@@ -293,7 +299,7 @@ rex.action({
   run = function(_, args)
     local a = agents()[args.index]
     if a then
-      show(a.session_id, a.block_id)
+      show(a.session_id, a.window_id, a.block_id)
     end
   end,
 })
@@ -314,7 +320,7 @@ rex.action({
     for offset = 1, #list do
       local a = list[(current + offset - 1) % #list + 1]
       if a.state == 'blocked' then
-        show(a.session_id, a.block_id)
+        show(a.session_id, a.window_id, a.block_id)
         return
       end
     end
