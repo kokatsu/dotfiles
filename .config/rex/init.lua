@@ -26,6 +26,11 @@ rex.bind('ctrl+space>v', 'pane.split.right')
 rex.bind('ctrl+space>-', 'pane.split.down')
 rex.bind('ctrl+space>z', 'pane.zoom')
 rex.bind('ctrl+space>w', 'session.switch')
+rex.bind('ctrl+space>s', 'client.settings')
+-- Sessions live on the Rex server, so closing the window leaves their processes running like Herdr's detach
+rex.bind('ctrl+space>shift+q', 'client.window.close')
+-- Rex has no jump to the pane that last notified; its activity list in the sidebar is the nearest
+rex.bind('ctrl+space>o', 'client.sidebar.activity.toggle')
 for i = 1, 9 do
   rex.bind('ctrl+space>' .. i, 'client.tab.goto', { index = i })
 end
@@ -81,6 +86,11 @@ popup(
   'ctrl+space>alt+p',
   { scripts .. 'pick-agent-path.sh', '--edited' }
 )
+popup('edit_scrollback', '画面と履歴を Neovim で開く', 'ctrl+space>e', {
+  '/bin/zsh',
+  '-c',
+  'f=$(mktemp) && trap \'rm -f -- "$f"\' EXIT && rex capture -b "$REX_ORIGIN_BLOCK" --unwrap --trim >"$f" && nvim + "$f"',
+})
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
 popup(
   'copy_claude_response',
