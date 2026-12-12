@@ -1,6 +1,5 @@
 {
   lib,
-  pkgs,
   inputs,
   ...
 }: let
@@ -12,33 +11,10 @@
     b = lib.fromHexString (builtins.substring 4 2 h);
   };
 
-  # 紫系を青寄りに落ち着かせる。OKLCH の明度を保ち、chroma を 0.8 倍、色相を -15° にした値。
-  # storm のアクセント色は night と同じ値
-  # 配布ファイルや組み込みテーマの紫もこの表で置き換える
-  recolor = {
-    "#bb9af7" = "#a7a5f0"; # night/storm magenta
-    "#9d7cd8" = "#8987d1"; # night/storm purple
-    "#c7a9ff" = "#b4b3f9"; # night/storm terminal.magenta_bright
-    "#9854f1" = "#796ce7"; # day magenta
-    "#7847bd" = "#6058b5"; # day purple
-    "#a463ff" = "#8479f4"; # day terminal.magenta_bright
+  mkColor = hex: {
+    inherit hex;
+    rgb = parseHex hex;
   };
-
-  mkColor = hex: let
-    recolored = recolor.${hex} or hex;
-  in {
-    hex = recolored;
-    rgb = parseHex recolored;
-  };
-
-  rgbDigits = hex: let
-    c = parseHex hex;
-  in "${toString c.r};${toString c.g};${toString c.b}";
-
-  # hex と、24bit 色の SGR (38;2;r;g;b / 48;2;r;g;b、LS_COLORS も同じ形) の両方を置き換える
-  recolorSed =
-    lib.concatStringsSep " " (lib.mapAttrsToList (from: to: "-e 's/${from}/${to}/gI' -e 's/2;${rgbDigits from}\\([^0-9]\\|$\\)/2;${rgbDigits to}\\1/g'")
-      recolor);
 
   toHex2 = n: lib.fixedWidthString 2 "0" (lib.toLower (lib.toHexString n));
 
@@ -65,20 +41,10 @@ in {
     type = lib.types.attrs;
     readOnly = true;
     default = {
-      inherit blend recolor recolorSed;
-
-      recolorFile = name: src:
-        pkgs.runCommand name {} ''
-          sed ${recolorSed} ${src} > "$out"
-        '';
+      inherit blend;
 
       # bat、yazi のプレビュー、Codex のシンタックスハイライトが使う
-      tmTheme = style: let
-        name = "tokyonight_${style}.tmTheme";
-      in
-        pkgs.runCommand name {} ''
-          sed ${recolorSed} ${inputs.tokyonight}/extras/sublime/${name} > "$out"
-        '';
+      tmTheme = style: "${inputs.tokyonight}/extras/sublime/tokyonight_${style}.tmTheme";
 
       # folke/tokyonight.nvim の extras/lua/tokyonight_<style>.lua の値。
       # diff_add と diff_delete は同ファイルの diff.add と diff.delete

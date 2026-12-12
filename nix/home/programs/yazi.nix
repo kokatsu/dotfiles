@@ -47,7 +47,7 @@
   mkFlavor = style:
     pkgs.runCommand "tokyonight-${style}.yazi" {} ''
       mkdir "$out"
-      sed ${config.tokyonightLib.recolorSed} ${flavorToml style} > "$out/flavor.toml"
+      cp ${flavorToml style} "$out/flavor.toml"
       cp ${config.tokyonightLib.tmTheme style} "$out/tmtheme.xml"
     '';
   # opener の `for` は WSL と素の Linux を区別できないため、実行時に判定する

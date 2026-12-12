@@ -52,26 +52,15 @@ in {
       ".config/wezterm/colors.lua".text =
         # lua
         ''
-          local wezterm = require('wezterm')
-
           local M = {}
 
           local color_scheme = 'tokyonight_${style}'
-
-          local recolor = ${lib.generators.toLua {} config.tokyonightLib.recolor}
 
           local palette = ${paletteLua}
 
           M.palette = palette
 
           M.apply_to_config = function(config)
-            local scheme = wezterm.color.get_builtin_schemes()[color_scheme]
-            for _, key in ipairs({ 'ansi', 'brights' }) do
-              for i, c in ipairs(scheme[key]) do
-                scheme[key][i] = recolor[c:lower()] or c
-              end
-            end
-            config.color_schemes = { [color_scheme] = scheme }
             config.color_scheme = color_scheme
             config.colors = {
               cursor_bg = palette.blue1,

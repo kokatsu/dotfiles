@@ -5,7 +5,7 @@
 }: let
   themeName = "tokyonight_${config.tokyonight.style}";
 in {
-  xdg.configFile."ghostty/themes/${themeName}".source = config.tokyonightLib.recolorFile themeName "${inputs.tokyonight}/extras/ghostty/${themeName}";
+  xdg.configFile."ghostty/themes/${themeName}".source = "${inputs.tokyonight}/extras/ghostty/${themeName}";
 
   programs.ghostty = {
     enable = true;

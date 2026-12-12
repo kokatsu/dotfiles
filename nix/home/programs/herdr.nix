@@ -8,26 +8,21 @@
 }: let
   inherit (config.tokyonight) style;
   p = config.tokyonightLib.palettes.${style};
-  # 組み込みテーマの mauve は上流の紫のままなので、置き換え後のパレットの色で上書きする。
   # storm の組み込みテーマは無いため、night を土台に背景系のトークンを差し替える
   theme =
     if style == "day"
-    then {
-      name = "tokyo-night-day";
-      custom.mauve = p.purple.hex;
-    }
-    else {
-      name = "tokyo-night";
-      custom =
-        {mauve = p.magenta.hex;}
-        // lib.optionalAttrs (style == "storm") {
+    then {name = "tokyo-night-day";}
+    else
+      {name = "tokyo-night";}
+      // lib.optionalAttrs (style == "storm") {
+        custom = {
           panel_bg = p.bg.hex;
           surface_dim = p.bg.hex;
           active_row_bg = p.bg_highlight.hex;
           selection_bg = p.bg_visual.hex;
           surface0 = p.bg_highlight.hex;
         };
-    };
+      };
 
   scriptsDir = "${config.xdg.configHome}/herdr/scripts";
   # rows_by_agent は既定の行構成を丸ごと置き換えるため、表示したい行をすべて指定する。

@@ -7,7 +7,7 @@
   ...
 }: let
   inherit (config.tokyonight) style;
-  theme = config.tokyonightLib.recolorFile "lazygit-theme.yml" "${inputs.tokyonight}/extras/lazygit/tokyonight_${style}.yml";
+  theme = "${inputs.tokyonight}/extras/lazygit/tokyonight_${style}.yml";
 in {
   # テーマは LG_CONFIG_FILE で読ませる。sessionVariables に store パスを書くと、
   # 起動時の環境を持ち続ける長寿命プロセス (herdr サーバー等) では旧パスが GC で消え
