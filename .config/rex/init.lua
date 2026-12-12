@@ -46,6 +46,10 @@ end
 
 local scripts = os.getenv('HOME') .. '/.config/herdr/scripts/'
 
+-- The client hands the focus of a closed popup to the last pane of the layout, not to the one it opened from.
+-- Focusing the origin while the popup is still open keeps it there once the popup closes
+local refocus = '"$@"; status=$?; rex focus -s "$REX_ORIGIN_BLOCK" "$REX_ORIGIN_BLOCK"; exit $status'
+
 local function popup(name, title, key, argv)
   rex.action({
     name = name,
@@ -58,7 +62,7 @@ local function popup(name, title, key, argv)
         focus = true,
         layout = rex.layout.block({
           flavor = 'com.superlogical.terminal.shell',
-          options = { command = origin_command(ctx, cwd, argv), cwd = cwd },
+          options = { command = origin_command(ctx, cwd, { '/bin/sh', '-c', refocus, 'sh', unpack(argv) }), cwd = cwd },
         }),
       })
       if err ~= nil then

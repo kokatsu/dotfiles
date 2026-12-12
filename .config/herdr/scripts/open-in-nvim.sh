@@ -55,7 +55,9 @@ open_in() {
 new_tab() {
   local pane
   if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
-    rex run -s "$workspace" --cwd "$cwd" -- nvim ${line:++$line} "$file" >/dev/null
+    # The Rex client does not follow the server to a tab the CLI opened, so only the focus would move
+    # off the origin. Keep it there; the new tab shows in the sidebar
+    rex run -s "$workspace" --focus=false --cwd "$cwd" -- nvim ${line:++$line} "$file" >/dev/null
     return
   fi
   pane=$(herdr tab create --workspace "$workspace" --cwd "$cwd" --focus | jq -r '.result.root_pane.pane_id')

@@ -960,11 +960,11 @@ rex_case codex codex idle
 REX_TEST_TITLE=Dup FZF_PICK='^c4[[:space:]]|justfile' FZF_KEY=ctrl-y run_rex_pick
 [[ $(<"$test_dir/clipboard") == "$repo/justfile" ]]
 
-# 同じウィンドウに nvim がなければ、起動元の cwd で新しいタブに開く
+# 同じウィンドウに nvim がなければ、起動元の cwd で新しいタブに開く。フォーカスは起動元に残す
 rex_case claude claude idle
 REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) FZF_PICK='a\.ts' run_rex_pick
 expect_last_call 'rex pick: new tab' "$test_dir/rex-calls.jsonl" \
-  "$(jq -cn --arg cwd "$repo" --arg file "$repo/src/a.ts" '["run", "-s", "b1", "--cwd", $cwd, "--", "nvim", "+7", $file]')"
+  "$(jq -cn --arg cwd "$repo" --arg file "$repo/src/a.ts" '["run", "-s", "b1", "--focus=false", "--cwd", $cwd, "--", "nvim", "+7", $file]')"
 
 # --edited: 応答に出たパスではなく、エージェントが編集したファイルを新しい順に出す。
 # 成功の結果が記録された編集だけを出す。失敗した編集、結果のない (承認待ちや中断した) 編集、
