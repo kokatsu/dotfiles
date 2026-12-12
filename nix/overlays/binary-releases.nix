@@ -169,11 +169,11 @@ in {
   # Renovate: datasource=github-releases depName=k1LoW/deck
   deck-slides = mkBinaryRelease rec {
     pname = "deck-slides";
-    version = "1.24.5";
+    version = "1.24.6";
     hashes = {
-      "aarch64-darwin" = "sha256-tfOBpciVWPnF1awZCR+tMFxFQLlBOTONsRonkZGUqsw=";
-      "aarch64-linux" = "sha256-0xMRc8HoKlrmUo76qiS8BxuKMAtn3oq2CXl4Hfzpuvo=";
-      "x86_64-linux" = "sha256-8e5NBA1TAKhXq5We/aqRxkz0zG+om65bE8CMOnXljCc=";
+      "aarch64-darwin" = "sha256-pKdFbrXTnrXR9giaVCZDj5zDmyGIas+dfcvl9W17GVk=";
+      "aarch64-linux" = "sha256-ar+GetwCgES6QHgt9h6G4Ac5eWEAaIgGfGXw3x4aXis=";
+      "x86_64-linux" = "sha256-LGwazWyLd9iDElDmI3iK1Ro9t/ypf6qJElsZXdcvuSY=";
     };
     platformMap = {
       "aarch64-darwin" = "darwin_arm64.zip";
