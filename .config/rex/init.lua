@@ -95,10 +95,11 @@ popup('edit_scrollback', '画面と履歴を Neovim で開く', 'ctrl+space>e', 
   'f=$(mktemp) && trap \'rm -f -- "$f"\' EXIT && rex capture -b "$REX_ORIGIN_BLOCK" --unwrap --trim >"$f" && nvim + "$f"',
 })
 popup('quick_select', '画面の URL やパスを選んでコピー', 'ctrl+shift+q', { scripts .. 'quick-select.sh' })
+-- Karabiner turns Ctrl+Shift+R into F18 in terminals: the Japanese input method takes Ctrl+Shift+R for reconversion
 popup(
   'quick_select_resume',
   '画面の再開コマンドを選んでコピー',
-  'ctrl+shift+r',
+  'f18',
   { scripts .. 'quick-select.sh', '--resume' }
 )
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })

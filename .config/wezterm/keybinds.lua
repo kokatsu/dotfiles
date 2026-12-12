@@ -118,18 +118,6 @@ local unified_keys = {
   { key = 'Backspace', mods = 'CTRL', action = act.SendKey({ key = 'w', mods = 'CTRL' }) },
   { key = 'X', mods = 'CTRL', action = act.ActivateCopyMode },
   { key = 'Q', mods = 'CTRL', action = act.QuickSelect },
-  -- `Ctrl + Shift + r` で claude / codex の再開コマンドを選んでコピー
-  {
-    key = 'R',
-    mods = 'CTRL',
-    action = act.QuickSelectArgs({
-      label = 'copy resume',
-      patterns = {
-        '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?claude --resume [0-9a-f-]{36}',
-        '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?codex resume [0-9a-f-]{36}',
-      },
-    }),
-  },
   -- `Ctrl + Shift + f` で選択中の文字列を検索モードに渡し、画面内の同じ文字列をすべて強調する。
   -- alternate screen のスクロールバックは ConPTY のリサイズが残した過去の
   -- フレームでしかなく、消しても失うものがない
@@ -185,7 +173,17 @@ local function request_ime_off(pane)
   return tostring(rename_err)
 end
 
+-- claude / codex の再開コマンドを選んでコピー
+local copy_resume = act.QuickSelectArgs({
+  label = 'copy resume',
+  patterns = {
+    '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?claude --resume [0-9a-f-]{36}',
+    '(?:(?:nono|dc)-agent(?: [^ ]+)*? )?codex resume [0-9a-f-]{36}',
+  },
+})
+
 local windows_specific_keys = {
+  { key = 'R', mods = 'CTRL', action = copy_resume },
   -- `Ctrl + Space` (herdr prefix) で日本語 IME をオフにしてから prefix を送る。
   -- herdr の switch_ascii_input_source_in_prefix は WSL 内の Linux プロセスからは
   -- Windows の IME に届かないため、Windows 側で動く WezTerm が代行する。
@@ -251,6 +249,8 @@ local windows_specific_keys = {
 }
 
 local darwin_specific_keys = {
+  -- 日本語入力が Ctrl+Shift+R を再変換に使うため、Karabiner が端末ではこれを F18 に変えている
+  { key = 'F18', mods = 'NONE', action = copy_resume },
   -- ABC 入力ソースの JIS 配列で "\" を出せるのは Option+¥ だけで、Karabiner が
   -- ABC 時の ¥ をこれに変換している。send_composed_key_* = false だと Alt+¥ として
   -- 送られて化けるため、ここで "\" に戻す。raw:93 は JIS ¥ キーの macOS keycode

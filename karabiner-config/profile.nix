@@ -92,7 +92,23 @@ in {
       {
         description = "Terminal: Command to Control (for CLI apps)";
         manipulators =
-          map (terminalCommandToControl []) terminalKeys
+          # The Japanese input method takes Ctrl+Shift+R for reconversion before the terminal sees it,
+          # so the resume pickers in Rex and WezTerm listen on F18
+          [
+            ((basic {
+                key_code = "r";
+                modifiers.mandatory = ["command" "shift"];
+              } [{key_code = "f18";}])
+              // {
+                conditions = [
+                  (frontmostApplication [
+                    "^com\\.github\\.wez\\.wezterm$"
+                    "^com\\.superlogical\\.rex$"
+                  ])
+                ];
+              })
+          ]
+          ++ map (terminalCommandToControl []) terminalKeys
           ++ map (terminalCommandToControl ["shift"]) terminalKeys
           # herdr resize_pane_* uses Ctrl+Option+Shift+arrow.
           ++ map (terminalCommandToControl ["option" "shift"]) arrowKeys;
