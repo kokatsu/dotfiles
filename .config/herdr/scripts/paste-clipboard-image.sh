@@ -6,9 +6,9 @@ set -euo pipefail
 
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 
-cd "${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}"
+cd "${REX_ORIGIN_CWD:-${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}}"
 
 if ! image=$(save-clipboard-image 2>/dev/null); then
   notify "画像を保存できませんでした" "クリップボードに画像が無いか、ペインの cwd が git リポジトリの外です"

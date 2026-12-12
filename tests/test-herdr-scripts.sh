@@ -46,9 +46,9 @@ expect_calls() {
 expect_notified() {
   jq -se --arg title "$2" 'any(.[]; .[0:3] == ["notification", "show", $title])' \
     "$test_dir/calls.jsonl" >/dev/null || {
-    printf '%s: missing notification %s\n' "$1" "$2" >&2
-    exit 1
-  }
+      printf '%s: missing notification %s\n' "$1" "$2" >&2
+      exit 1
+    }
 }
 
 expect_no_notification() {
@@ -841,6 +841,28 @@ expect_last_call 'rex: claude copy' "$test_dir/rex-calls.jsonl" '["send-key","-s
 rex_case node pi idle
 run_rex_copy
 expect_rex_prompt 'rex: pi copy' /copy
+
+# 起動元のペインと cwd へ送り、Claude Code には @ 付きの相対パスを書きかけのまま入れる
+mkdir -p "$test_dir/repo"
+cat >"$test_dir/bin/save-clipboard-image" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$PWD/.images/clip 1.png"
+EOF
+chmod +x "$test_dir/bin/save-clipboard-image"
+rex_case claude claude idle
+(cd / && PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
+  bash "$scripts/paste-clipboard-image.sh")
+expect_last_call 'rex: paste image' "$test_dir/rex-calls.jsonl" '["send","-s","b1","-b","b1","--","@.images/clip 1.png "]'
+
+printf '#!/usr/bin/env bash\nexit 1\n' >"$test_dir/bin/save-clipboard-image"
+rex_case claude claude idle
+if PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
+  bash "$scripts/paste-clipboard-image.sh"; then exit 1; fi
+[[ $(rex_sent) == '[]' ]] || {
+  printf 'rex: paste image failure: unexpected input %s\n' "$(rex_sent)" >&2
+  exit 1
+}
+grep -qx '画像を保存できませんでした' "$test_dir/rex-notified"
 
 rex_case claude claude blocked
 if run_rex_agent_command quit; then exit 1; fi

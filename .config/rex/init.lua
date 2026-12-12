@@ -30,7 +30,6 @@ for i = 1, 9 do
   rex.bind('ctrl+space>' .. i, 'client.tab.goto', { index = i })
 end
 rex.bind('ctrl+space>alt+c', 'pane.insert_path')
-rex.bind('ctrl+space>alt+v', 'pane.insert_photo')
 
 local function focused_cwd(ctx)
   local r = rex.block.call('com.superlogical.terminal', 'process', { block_id = ctx.block_id })
@@ -109,6 +108,13 @@ script(
   { scripts .. 'send-agent-command.sh', 'new' }
 )
 script('agent_quit', 'エージェントを終了', 'ctrl+space>q', { scripts .. 'send-agent-command.sh', 'quit' })
+-- pane.insert_photo inserts from the Photos library, not the clipboard
+script(
+  'paste_clipboard_image',
+  'クリップボードの画像を保存してパスを挿入',
+  'ctrl+space>alt+v',
+  { scripts .. 'paste-clipboard-image.sh' }
+)
 script('status_open', '異常のあるサービスの Statuspage を開く', 'alt+i', { scripts .. 'status-open.sh' })
 
 local function call(method, params)

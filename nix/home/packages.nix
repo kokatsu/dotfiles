@@ -326,6 +326,15 @@ in {
       # https://github.com/yuru7/PlemolJP
       plemoljp-nf # PlemolJP + Nerd Fonts (WezTerm の主フォント)
     ]
+    ++ [
+      # クリップボードの画像を PNG にしてリポジトリ内に保存し、devcontainer の Claude Code にパスで渡す。
+      # macOS は /usr/bin/osascript で取り出すため、変換の依存は Linux だけに付ける
+      (writeShellApplication {
+        name = "save-clipboard-image";
+        runtimeInputs = [coreutils git] ++ lib.optionals (!isDarwin) [imagemagick wl-clipboard];
+        text = builtins.readFile ../../scripts/save-clipboard-image.sh;
+      })
+    ]
     ++ lib.optionals isDarwin [
       # https://github.com/scriptingosx/desktoppr
       desktoppr # 壁紙設定 CLI (bin/wallpaper が使う)
@@ -338,12 +347,6 @@ in {
       # WSLg が X クリップボードと Windows クリップボードを双方向同期するため、
       # WSL でも win32yank.exe (Windows プロセス起動で実測 462ms) の代わりに使える (実測 9ms)
       xsel # X セレクション操作
-      # クリップボードの画像を PNG にしてリポジトリ内に保存し、devcontainer の Claude Code にパスで渡す。
-      (writeShellApplication {
-        name = "save-clipboard-image";
-        runtimeInputs = [coreutils git imagemagick wl-clipboard];
-        text = builtins.readFile ../../scripts/save-clipboard-image.sh;
-      })
       # https://github.com/strace/strace
       strace # システムコールトレーサ
       # https://sourceware.org/gdb/
