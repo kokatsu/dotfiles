@@ -69,6 +69,12 @@ popup('lazygit', 'Lazygit', 'ctrl+space>l', { 'lazygit' })
 popup('yazi', 'Yazi', 'ctrl+space>alt+y', { 'yazi' })
 -- pane.insert_path picks only one path
 popup('path_pick', 'パスを選んで挿入', 'ctrl+space>alt+c', { scripts .. 'path-pick-fzf.sh' })
+popup(
+  'agent_path_pick',
+  '応答中のパスを選んで Neovim で開く',
+  'ctrl+space>alt+o',
+  { scripts .. 'pick-agent-path.sh' }
+)
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
 popup(
   'copy_claude_response',

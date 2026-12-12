@@ -184,7 +184,20 @@ esac
 
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}
+active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
+
+# Rex が控える Pi の再開コマンド (pi --agent-dir <dir> --session <id>) から会話ログを引く。
+# 新しい Pi は最初のやり取りまでコマンドを報告しないので、そのときは何も出さない
+rex_pi_log() {
+  local id dir logs
+  IFS=$'\t' read -r id dir < <(rex block call program_resume_records -s "$1" -b "$1" | jq -r '
+    first(.records[]?.command | select(.[0] == "pi")) | . as $c
+    | [index("--session"), index("--agent-dir")] as [$s, $d]
+    | select($s) | [$c[$s + 1], (if $d then $c[$d + 1] else "" end)] | @tsv') || return 0
+  [[ $id =~ ^[0-9a-zA-Z-]+$ ]] || return 0
+  logs=("${dir:-${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}}"/sessions/*/*_"$id".jsonl)
+  ((${#logs[@]})) && printf '%s\n' "${logs[0]}"
+}
 
 # popup はスクリプトの終了と同時に閉じ、herdr の通知だけでは閉じた理由を見落とすので、
 # 理由を popup に出してキー入力を待つ
@@ -195,11 +208,18 @@ explain() {
   exit 0
 }
 
-pane=$("$herdr_bin" pane get "$active_pane_id") || pane='{}'
-agent=$(jq -r '.result.pane.agent // ""' <<<"$pane")
+# Rex にはペインのエージェントも dc-agent のトークンもないので、devcontainer は Herdr だけで扱う
+if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+  pane='{}'
+  agent=$(pane_agent "$active_pane_id") || agent=''
+  cwd=${REX_ORIGIN_CWD:-}
+else
+  pane=$("$herdr_bin" pane get "$active_pane_id") || pane='{}'
+  agent=$(jq -r '.result.pane.agent // ""' <<<"$pane")
+  cwd=$(jq -r '.result.pane.foreground_cwd // .result.pane.cwd // ""' <<<"$pane")
+fi
 workspace='' searched=()
 picker=(bash "$0")
-cwd=$(jq -r '.result.pane.foreground_cwd // .result.pane.cwd // ""' <<<"$pane")
 # dc-agent のトークンは SIGKILL で終わるとペインに残るので、報告した dc-agent が今もこのペインの
 # foreground にいるときだけコンテナのエージェントとみなす
 dc_agent_pid=$(jq -r '.result.pane.tokens.dc_agent_pid // ""' <<<"$pane")
@@ -250,22 +270,34 @@ claude | pi)
     }
     searched=("workspace: $workspace")
   elif [[ "$agent" == claude ]]; then
-    # agent_session は SessionStart フックが報告する。
-    session_id=$(jq -r '.result.pane.agent_session.value // ""' <<<"$pane")
+    if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+      session_id=$(claude_session "$active_pane_id") || session_id=''
+    else
+      # agent_session は SessionStart フックが報告する
+      session_id=$(jq -r '.result.pane.agent_session.value // ""' <<<"$pane")
+    fi
     logs=()
     [[ -n "$session_id" ]] && logs=("${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$session_id".jsonl)
-    ((${#logs[@]})) || explain "セッションの会話ログが見つかりません" "session: ${session_id:-(herdr に未報告)}"
+    ((${#logs[@]})) || explain "セッションの会話ログが見つかりません" "session: ${session_id:-(未報告)}"
     paths=$(list_paths claude "${logs[0]}")
     searched=("session: $session_id")
   else
-    log=$(jq -r '.result.pane.agent_session | select(.agent == "pi" and .kind == "path") | .value' <<<"$pane")
+    if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+      log=$(rex_pi_log "$active_pane_id") || log=''
+    else
+      log=$(jq -r '.result.pane.agent_session | select(.agent == "pi" and .kind == "path") | .value' <<<"$pane")
+    fi
     [[ "$log" == /*.jsonl && -f "$log" ]] || explain "セッションの会話ログが見つかりません"
     paths=$(list_paths pi "$log")
     searched=("log: $log")
   fi
   ;;
 codex)
-  title=$(jq -r '.result.pane.terminal_title_stripped // ""' <<<"$pane")
+  if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+    title=$(rex block call title -s "$active_pane_id" -b "$active_pane_id" | jq -r '.title // ""') || title=''
+  else
+    title=$(jq -r '.result.pane.terminal_title_stripped // ""' <<<"$pane")
+  fi
   sessions=$("${picker[@]}" --codex-sessions "$title" "$cwd" <"$0" | sort -t $'\t' -k2,2r) ||
     explain "Codex のセッションを取得できません"
   if [[ -z "$sessions" ]]; then

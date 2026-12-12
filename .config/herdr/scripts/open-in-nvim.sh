@@ -11,6 +11,7 @@
 #   open-in-nvim.sh --server <ソケット> --cwd <cwd> --workspace <workspace> <絶対パス> [line]
 #     指定の nvim で開き、開けなければ新規タブで開く
 # WezTerm からはフォーカス中の herdr ペインの cwd が見えないため、このスクリプトで相対パスを解決する
+# Rex の popup から呼ぶときは REX_ORIGIN_BLOCK のウィンドウを同じタブとみなし、workspace には起動元ブロックを入れる
 
 set -euo pipefail
 
@@ -53,6 +54,10 @@ open_in() {
 
 new_tab() {
   local pane
+  if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+    rex run -s "$workspace" --cwd "$cwd" -- nvim ${line:++$line} "$file" >/dev/null
+    return
+  fi
   pane=$(herdr tab create --workspace "$workspace" --cwd "$cwd" --focus | jq -r '.result.root_pane.pane_id')
   # 先頭の空白で履歴に残さず (hist_ignore_space)、exec で nvim 終了時にタブごと閉じる
   herdr pane run "$pane" " exec nvim ${line:++$line }$(printf '%q' "$file")"
@@ -69,11 +74,26 @@ server)
   ;;
 esac
 
-panes=$(herdr pane list)
-focused=$(jq -ce '.result.panes[] | select(.focused)' <<<"$panes")
-cwd=$(jq -er '.foreground_cwd // .cwd' <<<"$focused")
-workspace=$(jq -r '.workspace_id' <<<"$focused")
-tab=$(jq -r '.tab_id' <<<"$focused")
+if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
+  workspace=$REX_ORIGIN_BLOCK
+  cwd=${REX_ORIGIN_CWD:?REX_ORIGIN_CWD is not set}
+  same_tab=$(rex api call -s "$workspace" session.view | jq -r --arg b "$workspace" '
+    .windows[] | [.. | objects | select(has("block_id")) | .block_id] | select(index($b)) | unique[]')
+  nvim_pids() {
+    rex block call process -s "$1" -b "$1" | jq -r '.foreground | select(.name == "nvim") | .pid'
+  }
+else
+  panes=$(herdr pane list)
+  focused=$(jq -ce '.result.panes[] | select(.focused)' <<<"$panes")
+  cwd=$(jq -er '.foreground_cwd // .cwd' <<<"$focused")
+  workspace=$(jq -r '.workspace_id' <<<"$focused")
+  tab=$(jq -r '.tab_id' <<<"$focused")
+  same_tab=$(jq -r --arg tab "$tab" '.result.panes[] | select(.tab_id == $tab) | .pane_id' <<<"$panes")
+  nvim_pids() {
+    herdr pane process-info --pane "$1" |
+      jq -r '.result.process_info.foreground_processes[] | select(.name == "nvim") | .pid'
+  }
+fi
 
 [[ $file == /* ]] || file="$cwd/$file"
 
@@ -86,8 +106,9 @@ fi
 # Neovim 0.12 の RPC サーバーは TUI ではなく子の --embed プロセスの pid でソケットを作る
 sockets=()
 while read -r p; do
-  pids=$(herdr pane process-info --pane "$p" |
-    jq -r '.result.process_info.foreground_processes[] | select(.name == "nvim") | .pid')
+  [[ -n $p ]] || continue
+  # for の中で $() を展開すると失敗が set -e に届かないので、先に代入する
+  pids=$(nvim_pids "$p")
   for pid in $pids; do
     embed=$(pgrep -P "$pid" -f 'nvim --embed') || continue
     # ソケットの場所は :h serverstart() の規則に従う (macOS には XDG_RUNTIME_DIR がない)
@@ -95,7 +116,7 @@ while read -r p; do
       [[ -S $s ]] && sockets+=("$s")
     done
   done
-done < <(jq -r --arg tab "$tab" '.result.panes[] | select(.tab_id == $tab) | .pane_id' <<<"$panes")
+done <<<"$same_tab"
 
 if ((${#sockets[@]} == 1)) && open_in "${sockets[0]}"; then
   exit
@@ -104,9 +125,9 @@ fi
 # herdr 0.9.5 は OSC 8 以外の地の文のパスを link handler へ渡さないため、herdr-nvim の
 # open-link をクリック時と同じ環境変数で直接呼ぶ。file:// にしておくと空白や日本語を
 # 含むパスも herdr-nvim 側の percent-decode で元に戻る
-if ((${#sockets[@]} == 0)) && [[ -f $file ]] &&
+if [[ -z ${REX_ORIGIN_BLOCK:-} ]] && ((${#sockets[@]} == 0)) && [[ -f $file ]] &&
   HERDR_PLUGIN_CLICKED_URL="file://$(jq -rn --arg p "$file" '$p | @uri | gsub("%2F"; "/")')${line:+:$line}" \
-  HERDR_PANE_ID=$(jq -r '.pane_id' <<<"$focused") HERDR_TAB_ID=$tab HERDR_WORKSPACE_ID=$workspace \
+    HERDR_PANE_ID=$(jq -r '.pane_id' <<<"$focused") HERDR_TAB_ID=$tab HERDR_WORKSPACE_ID=$workspace \
     herdr-nvim open-link </dev/null; then
   exit
 fi

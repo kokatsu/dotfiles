@@ -558,6 +558,22 @@ jq -se --arg file "$repo/src/a.ts" \
   'last | .[0:3] == ["pane", "run", "p9"] and (.[3] | contains("+3 ") and contains($file))' \
   "$test_dir/calls.jsonl" >/dev/null
 
+# nvim を探せなかったペインを nvim なしとみなすと、別の nvim で開いたりサイドバーで開いたりしてしまう
+start_case <<'EOF'
+respond() {
+  case "$1" in
+  "pane get p1") codex_pane "Open tar..." ;;
+  "pane list") printf '{"result":{"panes":[{"pane_id":"p1","focused":true,"cwd":"/work","workspace_id":"w1","tab_id":"t1"}]}}\n' ;;
+  "pane process-info --pane p1") exit 42 ;;
+  *) exit 9 ;;
+  esac
+}
+EOF
+rm -f "$test_dir/herdr-nvim.json"
+if HERDR_NVIM_STATUS=0 FZF_PICK=a.ts run_pick </dev/null; then exit 1; fi
+[[ ! -e "$test_dir/herdr-nvim.json" ]]
+expect_notified "pick: process-info failure" "Neovim で開けませんでした"
+
 start_case <<'EOF'
 respond() {
   case "$1" in
@@ -785,6 +801,9 @@ jq -cn --args '$ARGS.positional' -- "$@" >>"$TEST_DIR/rex-calls.jsonl"
 case "$1 $2 ${3:-}" in
 "block call process") printf '%s\n' "$REX_TEST_PROCESS" ;;
 "block call program_status") [[ -n "$REX_TEST_STATUS" ]] && printf '%s\n' "$REX_TEST_STATUS" ;;
+"block call program_resume_records") printf '%s\n' "${REX_TEST_RECORDS:-{\"records\":[]\}}" ;;
+"block call title") jq -cn --arg title "${REX_TEST_TITLE:-}" '{title: $title}' ;;
+"api call -s") printf '{"windows":[{"layout":{"block_id":"b1"}},{"layout":{"block_id":"b9"}}]}\n' ;;
 esac
 EOF
 cat >"$test_dir/bin/osascript" <<'EOF'
@@ -888,5 +907,54 @@ for status in '' none; do
   }
   grep -qx 'エージェントの状態を取得できません' "$test_dir/rex-notified"
 done
+
+# pick-agent-path.sh: Rex はエージェントの会話を Rex が控える再開コマンドとウィンドウのタイトルから引く
+# prompt-pick.sh の節で差し替えた repo と fzf を、--expect を返す形に戻す
+repo=$test_dir/repo
+cat >"$test_dir/bin/fzf" <<'EOF'
+#!/usr/bin/env bash
+for a; do [[ $a == --expect* ]] && printf '%s\n' "${FZF_KEY:-}"; done
+grep -m1 -E -- "${FZF_PICK:-}" || true
+EOF
+run_rex_pick() {
+  PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$repo" \
+    CLAUDE_CONFIG_DIR="$test_dir/claude" CODEX_HOME="$test_dir/codex" \
+    bash "$scripts/pick-agent-path.sh" </dev/null
+}
+rex_records() { jq -cn --args '{records: [{command: $ARGS.positional}]}' -- "$@"; }
+
+jq -cn --arg cwd "$repo" '{type: "assistant", cwd: $cwd, message: {content: [{type: "text", text: "src/a.ts:7"}]}}' \
+  >"$test_dir/claude/projects/x/rex-claude.jsonl"
+rex_case claude claude idle
+: >"$test_dir/clipboard"
+REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) FZF_PICK='a\.ts' FZF_KEY=ctrl-y run_rex_pick
+[[ $(<"$test_dir/clipboard") == "$repo/src/a.ts:7" ]]
+
+mkdir -p "$test_dir/pi-home/sessions/x"
+cp "$pi_log" "$test_dir/pi-home/sessions/x/2026-10-13T00-00-00-000Z_rex-pi.jsonl"
+rex_case node pi idle
+: >"$test_dir/clipboard"
+REX_TEST_RECORDS=$(rex_records pi --agent-dir "$test_dir/pi-home" --session rex-pi) \
+  FZF_PICK='a\.ts' FZF_KEY=ctrl-y run_rex_pick
+[[ $(<"$test_dir/clipboard") == "$repo/src/a.ts:17" ]]
+
+# 最初のやり取りの前の Pi は再開コマンドを報告しない。最新のログで代用しない
+rex_case node pi idle
+out=$(run_rex_pick)
+[[ $out == *"セッションの会話ログが見つかりません"* ]] || {
+  printf 'rex pick: pi without records\n%s\n' "$out" >&2
+  exit 1
+}
+
+rex_case codex codex idle
+: >"$test_dir/clipboard"
+REX_TEST_TITLE=Dup FZF_PICK='^c4[[:space:]]|justfile' FZF_KEY=ctrl-y run_rex_pick
+[[ $(<"$test_dir/clipboard") == "$repo/justfile" ]]
+
+# 同じウィンドウに nvim がなければ、起動元の cwd で新しいタブに開く
+rex_case claude claude idle
+REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) FZF_PICK='a\.ts' run_rex_pick
+expect_last_call 'rex pick: new tab' "$test_dir/rex-calls.jsonl" \
+  "$(jq -cn --arg cwd "$repo" --arg file "$repo/src/a.ts" '["run", "-s", "b1", "--cwd", $cwd, "--", "nvim", "+7", $file]')"
 
 printf 'herdr script tests passed\n'
