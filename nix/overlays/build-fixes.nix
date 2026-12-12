@@ -20,8 +20,7 @@ in {
       hash = "sha256-8+rEx21Qr72mKwL75ChTTuAMNUkCkAi6cLZ+xJZRG2U=";
     };
   in {
-    git-graph = guardedOverride "git-graph" "0.9.0" prev.git-graph (old: {
-      version = "0.9.1";
+    git-graph = guardedOverride "git-graph" "0.9.1" prev.git-graph (old: {
       src = forkedSrc;
       cargoDeps = prev.rustPlatform.fetchCargoVendor {
         inherit (old) pname;
