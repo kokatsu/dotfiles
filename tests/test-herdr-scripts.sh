@@ -811,6 +811,7 @@ case "$1 $2 ${3:-}" in
 "block call program_status") [[ -n "$REX_TEST_STATUS" ]] && printf '%s\n' "$REX_TEST_STATUS" ;;
 "block call program_resume_records") printf '%s\n' "${REX_TEST_RECORDS:-{\"records\":[]\}}" ;;
 "block call title") jq -cn --arg title "${REX_TEST_TITLE:-}" '{title: $title}' ;;
+"capture -s b1") printf '%s\n' "${REX_TEST_SCREEN:-}" ;;
 "api call -s") printf '{"windows":[{"layout":{"block_id":"b1"}},{"layout":{"block_id":"b9"}}]}\n' ;;
 esac
 EOF
@@ -1027,5 +1028,62 @@ out=$(REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) run_rex_pick --
   printf 'rex pick: no edits\n%s\n' "$out" >&2
   exit 1
 }
+
+# Rex の Ctrl+Shift+Q / Ctrl+Shift+R: 画面の候補を新しい順に重複なく並べ、選んだものをコピーする。
+# この fzf は受け取った候補を記録し、FZF_PICK に一致する行がなければ Esc と同じく 130 で終わる
+mkdir -p "$test_dir/quick-bin"
+cat >"$test_dir/quick-bin/fzf" <<'EOF'
+#!/usr/bin/env bash
+tee "$TEST_DIR/fzf-input" | grep -m1 -E -- "${FZF_PICK:-}" || exit 130
+EOF
+chmod +x "$test_dir/quick-bin/fzf"
+uuid=0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0
+export REX_TEST_SCREEN="old https://example.com/a and /etc/hosts
+See https://example.org/b, then /tmp/config.json.
+https://example.org/path。次に src/main.rs:12 と .config/rex/init.lua:93 を見る
+cd /tmp/dir/.. or ../
+nono-agent --allow . claude --resume $uuid
+codex resume $uuid
+new https://example.com/a ./src/b.ts:12 ~/notes.md 1a2b3c4d 10.0.0.1"
+run_quick_select() {
+  PATH="$test_dir/quick-bin:$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 \
+    bash "$scripts/quick-select.sh" "$@" </dev/null >/dev/null
+}
+expect_candidates() {
+  local expected
+  expected=$(cat)
+  [[ $(<"$test_dir/fzf-input") == "$expected" ]] || {
+    printf 'quick select: %s\n--- expected\n%s\n--- actual\n%s\n' "$1" "$expected" "$(<"$test_dir/fzf-input")" >&2
+    exit 1
+  }
+}
+FZF_PICK=hosts run_quick_select
+[[ $(<"$test_dir/clipboard") == /etc/hosts ]]
+expect_candidates default <<EOF
+10.0.0.1
+1a2b3c4d
+~/notes.md
+./src/b.ts:12
+https://example.com/a
+$uuid
+/tmp/dir/..
+.config/rex/init.lua:93
+src/main.rs:12
+https://example.org/path
+/tmp/config.json
+https://example.org/b
+/etc/hosts
+EOF
+FZF_PICK=nono run_quick_select --resume
+[[ $(<"$test_dir/clipboard") == "nono-agent --allow . claude --resume $uuid" ]]
+expect_candidates resume <<EOF
+codex resume $uuid
+nono-agent --allow . claude --resume $uuid
+EOF
+# 選ばずに閉じたときと候補がないときは、クリップボードをそのままにする
+printf keep >"$test_dir/clipboard"
+FZF_PICK=no-such-candidate run_quick_select
+REX_TEST_SCREEN='nothing here' run_quick_select --resume
+[[ $(<"$test_dir/clipboard") == keep ]]
 
 printf 'herdr script tests passed\n'
