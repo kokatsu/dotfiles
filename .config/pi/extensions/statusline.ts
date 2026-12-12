@@ -91,8 +91,8 @@ const night: Palette = {
   dim: rgb(86, 95, 137),
   low: rgb(224, 175, 104),
   medium: rgb(158, 206, 106),
-  high: rgb(137, 135, 209),
-  xhigh: rgb(167, 165, 240),
+  high: rgb(157, 124, 216),
+  xhigh: rgb(187, 154, 247),
 };
 const palettes: Record<string, Palette> = {
   'tokyonight-night': night,
@@ -105,8 +105,8 @@ const palettes: Record<string, Palette> = {
     dim: rgb(132, 140, 181),
     low: rgb(140, 108, 62),
     medium: rgb(88, 117, 57),
-    high: rgb(96, 88, 181),
-    xhigh: rgb(121, 108, 231),
+    high: rgb(120, 71, 189),
+    xhigh: rgb(152, 84, 241),
   },
 };
 const ansi: Palette = {
