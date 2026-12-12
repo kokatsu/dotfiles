@@ -196,7 +196,7 @@ chmod +x "$test_dir/bin/fzf" "$test_dir/bin/xsel" "$test_dir/bin/pbcopy" "$test_
 run_pick() {
   PATH="$test_dir/bin:$PATH" HERDR_ACTIVE_PANE_ID=p1 \
     CLAUDE_CONFIG_DIR="$test_dir/claude" CODEX_HOME="$test_dir/codex" \
-    bash "$scripts/pick-agent-path.sh"
+    bash "$scripts/pick-agent-path.sh" "$@"
 }
 
 # 閉じる理由は通知ではなく popup に出す。stdin を閉じてキー待ちを抜ける
@@ -343,9 +343,10 @@ if [[ $1 == read-configuration ]]; then
 fi
 [[ $1 == exec && $4 == --container-id && $5 == dc1 ]]
 shift 5
-[[ $* == 'env DOTFILES_PICK_REALPATH=1 bash -s -- --codex-'* ||
-  $* == 'env DOTFILES_PICK_REALPATH=1 bash -s -- --container-paths '* ]]
-CODEX_HOME="$TEST_DIR/container-codex" exec "$@"
+[[ $* == 'env DOTFILES_PICK_REALPATH=1 '*'bash -s -- --codex-'* ||
+  $* == 'env DOTFILES_PICK_REALPATH=1 '*'bash -s -- --container-paths '* ]]
+# コンテナはホストの環境変数を引き継がない
+CODEX_HOME="$TEST_DIR/container-codex" exec env -u PICK_AGENT_EDITS "$@"
 EOF
 cat >"$test_dir/bin/docker" <<'EOF'
 #!/usr/bin/env bash
@@ -452,6 +453,13 @@ FZF_PICK='dist/build\.js' expect_explained "pick: container tmpfs" "ホストか
 
 export PICKER_TEST_AGENT=claude
 printf '%s\n' "$container_claude_log" >"$container_ref/session"
+# --edited はコンテナの中の picker にも伝える。応答に出ただけのパスは出さない
+start_case <<<"$container_case"
+out=$(run_pick --edited </dev/null)
+[[ $out == *"エージェントが編集したファイルがありません"* ]] || {
+  printf 'pick: container edits\n%s\n' "$out" >&2
+  exit 1
+}
 start_case <<<"$container_case"
 # マウントがなければ、どのパスもコンテナ内のパスとして出す
 PICKER_TEST_MOUNTS=none expect_copied "no mounts" 'a\.ts' "$cws/src/a.ts:12"
@@ -919,7 +927,7 @@ EOF
 run_rex_pick() {
   PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$repo" \
     CLAUDE_CONFIG_DIR="$test_dir/claude" CODEX_HOME="$test_dir/codex" \
-    bash "$scripts/pick-agent-path.sh" </dev/null
+    bash "$scripts/pick-agent-path.sh" "$@" </dev/null
 }
 rex_records() { jq -cn --args '{records: [{command: $ARGS.positional}]}' -- "$@"; }
 
@@ -956,5 +964,68 @@ rex_case claude claude idle
 REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) FZF_PICK='a\.ts' run_rex_pick
 expect_last_call 'rex pick: new tab' "$test_dir/rex-calls.jsonl" \
   "$(jq -cn --arg cwd "$repo" --arg file "$repo/src/a.ts" '["run", "-s", "b1", "--cwd", $cwd, "--", "nvim", "+7", $file]')"
+
+# --edited: 応答に出たパスではなく、エージェントが編集したファイルを新しい順に出す。
+# 成功の結果が記録された編集だけを出す。失敗した編集、結果のない (承認待ちや中断した) 編集、
+# 実在しないパス、読んだだけのファイルは出さない
+edits_dir=$test_dir/edits
+mkdir -p "$edits_dir"
+jq -cn --arg cwd "$repo" '
+  {type: "assistant", cwd: $cwd, message: {content: [{type: "text", text: "src/tool.ts"},
+    {type: "tool_use", id: "t1", name: "Edit", input: {file_path: "\($cwd)/app.py"}},
+    {type: "tool_use", id: "t2", name: "Read", input: {file_path: "\($cwd)/src/tool.ts"}}]}},
+  {type: "assistant", cwd: $cwd, message: {content: [
+    {type: "tool_use", id: "t3", name: "Write", input: {file_path: "\($cwd)/gone.ts"}},
+    {type: "tool_use", id: "t4", name: "MultiEdit", input: {file_path: "\($cwd)/src/a.ts"}},
+    {type: "tool_use", id: "t-failed", name: "Edit", input: {file_path: "\($cwd)/justfile"}},
+    {type: "tool_use", id: "t-pending", name: "Edit", input: {file_path: "\($cwd)/src/thinking.ts"}}]}},
+  {type: "user", message: {content: [
+    {type: "tool_result", tool_use_id: "t1"}, {type: "tool_result", tool_use_id: "t2"},
+    {type: "tool_result", tool_use_id: "t3"}, {type: "tool_result", tool_use_id: "t4", is_error: false},
+    {type: "tool_result", tool_use_id: "t-failed", is_error: true}]}}
+' >"$edits_dir/claude.jsonl"
+jq -cn --arg cwd "$repo" '
+  {type: "session_meta", payload: {id: "e1", cwd: $cwd}},
+  {type: "event_msg", payload: {type: "item_completed", item: {type: "FileChange", status: "completed",
+    changes: {("\($cwd)/app.py"): {type: "update"}}}}},
+  {type: "event_msg", payload: {type: "item_completed", item: {type: "FileChange", status: "failed",
+    changes: {("\($cwd)/justfile"): {type: "update"}}}}},
+  {type: "event_msg", payload: {type: "item_completed", item: {type: "FileChange", status: "completed",
+    changes: {("\($cwd)/src/old.ts"): {type: "update", move_path: "\($cwd)/src/a.ts"}}}}}
+' >"$edits_dir/codex.jsonl"
+jq -cn --arg cwd "$repo" '
+  {type: "session", version: 3, cwd: $cwd},
+  {type: "message", message: {role: "assistant", content: [
+    {type: "toolCall", id: "t1", name: "edit", arguments: {path: "@app.py"}},
+    {type: "toolCall", id: "t2", name: "read", arguments: {path: "src/tool.ts"}},
+    {type: "toolCall", id: "t3", name: "write", arguments: {path: "src/a.ts"}},
+    {type: "toolCall", id: "t-failed", name: "edit", arguments: {path: "justfile"}},
+    {type: "toolCall", id: "t-pending", name: "edit", arguments: {path: "src/thinking.ts"}}]}},
+  {type: "message", message: {role: "toolResult", toolCallId: "t1", isError: false}},
+  {type: "message", message: {role: "toolResult", toolCallId: "t2", isError: false}},
+  {type: "message", message: {role: "toolResult", toolCallId: "t3", isError: false}},
+  {type: "message", message: {role: "toolResult", toolCallId: "t-failed", isError: true}}
+' >"$edits_dir/pi.jsonl"
+expected=$(printf '%s\t\t%s\n' "$repo/src/a.ts" src/a.ts "$repo/app.py" app.py)
+for agent in claude codex pi; do
+  actual=$(PICK_AGENT_EDITS=1 bash "$scripts/pick-agent-path.sh" --list "$agent" "$edits_dir/$agent.jsonl")
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'pick edits: %s\n--- expected\n%s\n--- actual\n%s\n' "$agent" "$expected" "$actual" >&2
+    exit 1
+  fi
+done
+
+rex_case claude claude idle
+: >"$test_dir/clipboard"
+cp "$edits_dir/claude.jsonl" "$test_dir/claude/projects/x/rex-edits.jsonl"
+REX_TEST_RECORDS=$(rex_records claude --resume rex-edits) FZF_PICK='app' FZF_KEY=ctrl-y run_rex_pick --edited
+[[ $(<"$test_dir/clipboard") == "$repo/app.py" ]]
+
+rex_case claude claude idle
+out=$(REX_TEST_RECORDS=$(rex_records claude --resume rex-claude) run_rex_pick --edited)
+[[ $out == *"エージェントが編集したファイルがありません"* ]] || {
+  printf 'rex pick: no edits\n%s\n' "$out" >&2
+  exit 1
+}
 
 printf 'herdr script tests passed\n'

@@ -4,8 +4,11 @@
 # 折り返す前の文章が残っている会話ログから拾う。
 # Enter: Neovim で開く / Ctrl-y: パスをクリップボードへコピー
 #
+#   pick-agent-path.sh --edited
+#     応答に出たパスではなく、エージェントが編集したファイルから選ぶ
 #   pick-agent-path.sh --list <claude|codex|pi> <ログ>
-#     実在するパスを新しい応答から順に "<絶対パス>\t<行>\t<表示名>" で出力する (行はない場合は空)
+#     実在するパスを新しい応答から順に "<絶対パス>\t<行>\t<表示名>" で出力する (行はない場合は空)。
+#     PICK_AGENT_EDITS があれば、編集したファイルを新しい順に出す
 
 set -euo pipefail
 
@@ -67,9 +70,15 @@ list_paths() {
     ;;
   *) return 1 ;;
   esac
+  local rows
+  # shellcheck disable=SC2016
+  rows='.[0] as $cwd | .[1] | cands | [$cwd, .path, (.line // "")]'
+  if [[ -n ${PICK_AGENT_EDITS:-} ]]; then
+    responses=$(edits "$agent")
+    rows='.[0:2] + [""]'
+  fi
   local cwd path line abs display
-  jq -nrR "def cands: $candidates; [$responses] | reverse[]"'
-    | .[0] as $cwd | .[1] | cands | [$cwd, .path, (.line // "")] | join("\u001f")' "$log" |
+  jq -nrR "def cands: $candidates; [$responses] | reverse[] | $rows | join(\"\\u001f\")" "$log" |
     awk '!seen[$0]++' |
     # TAB は IFS で連続が 1 つにまとまり、空の列が消えるので、空白でない区切りを使う
     while IFS=$'\x1f' read -r cwd path line; do
@@ -88,6 +97,42 @@ list_paths() {
       printf '%s\t%s\t%s\n' "$abs" "$line" "$display${line:+:$line}"
     done |
     awk -F'\t' '!seen[$1 FS $2]++'
+}
+
+# 編集したファイルごとに [cwd, パス] を古い順に出す。jq のフィルタを返す。
+# 呼び出しの ID で成功の結果を照らし合わせ、失敗した編集と結果のない (承認待ちや中断した) 編集を除く
+# shellcheck disable=SC2016
+edits() {
+  case "$1" in
+  claude)
+    printf '%s' '[inputs | fromjson? // empty] as $all
+      | [$all[] | select(.type == "user") | .message.content[]?
+        | select(.type == "tool_result" and .is_error != true) | .tool_use_id] as $done
+      | $all[] | select(.type == "assistant") | .cwd as $cwd | .message.content[]?
+      | select(.type == "tool_use" and (.name | IN("Edit", "MultiEdit", "Write", "NotebookEdit")))
+      | select(.id | IN($done[]))
+      | [$cwd, (.input.file_path // .input.notebook_path // empty)]'
+    ;;
+  codex)
+    printf '%s' 'reduce (inputs | fromjson? // empty) as $r ({cwd: null, out: []};
+      if $r.type == "session_meta" then .cwd = $r.payload.cwd
+      elif $r.type == "event_msg" and $r.payload.type == "item_completed"
+        and $r.payload.item.type == "FileChange" and $r.payload.item.status == "completed" then
+        .cwd as $cwd | .out += [$r.payload.item.changes | to_entries[] | [$cwd, (.value.move_path // .key)]]
+      else . end) | .out[]'
+    ;;
+  pi)
+    # Pi はプロンプトの @ を付けたままパスを渡すことがある
+    printf '%s' '[inputs | fromjson? // empty] as $all
+      | first($all[] | select(.type == "session") | .cwd | strings) as $cwd
+      | [$all[] | select(.type == "message" and .message.role == "toolResult" and .message.isError != true)
+        | .message.toolCallId] as $done
+      | $all[] | select(.type == "message" and .message.role == "assistant")
+      | .message.content[]? | select(.type == "toolCall" and (.name | IN("edit", "write")))
+      | select(.id | IN($done[]))
+      | [$cwd, ((.arguments.path // .arguments.file_path // empty) | sub("^@"; ""))]'
+    ;;
+  esac
 }
 
 display_path() {
@@ -182,6 +227,10 @@ case "${1:-}" in
   ;;
 esac
 
+if [[ ${1:-} == --edited ]]; then
+  export PICK_AGENT_EDITS=1
+fi
+
 # shellcheck source=.config/herdr/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
 active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
@@ -247,7 +296,7 @@ if [[ "$is_dc_agent" == true ]]; then
   container=${container%%$'\n'*}
   [[ -n "$container" ]] || explain "devcontainer のコンテナが動いていません"
   picker=(devcontainer exec --workspace-folder "$workspace" --container-id "$container"
-    env DOTFILES_PICK_REALPATH=1 bash -s --)
+    env DOTFILES_PICK_REALPATH=1 ${PICK_AGENT_EDITS:+PICK_AGENT_EDITS=1} bash -s --)
   # Compose の構成は read-configuration が workspaceMount を返さず、ワークスペースの上に
   # 別の場所や volume をマウントすることもあるので、実際のマウントを深い順に並べて引く
   # --tmpfs のマウント先は Mounts には現れない
@@ -320,6 +369,9 @@ codex)
 esac
 
 if [[ -z "$paths" ]]; then
+  if [[ -n ${PICK_AGENT_EDITS:-} ]]; then
+    explain "エージェントが編集したファイルがありません" "${searched[@]}"
+  fi
   explain "応答に実在するパスがありません" "${searched[@]}"
 fi
 

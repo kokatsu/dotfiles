@@ -75,6 +75,12 @@ popup(
   'ctrl+space>alt+o',
   { scripts .. 'pick-agent-path.sh' }
 )
+popup(
+  'agent_edit_pick',
+  'エージェントが編集したファイルを Neovim で開く',
+  'ctrl+space>alt+p',
+  { scripts .. 'pick-agent-path.sh', '--edited' }
+)
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
 popup(
   'copy_claude_response',
@@ -173,6 +179,48 @@ rex.action({
   end,
 })
 rex.bind('ctrl+space>space', 'last_pane')
+
+-- Herdr's herdr-nvim sidebar: one nvim per window. Hiding detaches the block instead of closing it,
+-- so buffers survive. A detached block has no window, so the label carries the window ID
+rex.action({
+  name = 'nvim_sidebar_toggle',
+  title = 'nvim サイドバーの表示を切り替え',
+  category = 'Layout',
+  run = function(ctx)
+    local blocks = call('session.list_blocks', { session_id = ctx.session_id }).blocks
+    local window_id, sidebar
+    for _, block in ipairs(blocks) do
+      if block.block_id == ctx.block_id then
+        window_id = block.window_id
+      end
+    end
+    if window_id == nil then
+      error('ウィンドウに置かれたペインから実行してください', 0)
+    end
+    local label = 'nvim ' .. window_id:sub(-8)
+    for _, block in ipairs(blocks) do
+      if block.label == label then
+        sidebar = block.block_id
+        -- One moved to another window with pane.move_to_new_tab comes back here instead of being hidden there
+        if block.placement == 'placed' and block.window_id == window_id then
+          call('session.detach_block', { session_id = ctx.session_id, block_id = sidebar })
+          return
+        end
+      end
+    end
+    if sidebar == nil then
+      sidebar = call('session.new_block', {
+        session_id = ctx.session_id,
+        flavor = 'com.superlogical.terminal.shell',
+        label = label,
+        options = { command = { 'nvim' }, cwd = focused_cwd(ctx) },
+      }).block_id
+    end
+    call('session.move_block', { session_id = ctx.session_id, block_id = sidebar, anchor_block_id = ctx.block_id })
+    call('session.focus_block', { session_id = ctx.session_id, block_id = sidebar })
+  end,
+})
+rex.bind('ctrl+space>alt+e', 'nvim_sidebar_toggle')
 
 -- Sessions stand in for Herdr workspaces, in session.list order
 local function sessions()
