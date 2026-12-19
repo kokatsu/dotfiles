@@ -55,11 +55,11 @@ fmt-check:
     nix fmt -- --ci
 
 # Run all linters
-lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint toml-check hk-validate editorconfig gitleaks-smoke-test gitleaks-scan
+lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint toml-check hk-validate editorconfig gitleaks-scan
 
 # Lint Lua files with selene
 # tests/test-nvim-config.lua と tests/test-wezterm-links.lua は vim グローバルを使うので nvim の設定で検査する
-# config/yazi/init.lua と config/rex/init.lua はリポジトリ直下の selene.toml で検査する (各アプリのグローバルはファイル側で許可)
+# config/yazi/init.lua と config/rex/init.lua は selene の既定の設定で検査する (各アプリのグローバルはファイル側で許可)
 lua-lint:
     @for dir in {{ lua_dirs }}; do \
       echo "selene: $dir"; \
@@ -137,7 +137,7 @@ jactionlint:
 zizmor:
     zizmor --offline .github
 
-# Lint Markdown files (除外は .markdownlintignore が担う)
+# Lint Markdown files
 markdownlint:
     @git ls-files -z '*.md' | xargs -0 markdownlint
 
@@ -157,28 +157,15 @@ toml-check:
 hk-validate:
     HK_PKL_OFFLINE=1 hk validate
 
-# Verify built-in Gitleaks rules remain active through the repository config.
-# Split the synthetic PAT so scanning this file itself does not flag the canary.
-gitleaks-smoke-test:
-    @canary='ghp_0123456789abcdef''0123456789abcdef0123'; \
-      result_code=0; \
-      printf 'token = "%s"\n' "$canary" \
-        | gitleaks stdin --config .gitleaks.toml --no-banner --redact >/dev/null 2>&1 \
-        || result_code=$?; \
-      if [ "$result_code" -ne 1 ]; then \
-        echo "gitleaks smoke test failed: expected leak exit code 1, got $result_code" >&2; \
-        exit 1; \
-      fi
-
 # Scan the full git history for secrets. hk only sees staged files and
 # origin/main..HEAD and is bypassed by --no-verify, so CI must do the whole walk.
 gitleaks-scan:
-    gitleaks git --config .gitleaks.toml --no-banner --redact
+    gitleaks git --no-banner --redact
 
 # Scan the Home Manager profile for known CVEs. Kept out of check because hits need triage.
 # -C limits the scan to runtime dependencies; build-only ones are not installed yet dominate the hits.
 vulnix-scan *args:
-    vulnix -C -w checks/vulnix-whitelist.toml {{ args }} "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
+    vulnix -C -w tests/vulnix-whitelist.toml {{ args }} "${XDG_STATE_HOME:-$HOME/.local/state}/nix/profiles/home-manager"
 
 # Check EditorConfig compliance
 editorconfig:

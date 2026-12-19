@@ -46,7 +46,7 @@ in {
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         home-wsl = ci-wsl.activationPackage;
         devcontainer-home = devcontainer.activationPackage;
-        wsl-services = import ../checks/wsl-services.nix {
+        wsl-services = import ../tests/wsl-services.nix {
           inherit pkgs;
           inherit (ci-wsl) config;
           plainConfig = ci.config;

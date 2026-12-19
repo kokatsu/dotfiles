@@ -1,5 +1,5 @@
-# `nix fmt` の整形。設定は各ツールのファイル (.biome.jsonc、.editorconfig、.taplo.toml、
-# .yamlfmt) を読ませ、ここでは対象のファイルと引数だけを決める。
+# `nix fmt` の整形。設定は各ツールのファイル (.biome.jsonc、.editorconfig、.yamlfmt) を読ませ、
+# ここでは対象のファイルと引数だけを決める。
 {inputs, ...}: {
   imports = [inputs.treefmt-nix.flakeModule];
 

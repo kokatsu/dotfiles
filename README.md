@@ -46,13 +46,13 @@ node scripts/update-deno-deps.ts HEAD
 
 | Path | Contents |
 | --- | --- |
-| `flake/` | Hosts, checks, and the dev shell |
+| `flake/` | Hosts, flake checks, and the dev shell |
 | `modules/` | Home Manager and nix-darwin modules |
 | `config/` | Tool configuration files |
 | `pkgs/` | Custom commands |
 | `overlays/` | Added and patched packages |
 | `scripts/` | Scripts for CI and development |
-| `checks/` and `tests/` | Checks and tests |
+| `tests/` | Checks and tests |
 
 ## License
 

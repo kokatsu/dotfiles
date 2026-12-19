@@ -77,7 +77,7 @@
 
           # Cross-cutting
           editorconfig-checker # EditorConfig 準拠チェッカー
-          gitleaks # Secret detection and configuration smoke test
+          gitleaks # Secret detection
           vulnix # `just vulnix-scan` (CVE scan of the Home Manager profile)
           typos # タイポ検出
         ]

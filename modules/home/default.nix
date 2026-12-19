@@ -46,7 +46,6 @@ in {
     ./programs/rex.nix
     ./programs/ripgrep.nix
     ./programs/starship.nix
-    ./programs/taplo.nix
     ./programs/terminal-scripts.nix
     ./programs/vim.nix
     ./programs/wezterm.nix
@@ -148,7 +147,6 @@ in {
         PSQLRC = "${config.xdg.configHome}/pg/.psqlrc";
         CODEX_HOME = "${config.xdg.configHome}/codex";
         PI_CODING_AGENT_DIR = "${config.xdg.configHome}/pi";
-        TAPLO_CONFIG = "${config.xdg.configHome}/taplo/taplo.toml";
         NPM_CONFIG_USERCONFIG = "${config.xdg.configHome}/npm/npmrc";
         NPM_CONFIG_GLOBALCONFIG = "${config.xdg.configHome}/npm/global-npmrc";
         WGETRC = "${config.xdg.configHome}/wget/wgetrc";
