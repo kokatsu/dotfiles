@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+#
+# dc-agent: カレントディレクトリの devcontainer でエージェントを起動する。
+#
+# Usage:
+#   dc-agent <claude|codex|pi> [args...]
+#
+# Herdr はホストから見える foreground プロセスでエージェントを判定するため、
+# devcontainer CLI の陰にいる claude/codex/pi を HERDR_AGENT で教える。
+# exec しないこのスクリプト自身も foreground プロセスグループに残るので、
+# 判定対象がどのプロセスでも読めるよう export する。
+# 併せて Herdr の表示名の前に nf-oct-container (U+F4B7) を付けてホストのエージェントと見分ける。
+# 表示名はペインに残るので、終了時に消して後で同じペインに起動したものへ持ち越さない
+
+if (($# < 1)); then
+  echo "Usage: dc-agent <claude|codex|pi> [args...]" >&2
+  exit 2
+fi
+agent=$1
+shift
+
+export HERDR_AGENT=$agent
+
+command=("$agent" "$@")
+token=''
+if [[ -n ${HERDR_PANE_ID:-} ]]; then
+  metadata=(--display-agent $'\uf4b7'"  $agent" --token "dc_agent_pid=$$")
+  clear_metadata=(--clear-display-agent --clear-token dc_agent_pid)
+  if [[ $agent == claude || $agent == pi ]]; then
+    token=$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')
+    metadata+=(--token "path_picker_session=$token")
+    clear_metadata+=(--clear-token path_picker_session)
+  fi
+  herdr pane report-metadata "$HERDR_PANE_ID" --source devcontainer "${metadata[@]}" >/dev/null || true
+  trap 'herdr pane report-metadata "$HERDR_PANE_ID" --source devcontainer "${clear_metadata[@]}" >/dev/null || true' EXIT
+fi
+
+if [[ $agent == claude || $agent == codex || -n $token ]]; then
+  scripts="$(dirname "$(realpath -- "${BASH_SOURCE[0]}")")"
+  command=(bash -c "$(<"$scripts/agent-resume.sh")"$'\n'"$(<"$scripts/dc-agent-session.sh")"
+    dc-agent-session "$token" "${HERDR_PANE_ID:+herdr}" "$agent" "$@")
+fi
+
+devcontainer exec --workspace-folder . "${command[@]}"

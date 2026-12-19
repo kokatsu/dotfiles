@@ -1,0 +1,33 @@
+#!/usr/bin/env sh
+
+set -eu
+
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+  echo "usage: prepare-zeno <zeno-dir>" >&2
+  exit 2
+fi
+
+zeno_dir=$1
+completion_file="$zeno_dir/shells/zsh/widgets/zeno-completion"
+
+# zeno-completion の local 変数 options が zsh/parameter の $options を
+# シャドウする問題を修正する。パッチ済みなら何もしない。
+if [ -f "$completion_file" ] && grep -q 'local.*expect_key options ' "$completion_file"; then
+  temporary_file=$(mktemp "${completion_file}.tmp.XXXXXX")
+  trap 'rm -f "$temporary_file"' EXIT HUP INT TERM
+
+  # 元ファイルの permission を一時ファイルへ引き継ぎ、置換後も維持する。
+  cp -p "$completion_file" "$temporary_file"
+
+  # Zsh parameter expressions below are sed literals.
+  # shellcheck disable=SC2016
+  sed \
+    -e 's/expect_key options /expect_key fzf_options /' \
+    -e 's/^options=/fzf_options=/' \
+    -e 's/${options}/${fzf_options}/g' \
+    -e 's/${(z)options}/${(z)fzf_options}/g' \
+    "$completion_file" >"$temporary_file"
+
+  mv -f "$temporary_file" "$completion_file"
+  trap - EXIT HUP INT TERM
+fi

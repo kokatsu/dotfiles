@@ -1,0 +1,427 @@
+---@diagnostic disable-next-line: assign-type-mismatch
+local wezterm = require('wezterm') ---@type Wezterm
+
+local colors = require('colors')
+local platform = require('platform')
+
+local M = {}
+
+M.show_status_badge = function(window, message)
+  window:set_right_status(wezterm.format({
+    { Background = { Color = colors.palette.red } },
+    { Foreground = { Color = colors.palette.crust } },
+    { Text = ' ' .. message .. ' ' },
+  }))
+end
+
+local default_color = colors.palette.accent
+
+-- https://zenn.dev/gsy0911/articles/a7347e1a2d8d31
+local nf = wezterm.nerdfonts --[[@as table]]
+
+local process_icons = {
+  ['nvim'] = { icon = nf.linux_neovim, color = colors.palette.green },
+  ['vim'] = { icon = nf.dev_vim, color = colors.palette.green },
+  ['vi'] = { icon = nf.linux_neovim, color = colors.palette.green },
+  ['docker'] = { icon = nf.md_docker, color = colors.palette.blue },
+  ['docker-compose'] = { icon = nf.md_docker, color = colors.palette.blue },
+  ['lazydocker'] = { icon = nf.md_docker, color = colors.palette.blue },
+  ['kubectl'] = { icon = nf.md_kubernetes, color = colors.palette.blue },
+  ['python'] = { icon = nf.dev_python, color = colors.palette.yellow },
+  ['python3'] = { icon = nf.dev_python, color = colors.palette.yellow },
+  ['node'] = { icon = nf.md_nodejs, color = colors.palette.green },
+  ['npm'] = { icon = nf.md_npm, color = colors.palette.red },
+  ['pnpm'] = { icon = nf.md_npm, color = colors.palette.peach },
+  ['deno'] = { icon = nf.seti_typescript, color = colors.palette.yellow },
+  ['bun'] = { icon = nf.md_food_croissant, color = colors.palette.peach },
+  ['cargo'] = { icon = nf.dev_rust, color = colors.palette.peach },
+  ['rustc'] = { icon = nf.dev_rust, color = colors.palette.peach },
+  ['go'] = { icon = nf.md_language_go, color = colors.palette.sky },
+  ['git'] = { icon = nf.dev_git, color = colors.palette.peach },
+  ['lazygit'] = { icon = nf.dev_git, color = colors.palette.peach },
+  ['git-graph'] = { icon = nf.dev_git, color = colors.palette.peach },
+  ['gh'] = { icon = nf.dev_github_badge, color = colors.palette.lavender },
+  ['bat'] = { icon = nf.md_file_document, color = colors.palette.yellow },
+  ['eza'] = { icon = nf.md_folder, color = colors.palette.blue },
+  ['fd'] = { icon = nf.md_file_search, color = colors.palette.mauve },
+  ['make'] = { icon = nf.seti_makefile, color = colors.palette.peach },
+  ['nix'] = { icon = nf.linux_nixos, color = colors.palette.sky },
+  ['ssh'] = { icon = nf.md_ssh, color = colors.palette.mauve },
+  ['claude'] = { icon = nf.md_robot_happy, color = colors.palette.peach },
+  ['zsh'] = { icon = nf.dev_terminal, color = colors.palette.text },
+  ['bash'] = { icon = nf.dev_terminal, color = colors.palette.text },
+  ['fish'] = { icon = nf.dev_terminal, color = colors.palette.text },
+}
+
+local default_icon = { icon = nf.md_folder_marker, color = colors.palette.text }
+
+-- *-watch スクリプトが書く JSON キャッシュの読み込み。
+-- 読み手は status bar の更新ごとに呼ばれるので、ファイル I/O は 30 秒に 1 回に抑える
+local STATUS_CHECK_INTERVAL = 30 -- seconds
+
+--- *-watch のキャッシュディレクトリを末尾のセパレータ込みで返す。
+--- Windows 版 WezTerm は WSL 側から書かれた Windows プロファイル配下を読み、
+--- macOS は同じマシンの ~/.cache を読む (status-dir と対)
+---@param name string 'feed-watch' | 'disk-watch' | 'status-watch'
+---@return string|nil
+local function cache_dir(name)
+  if platform.is_windows then
+    local userprofile = os.getenv('USERPROFILE')
+    return userprofile and (userprofile .. '\\.cache\\' .. name .. '\\')
+  end
+
+  local home = os.getenv('HOME')
+  return home and (home .. '/.cache/' .. name .. '/')
+end
+
+--- JSON ファイルをキャッシュ付きで読む関数を作る。
+--- validate(data) が偽なら false をキャッシュし、次の間隔まで再読込しない
+---@param name string cache_dir に渡す名前
+---@param filename string
+---@param validate fun(data: table): boolean
+---@return fun(): table|false
+local function cached_json_reader(name, filename, validate)
+  local cache = nil
+  local last_check = 0
+
+  return function()
+    local now = os.time()
+    if cache ~= nil and (now - last_check) < STATUS_CHECK_INTERVAL then
+      return cache
+    end
+    last_check = now
+    cache = false
+
+    local dir = cache_dir(name)
+    local file = dir and io.open(dir .. filename, 'r')
+    if not file then
+      return false
+    end
+
+    local content = file:read('*a')
+    file:close()
+
+    local ok, data = pcall(wezterm.json_parse, content)
+    if ok and data and validate(data) then
+      cache = data
+    end
+    return cache
+  end
+end
+
+-- feed-watch: GitHub フィード未読表示
+local read_feed_status = cached_json_reader('feed-watch', 'status.json', function(data)
+  return data.feeds ~= nil
+end)
+
+-- フィード名は長いのでバーには出さず、アイコン 2 つと件数だけを並べる。
+-- 1 つ目は OPML のカテゴリから引く「種別」、2 つ目は URL のホストから引く「サービス」
+
+-- 値はリポジトリに既に載っているホストだけにする。git 管理外の OPML にしかない
+-- フィードを足すと、ホスト名が public なこのリポジトリに入る。
+-- キーが "ホスト/パス先頭" なのは GitHub に複数の org が同居するため
+local feed_service_icons = {
+  ['x.com'] = nf.cod_twitter,
+  ['github.com/xdevplatform'] = nf.cod_twitter,
+  ['facebook.com'] = nf.md_facebook,
+  ['metastatus.com'] = nf.md_facebook,
+  ['socialmediatoday.com'] = nf.fa_network_wired,
+}
+
+local feed_kind_icons = {
+  Blog = nf.md_post,
+  Forum = nf.md_forum,
+  GitHub = nf.cod_github_alt,
+  Private = nf.md_lock,
+  Status = nf.md_pulse,
+}
+
+---@param url string?
+---@return string? host
+---@return string path
+local function url_parts(url)
+  local host, path = (url or ''):match('^https?://([^/]+)(.*)$')
+  return host, path or ''
+end
+
+--- フィードの種別アイコン。カテゴリが未知なら type で決める
+---@param info table status.json の feeds エントリ
+---@return string
+local function feed_kind_icon(info)
+  if feed_kind_icons[info.category] then
+    return feed_kind_icons[info.category]
+  end
+
+  return info.type == 'github' and nf.cod_github_alt or nf.md_rss
+end
+
+--- フィードのサービスアイコン。表に無いホストなら nil (種別アイコンだけ出す)
+---@param info table status.json の feeds エントリ
+---@return string?
+local function feed_service_icon(info)
+  local host, path = url_parts(info.url)
+  if not host then
+    return nil
+  end
+
+  for key, icon in pairs(feed_service_icons) do
+    local domain, prefix = key:match('^([^/]+)(.*)$')
+    -- ホストは完全一致とサブドメインだけを見る。部分一致にすると netflix.com が
+    -- x.com に当たるような誤判定が起きる
+    local host_match = host == domain or host:sub(-#domain - 1) == '.' .. domain
+    if host_match and (prefix == '' or path:sub(1, #prefix) == prefix) then
+      return icon
+    end
+  end
+end
+
+local function format_feed_status()
+  local data = read_feed_status()
+  if not data or not data.feeds then
+    return {}
+  end
+
+  local elements = {}
+  local names = {}
+  for name, _ in pairs(data.feeds) do
+    table.insert(names, name)
+  end
+  table.sort(names)
+
+  for _, name in ipairs(names) do
+    local info = data.feeds[name]
+    if info.unread_count and info.unread_count > 0 then
+      if #elements > 0 then
+        table.insert(elements, { Text = '  ' })
+      end
+      -- アイコン同士は 1 セル空ける。字形がセル幅いっぱいに描かれるものがあり、
+      -- 詰めると隣とくっついて見える
+      local service_icon = feed_service_icon(info)
+      local icons = feed_kind_icon(info) .. (service_icon and (' ' .. service_icon) or '')
+      table.insert(elements, { Foreground = { Color = colors.palette.overlay1 } })
+      table.insert(elements, { Text = icons .. ' ' })
+      table.insert(elements, { Foreground = { Color = colors.palette.text } })
+      table.insert(elements, { Text = tostring(info.unread_count) .. ' ' })
+    end
+  end
+
+  return elements
+end
+
+local function format_feed_last_updated()
+  local data = read_feed_status()
+  if not data or not data.last_updated then
+    return {}
+  end
+
+  return {
+    { Foreground = { Color = colors.palette.overlay1 } },
+    { Text = nf.md_clock_outline .. ' ' .. os.date('%H:%M', data.last_updated) .. ' ' },
+  }
+end
+
+-- disk-watch: WSL / Windows のディスク容量警告
+local read_disk_status = cached_json_reader('disk-watch', 'status.json', function(data)
+  return data.filesystems ~= nil
+end)
+
+local function format_disk_status()
+  local data = read_disk_status()
+  if not data or not data.filesystems then
+    return {}
+  end
+
+  local elements = {}
+  for _, name in ipairs({ 'windows', 'wsl' }) do
+    local info = data.filesystems[name]
+    if info and info.level and info.level ~= 'ok' then
+      if #elements > 0 then
+        table.insert(elements, { Text = '  ' })
+      end
+      local color = info.level == 'critical' and colors.palette.red or colors.palette.yellow
+      table.insert(elements, { Foreground = { Color = color } })
+      table.insert(elements, { Text = '󰋊 ' })
+      table.insert(elements, { Foreground = { Color = colors.palette.text } })
+      table.insert(elements, {
+        Text = info.label .. ' ' .. tostring(info.used_percent) .. '% / ' .. tostring(info.available_gib) .. 'G free ',
+      })
+    end
+  end
+
+  return elements
+end
+
+-- status-watch: Claude / OpenAI / GitHub の障害情報。状態の判定と期限は status-watch が書く
+
+-- サービスごと (ファイルごと) に reader を持つ
+local service_status_readers = {}
+
+local function read_service_status(filename)
+  local reader = service_status_readers[filename]
+  if not reader then
+    reader = cached_json_reader('status-watch', filename, function(data)
+      return type(data.state) == 'string' and type(data.expires_at) == 'number'
+    end)
+    service_status_readers[filename] = reader
+  end
+  return reader()
+end
+
+-- Nerd Fonts の cod-claude (U+EC82) / cod-openai (U+EC81) / cod-github (U+EA84)。
+-- wezterm.nerdfonts のテーブルは WezTerm のバージョンに依存するので、コード
+-- ポイントを直接指定する。Claude と OpenAI のグリフは WezTerm の fallback に並ぶ
+-- 4 フォントのうち PlemolJP35 Console NF にしかない (cod-github は先頭の
+-- UDEV Gothic にもある)
+local claude_icon = utf8.char(0xec82)
+local openai_icon = utf8.char(0xec81)
+local github_icon = utf8.char(0xea84)
+
+local service_state_colors = {
+  none = colors.palette.green,
+  minor = colors.palette.yellow,
+  major = colors.palette.peach,
+  critical = colors.palette.red,
+  maintenance = colors.palette.sky,
+}
+
+--- サービス状態をアイコン 1 つの色で表す。正常でも出し続けるので、
+--- 監視が止まっている状態を正常と取り違えないよう、期限切れは灰色にする
+local function format_service_status(filename, icon)
+  -- status-watch が動くのは WSL (Windows 版 WezTerm が読む) と macOS だけ。
+  -- それ以外ではキャッシュが存在せず常に「監視停止」の灰色になるので何も出さない
+  if not (platform.is_windows or platform.is_mac) then
+    return {}
+  end
+
+  local data = read_service_status(filename)
+  local color = colors.palette.overlay1
+  if data and os.time() <= data.expires_at then
+    color = service_state_colors[data.state]
+  end
+
+  return {
+    { Foreground = { Color = color or colors.palette.yellow } },
+    { Text = icon .. ' ' },
+  }
+end
+
+--- WSLを考慮して実際のプロセス名を取得する
+--- WSL上のプロセスはwslhost.exeとして見えるため、WEZTERM_PROGユーザー変数を使用
+---@param pane any
+---@return string
+local function get_process_name(pane)
+  local process_name = pane.foreground_process_name or ''
+  local wezterm_prog = pane.user_vars and pane.user_vars.WEZTERM_PROG or ''
+
+  if process_name:find('wslhost.exe') and wezterm_prog ~= '' then
+    -- WEZTERM_PROGからコマンド名のみを取得（引数を除去）
+    return wezterm_prog:match('^(%S+)') or wezterm_prog
+  end
+
+  -- パスからプロセス名のみを取得（.exeも除去）
+  local name = process_name:match('([^/\\]+)$') or ''
+  return name:gsub('%.exe$', '')
+end
+
+---@param pane any
+---@return { icon: string, color: string }
+local function get_process_icon(pane)
+  local name = get_process_name(pane)
+
+  -- 完全一致で照合する（部分一致だと cargo が go にマッチする等の誤判定が起きる）
+  local icon_info = process_icons[name]
+  if icon_info then
+    return icon_info
+  end
+
+  return default_icon
+end
+
+--- イベントハンドラを登録する
+M.apply = function()
+  wezterm.on('update-status', function(window)
+    window:set_left_status(wezterm.format({}))
+
+    -- ダブルプレス確認メッセージの表示/クリア
+    local g = wezterm.GLOBAL
+    if g.status_message and g.status_expire then
+      if os.time() >= g.status_expire then
+        wezterm.GLOBAL.status_message = nil
+        wezterm.GLOBAL.status_expire = nil
+        window:set_right_status(wezterm.format({}))
+      else
+        -- まだ有効: メッセージを再描画（update-statusで上書きされるため）
+        M.show_status_badge(window, g.status_message)
+      end
+    else
+      -- 右ステータスは複数セクションの連結。空のセクションは飛ばす
+      local right_elements = {}
+      for _, section in ipairs({
+        format_feed_status(),
+        format_service_status('status.json', claude_icon),
+        format_service_status('openai.json', openai_icon),
+        format_service_status('github.json', github_icon),
+        format_disk_status(),
+        format_feed_last_updated(),
+      }) do
+        if #section > 0 then
+          if #right_elements > 0 then
+            table.insert(right_elements, { Text = '  ' })
+          end
+          for _, element in ipairs(section) do
+            table.insert(right_elements, element)
+          end
+        end
+      end
+      window:set_right_status(wezterm.format(right_elements))
+    end
+  end)
+
+  wezterm.on('format-tab-title', function(tab, _, _, _, hover, max_width)
+    local pane = tab.active_pane
+
+    local title = tab.active_pane.title
+
+    local icon_info = get_process_icon(pane)
+    local left_edge = nf.ple_left_half_circle_thick
+    local right_edge = nf.ple_right_half_circle_thick
+    local prefix = ' ' .. icon_info.icon .. ' '
+    local suffix = ' '
+    -- UTF-8 のバイト数ではなくセル幅で数え、日本語と Nerd Font の装飾も幅に含める。
+    local title_width = math.max(0, max_width - wezterm.column_width(left_edge .. prefix .. suffix .. right_edge))
+    if wezterm.column_width(title) > title_width then
+      title = title_width > 0 and (wezterm.truncate_right(title, title_width - 1) .. '…') or ''
+    end
+
+    local bg_color
+    local fg_color
+    local icon_color
+    if tab.is_active then
+      bg_color = default_color
+      fg_color = colors.palette.crust
+      icon_color = colors.palette.crust
+    else
+      bg_color = hover and colors.palette.surface1 or colors.palette.mantle
+      fg_color = hover and colors.palette.text or colors.palette.subtext0
+      icon_color = icon_info.color
+    end
+
+    return {
+      { Background = { Color = colors.palette.crust } },
+      { Foreground = { Color = bg_color } },
+      { Text = left_edge },
+      { Background = { Color = bg_color } },
+      { Foreground = { Color = icon_color } },
+      { Text = prefix },
+      { Attribute = { Intensity = tab.is_active and 'Bold' or 'Normal' } },
+      { Foreground = { Color = fg_color } },
+      { Text = title .. suffix },
+      { Attribute = { Intensity = 'Normal' } },
+      { Background = { Color = colors.palette.crust } },
+      { Foreground = { Color = bg_color } },
+      { Text = right_edge },
+    }
+  end)
+end
+
+return M

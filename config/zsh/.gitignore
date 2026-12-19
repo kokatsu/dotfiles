@@ -1,0 +1,19 @@
+**/*.*
+
+!.gitignore
+!config.d/
+config.d/*
+!config.d/.gitkeep
+!functions.d/
+functions.d/*
+!functions.d/.gitkeep
+
+# シェルの設定ファイル
+!.zshrc
+
+# シェルの関数
+!functions.zsh
+
+# OS依存の設定ファイル
+!darwin.zsh
+!linux.zsh

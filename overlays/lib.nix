@@ -1,0 +1,89 @@
+{
+  # Workaround guards must fail closed when their pinned version changes so an
+  # upstream update cannot silently preserve a stale override or skipped test.
+  guardEqual = name: expected: actual: value:
+    if actual == expected
+    then value
+    else throw "${name} changed from ${expected} to ${actual}; review or remove its dotfiles workaround";
+
+  mkBinaryRelease = {
+    pname,
+    version,
+    hashes,
+    platformMap,
+    url,
+    meta,
+    binName ? pname,
+    # "binary" | "tar"
+    format ? "binary",
+    extraAttrs ? {},
+    # CI の hash 更新方法。"prefetch" = artifact を nix-prefetch-url して算出 (既定)。
+    # publisher が checksum を別途公開していて大容量 artifact の DL を避けたい場合に
+    # 上書きする (例: claude-code は "manifest"、codex は "sha256sums")。
+    # scripts/update-hashes.ts がこの値で取得方法を選ぶ。
+    hashSource ? "prefetch",
+  }: final: prev: let
+    inherit (prev.stdenv.hostPlatform) system;
+    platform = platformMap.${system} or (throw "Unsupported system: ${system}");
+    hash = hashes.${system} or (throw "No hash for system: ${system}");
+    allPlatforms = builtins.attrNames platformMap;
+    resolvedExtraAttrs =
+      if builtins.isFunction extraAttrs
+      then extraAttrs final prev
+      else extraAttrs;
+    # CI の hash 更新/検証用メタデータ。host system に依存せず platformMap 全体を
+    # 走査するため、`nix eval .#lib.hashUpdateManifest` から全プラットフォーム分の
+    # (url, 現在 overlay に書かれている hash) を取り出せる。
+    hashTargets = {
+      inherit pname version hashSource;
+      targets =
+        builtins.mapAttrs (sys: plat: {
+          url = url plat;
+          hash = hashes.${sys} or null;
+        })
+        platformMap;
+    };
+  in {
+    ${pname} = prev.stdenvNoCC.mkDerivation ({
+        inherit pname;
+        inherit version;
+
+        src = prev.fetchurl {
+          url = url platform;
+          inherit hash;
+        };
+      }
+      // (
+        # "binary": single prebuilt binary, no unpack
+        # "tar": unpacked by stdenv default; caller sets sourceRoot / extraAttrs as needed
+        if format == "binary"
+        then {dontUnpack = true;}
+        else if format == "tar"
+        then {}
+        else throw "mkBinaryRelease: unknown format \"${format}\" (expected \"binary\" or \"tar\")"
+      )
+      // {
+        installPhase = ''
+          runHook preInstall
+          mkdir -p $out/bin
+          cp ${
+            if format == "binary"
+            then "$src"
+            else binName
+          } $out/bin/${binName}
+          chmod +x $out/bin/${binName}
+          runHook postInstall
+        '';
+
+        meta = with prev.lib; {
+          inherit (meta) description homepage;
+          license = licenses.${meta.license};
+          platforms = meta.platforms or allPlatforms;
+          mainProgram = meta.mainProgram or binName;
+        };
+
+        passthru = (resolvedExtraAttrs.passthru or {}) // {inherit hashTargets;};
+      }
+      // removeAttrs resolvedExtraAttrs ["passthru"]);
+  };
+}

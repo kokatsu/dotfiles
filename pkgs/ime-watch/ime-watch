@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ime-watch: herdr の prefix を押したとき WezTerm の日本語 IME を閉じる、
+# Windows 側リスナーの管理スクリプト
+#
+# Usage:
+#   ime-watch install  - Windows 側へ publish し、ログオン時に起動する設定を入れる
+#   ime-watch start    - リスナーを起動する
+#   ime-watch stop     - リスナーを止める
+#   ime-watch status   - 現在の status.json を表示する
+#   ime-watch off      - 常駐を介さずその場で IME を閉じる (動作確認用)
+#
+# 実行ファイルを配置せずに済ませるため、起動は常に dotnet ホスト経由で行う。
+# 詳細は pkgs/ime-watch/README.md を参照
+
+DOTNET=${IME_WATCH_DOTNET:-/mnt/c/Program Files/dotnet/dotnet.exe}
+
+NAME=ime-watch
+ASSEMBLY=ImeWatch
+
+# 起動と停止の確認に待つ秒数。常駐は status.json を定期更新しないので、判断材料は PID だけ
+CONFIRM_TIMEOUT=20
+
+script_path="$(readlink -f "$0")"
+# shellcheck source=pkgs/ime-watch/windows-watch.sh
+source "$(dirname "$script_path")/windows-watch.sh"
+
+STATUS_FILE="$STATE_DIR/status.json"
+
+cmd_status() {
+  # 常駐は起動時にゼロの status.json を書くので、無いのは一度も起動していないとき
+  if [[ ! -f "$STATUS_FILE" ]]; then
+    echo "ime-watch: $STATUS_FILE がありません (常駐が未起動の可能性)" >&2
+    exit 1
+  fi
+
+  cat "$STATUS_FILE"
+
+  # 常駐が死んでも status.json は残るので、生死は別に見る
+  if ! daemon_state; then
+    echo "ime-watch: 常駐プロセスを確認できません" >&2
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+install) cmd_install ;;
+start) cmd_start ;;
+stop) cmd_stop ;;
+status) cmd_status ;;
+off) run_mode off ;;
+*)
+  sed -n '4,15p' "$script_path" >&2
+  exit 2
+  ;;
+esac

@@ -1,0 +1,4 @@
+tests/** -linguist-detectable
+**/*.test.ts -linguist-detectable
+**/*.test.tsx -linguist-detectable
+**/*_test.go -linguist-detectable

@@ -1,0 +1,67 @@
+-- https://github.com/atusy/kakehashi
+-- Tree-sitter based Language Server for embedded code blocks
+
+---@type vim.lsp.Config
+return {
+  filetypes = { 'markdown' },
+  on_attach = function(client)
+    -- kakehashi は既定で見出しやリストなどの markup キャプチャをトークンにしないため、
+    -- Markdown のハイライトは injection を含めて Tree-sitter に任せる。
+    client.server_capabilities.semanticTokensProvider = nil
+  end,
+  init_options = {
+    -- LSP Bridge: Markdown内の埋め込みコードブロックで各言語のLSP機能を有効化
+    languageServers = {
+      vtsls = {
+        cmd = { 'vtsls', '--stdio' },
+        languages = { 'typescript', 'javascript', 'typescriptreact', 'javascriptreact' },
+        workspaceMarkers = { { 'tsconfig.json', 'jsconfig.json', 'package.json' }, '.git' },
+      },
+      lua_ls = {
+        cmd = { 'lua-language-server' },
+        languages = { 'lua' },
+        workspaceMarkers = { { '.luarc.json', '.luarc.jsonc', 'stylua.toml' }, '.git' },
+      },
+      rust_analyzer = {
+        cmd = { 'rust-analyzer' },
+        languages = { 'rust' },
+        workspaceMarkers = { 'Cargo.toml', '.git' },
+      },
+      nixd = {
+        cmd = { 'nixd' },
+        languages = { 'nix' },
+        workspaceMarkers = { 'flake.nix', '.git' },
+      },
+      postgres_lsp = {
+        cmd = { 'postgres-language-server', 'lsp-proxy' },
+        languages = { 'sql' },
+        workspaceMarkers = { { 'postgres-language-server.toml', 'package.json' }, '.git' },
+      },
+      vue_ls = {
+        cmd = { 'vue-language-server', '--stdio' },
+        languages = { 'vue' },
+        workspaceMarkers = {
+          { 'vue.config.js', 'vue.config.ts', 'nuxt.config.js', 'nuxt.config.ts', 'package.json' },
+          '.git',
+        },
+      },
+    },
+    languages = {
+      -- after/queries/markdown/injections.scm の console → bash は kakehashi には効かない
+      console = { base = 'bash' },
+      markdown = {
+        bridge = {
+          typescript = { enabled = true },
+          javascript = { enabled = true },
+          typescriptreact = { enabled = true },
+          javascriptreact = { enabled = true },
+          lua = { enabled = true },
+          rust = { enabled = true },
+          nix = { enabled = true },
+          sql = { enabled = true },
+          vue = { enabled = true },
+        },
+      },
+    },
+  },
+}

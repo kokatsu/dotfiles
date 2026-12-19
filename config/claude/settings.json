@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "fileSuggestion": {
+    "type": "command",
+    "command": "~/.config/claude/file-suggestion.sh"
+  },
+  "respectGitignore": false,
+  "cleanupPeriodDays": 60,
+  "env": {
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-sonnet-5-5",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+    "CC_STATUSLINE_BAR_WIDTH": "0",
+    "CC_STATUSLINE_SHOW_CACHE": "0",
+    "CC_STATUSLINE_SHOW_SESSION": "0",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.config/claude/mods/verify-reminder:~/.config/claude/mods/language-guard:~/.config/claude/mods/session-uuid:~/.config/claude/mods/markdown-colors:~/.config/claude/mods/fable-usage:~/.config/claude/mods/edge-whitespace",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "DISABLE_INSTALLATION_CHECKS": "1",
+    "DISABLE_UPDATES": "1"
+  },
+  "attribution": {
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [
+      "Skill(browser-research)",
+      "WebFetch(domain:github.com)",
+      "WebSearch"
+    ],
+    "ask": [
+      "Artifact",
+      "Bash(gh api *DELETE*)",
+      "Bash(gh api *PATCH*)",
+      "Bash(gh api *POST*)",
+      "Bash(gh api *PUT*)",
+      "Bash(gh api -f*)",
+      "Bash(gh api * -f*)",
+      "Bash(gh api -F*)",
+      "Bash(gh api * -F*)",
+      "Bash(gh api *--field*)",
+      "Bash(gh api *--input*)",
+      "Bash(gh api *--raw-field*)",
+      "mcp__claude_ai_Claude_Docs"
+    ],
+    "defaultMode": "auto"
+  },
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v agent-guard >/dev/null || { echo 'agent-guard not found; run home-manager switch' >&2; exit 2; }; exec agent-guard banned",
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v agent-guard >/dev/null || { echo 'agent-guard not found; run home-manager switch' >&2; exit 2; }; exec agent-guard managed-paths",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.config/herdr/hooks/report-agent-session.sh session claude",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "bashOutputMaxChars": 128000,
+  "statusLine": {
+    "type": "command",
+    "command": "~/.config/claude/statusline.sh",
+    "padding": 0
+  },
+  "enabledPlugins": {
+    "cc-plugin-you-should-know@builtin": true,
+    "feature-dev@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false,
+    "pr-review-toolkit@claude-plugins-official": false,
+    "security-guidance@claude-plugins-official": false,
+    "session-report@claude-plugins-official": false,
+    "skill-creator@claude-plugins-official": false,
+    "codex@openai-codex": true,
+    "pstack@cursor-plugins": true
+  },
+  "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "kokatsu/codex-plugin-cc",
+        "ref": "fix/stop-review-user-context"
+      }
+    }
+  },
+  "language": "japanese",
+  "feedbackDrafts": "off",
+  "modelSettings": {
+    "claude-opus-5": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    },
+    "claude-fable-5-1": {
+      "effortLevel": "medium"
+    },
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    }
+  },
+  "advisorModel": "fable",
+  "awaySummaryEnabled": false,
+  "tui": "fullscreen",
+  "theme": "custom:catppuccin-macchiato",
+  "preferredNotifChannel": "terminal_bell",
+  "idleCompaction": false,
+  "agentPushNotifEnabled": true
+}

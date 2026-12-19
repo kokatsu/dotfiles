@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# status-watch: Claude / OpenAI / GitHub の障害情報を取得し、WezTerm ステータスバーが
+# 読む JSON を更新する
+#
+# Usage:
+#   status-watch check - 各サービスの summary.json を取得してキャッシュを更新する
+#
+# 各 Statuspage の summary.json は全体の indicator、コンポーネント別の状態、
+# 進行中のインシデント、予定されたメンテナンスをまとめて返す
+
+CLAUDE_SUMMARY_URL=${STATUS_WATCH_CLAUDE_URL:-https://status.claude.com/api/v2/summary.json}
+OPENAI_SUMMARY_URL=${STATUS_WATCH_OPENAI_URL:-https://status.openai.com/api/v2/summary.json}
+GITHUB_SUMMARY_URL=${STATUS_WATCH_GITHUB_URL:-https://www.githubstatus.com/api/v2/summary.json}
+# timer は 5 分ごとに動く。3 周期分更新がなければ取得が止まっているとみなす
+TTL=900
+
+fetch_status() (
+  local status_dir=$1
+  local filename=$2
+  local summary_url=$3
+  local status_file summary payload temp_file
+
+  status_file="$status_dir/$filename"
+
+  # 取得に失敗してもキャッシュは更新せず前回の内容を残す。呼び出し元が unit を
+  # failed にして journal に理由を残し、次の周期で再試行する
+  summary=$(curl -sfL --max-time 10 "$summary_url") || {
+    echo "Failed to fetch $summary_url" >&2
+    return 1
+  }
+
+  # 読む側 (WezTerm の表示色と Alt+I) が同じ判定を使うよう、状態を 1 つの値に畳んで書く。
+  # 全体の indicator を優先し、次に未解決の incident、最後に operational 以外の component の
+  # うち最も深刻なものを見る。scheduled_maintenances は見ない。summary には来週の予定
+  # (status=scheduled) も混ざるうえ、影響のある実施中のメンテナンスは component が
+  # under_maintenance になれば拾える。知らない値と欠けた値は minor として扱う。
+  # 期限は timer の 3 周期分で、読む側は現在時刻と比べるだけにする。
+  # 空入力では filter が一度も評価されず成功扱いになるため、-s で読んで件数も確かめる
+  payload=$(jq -sc --argjson ts "$(date +%s)" --argjson ttl "$TTL" '
+    if length == 1 and (.[0].status.indicator | type == "string" and . != "")
+    then .[0]
+    else error("expected one object with a non-empty .status.indicator")
+    end
+    # Statuspage の配列順は深刻さの順ではない。同率なら先に現れたものを選ぶ。
+    # null のキーで表を引くと jq が止まるので、文字列でない値は比べる前に除く
+    | def worst($key; $ranks):
+        map(.[$key] | strings) as $values
+        | reduce $values[] as $v (null; if . == null or ($ranks[$v] // 0) > ($ranks[.] // 0) then $v else . end) // "";
+    [(.components // [])[] | select(.status != "operational")] as $components
+    | (.incidents // []) as $incidents
+    | {
+      state: (
+        if .status.indicator != "none" then
+          {minor: "minor", major: "major", critical: "critical"}[.status.indicator]
+        elif ($incidents | length) > 0 then
+          {none: "minor", minor: "minor", major: "major", critical: "critical"}[
+            $incidents | worst("impact"; {none: 1, minor: 2, major: 3, critical: 4})]
+        elif ($components | length) > 0 then
+          {degraded_performance: "minor", partial_outage: "major", major_outage: "critical", under_maintenance: "maintenance"}[
+            $components | worst("status"; {under_maintenance: 1, degraded_performance: 2, partial_outage: 3, major_outage: 4})]
+        else "none"
+        end // "minor"),
+      expires_at: ($ts + $ttl),
+    }
+  ' <<<"$summary") || {
+    echo "Failed to parse the status summary from $summary_url" >&2
+    return 1
+  }
+
+  # WezTerm は 1 秒ごとにこのファイルを読む。書き込み途中を読ませると
+  # json_parse が失敗して表示が飛ぶため、一時ファイルに書いてから rename する
+  mkdir -p "$status_dir" || return 1
+  temp_file=$(mktemp "$status_dir/.$filename.XXXXXX") || return 1
+  trap 'rm -f "${temp_file:-}"' EXIT
+
+  printf '%s\n' "$payload" >"$temp_file" || return 1
+  mv -f "$temp_file" "$status_file" || return 1
+  trap - EXIT
+)
+
+cmd_check() {
+  local status_dir
+  local failed=0
+
+  status_dir=${STATUS_WATCH_STATUS_DIR:-$(status-dir status-watch)} || {
+    echo "Could not resolve the Windows profile directory." >&2
+    exit 1
+  }
+
+  # 1 つの取得に失敗しても残りの更新は試みる。status.json は既存の Claude
+  # キャッシュ名を維持し、他のサービスはサービス名のファイルへ分離する
+  fetch_status "$status_dir" status.json "$CLAUDE_SUMMARY_URL" || failed=1
+  fetch_status "$status_dir" openai.json "$OPENAI_SUMMARY_URL" || failed=1
+  fetch_status "$status_dir" github.json "$GITHUB_SUMMARY_URL" || failed=1
+  return "$failed"
+}
+
+case "${1:-check}" in
+check) cmd_check ;;
+*)
+  echo "Usage: status-watch [check]" >&2
+  exit 1
+  ;;
+esac

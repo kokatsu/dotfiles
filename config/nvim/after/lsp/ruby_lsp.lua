@@ -1,0 +1,62 @@
+-- https://shopify.github.io/ruby-lsp/editors.html
+
+---@type vim.lsp.Config
+local ruby_lsp_config = {
+  -- BUNDLE_GEMFILE=. で bundler セットアップをスキップし直接起動。
+  -- root_dir を cwd に渡し、モノレポ内の各サブプロジェクトを正しく認識させる。
+  cmd = function(dispatchers, config)
+    return vim.lsp.rpc.start(
+      { 'env', 'BUNDLE_GEMFILE=.', vim.env.RUBY_LSP_COMMAND or 'ruby-lsp' },
+      dispatchers,
+      config and config.root_dir and { cwd = config.cmd_cwd or config.root_dir }
+    )
+  end,
+  init_options = {
+    linters = { 'rubocop' },
+
+    experimentalFeaturesEnabled = true,
+
+    enabledFeatures = {
+      codeActions = true,
+      codeLens = true, -- テスト実行、ファイルジャンプ等
+      completion = true,
+      diagnostics = true,
+      documentHighlights = true,
+      documentLink = true,
+      documentSymbols = true,
+      foldingRanges = true,
+      formatting = true,
+      hover = true,
+      inlayHint = true,
+      onTypeFormatting = true,
+      selectionRanges = true,
+      semanticHighlighting = true,
+      signatureHelp = true,
+      typeHierarchy = true,
+      workspaceSymbol = true,
+    },
+
+    featuresConfiguration = {
+      inlayHint = {
+        implicitHashValue = true, -- { key: } → { key: key }
+        implicitRescue = true, -- rescue → rescue StandardError
+      },
+    },
+
+    addonSettings = {
+      ['Ruby LSP Rails'] = {
+        enablePendingMigrationsPrompt = true,
+      },
+    },
+  },
+
+  on_attach = function(client, bufnr)
+    if client:supports_method('textDocument/codeLens', bufnr) then
+      vim.lsp.codelens.enable(true, { bufnr = bufnr })
+    end
+    -- init_options の onTypeFormatting はサーバー側の機能で、クライアント側でも有効化が要る
+    vim.lsp.on_type_formatting.enable(true, { client_id = client.id })
+  end,
+}
+
+return ruby_lsp_config

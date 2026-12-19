@@ -1,0 +1,148 @@
+name: PR
+
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  detect-rerun:
+    name: Detect hash-update rerun
+    permissions:
+      contents: read
+    # update-hashes だけが使う判定なので、Renovate の PR 以外では runner を起動しない
+    if: github.event.pull_request.user.login == 'renovate[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      already_updated: ${{ steps.check.outputs.already_updated }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Skip the auto-update job for commits this workflow itself pushed.
+          # Author-email match covers any current or future bot commit prefix in
+          # one place, instead of duplicating commit subjects between the job
+          # that produces them and this gate.
+          AUTHOR_EMAIL=$(gh api "repos/${REPO}/commits/${SHA}" --jq '.commit.author.email')
+          if [[ "$AUTHOR_EMAIL" == "github-actions[bot]@users.noreply.github.com" ]]; then
+            echo "already_updated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "already_updated=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  update-hashes:
+    name: Update hashes for Renovate PR
+    needs: detect-rerun
+    # push は RENOVATE_PUSH_TOKEN (PAT) で行うため GITHUB_TOKEN に write は不要
+    permissions:
+      contents: read
+    # Only run for Renovate PRs from this repo (not forks) with expected branch naming
+    if: >-
+      github.event.pull_request.user.login == 'renovate[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'renovate/') && needs.detect-rerun.outputs.already_updated != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find PR merge base
+        run: |
+          base=$(git merge-base origin/main HEAD)
+          echo "UPDATE_BASE=$base" >> "$GITHUB_ENV"
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Add Node.js and Zeno's Deno runtime from the pinned nixpkgs
+        shell: bash
+        run: nix build --inputs-from . --no-link --print-out-paths nixpkgs#deno nixpkgs#nodejs_24 | sed 's|$|/bin|' >> "$GITHUB_PATH"
+
+      - name: Detect changed packages
+        id: detect
+        shell: bash
+        run: node scripts/update-hashes.ts detect "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Update package hashes
+        id: update_prefetch
+        shell: bash
+        run: node scripts/update-hashes.ts update "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Format code
+        run: nix fmt -- .
+
+      - name: Verify all hashes in overlay
+        run: node scripts/update-hashes.ts verify
+
+      - name: Sync flake.lock for flake.nix tag pins
+        id: sync-flake
+        run: bash scripts/sync-flake-inputs.sh "$UPDATE_BASE" "$GITHUB_OUTPUT"
+
+      - name: Update Zeno dependency lock and hash
+        id: update-deno
+        shell: bash
+        run: |
+          node scripts/update-deno-deps.ts "$UPDATE_BASE" | tee -a "$GITHUB_OUTPUT"
+          nix fmt -- .
+
+      - name: Commit and push changes
+        id: push
+        env:
+          PACKAGES: ${{ steps.detect.outputs.packages }}
+          PREFETCH_PACKAGES: ${{ steps.update_prefetch.outputs.changed }}
+          EXTRA_PACKAGES: ${{ steps.sync-flake.outputs.extra_packages }}
+          DENO_PACKAGES: ${{ steps.update-deno.outputs.changed }}
+          # PAT はこのステップにだけ渡す。checkout に持たせると、Renovate の更新内容を実行する前段のステップからも使える
+          PUSH_TOKEN: ${{ secrets.RENOVATE_PUSH_TOKEN }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          pushed=false
+
+          if ! git diff --quiet; then
+            git add -A
+            # 各 detect/update ステップが出す "name X, name Y" 断片を ", " で連結する
+            MSG=""
+            for part in "$PACKAGES" "$PREFETCH_PACKAGES" "$EXTRA_PACKAGES" "$DENO_PACKAGES"; do
+              [ -n "$part" ] && MSG="${MSG:+$MSG, }$part"
+            done
+            git commit -m "fix: update nix hashes for $MSG"
+            pushed=true
+          fi
+
+          if [[ "$pushed" == "true" ]]; then
+            auth=$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)
+            echo "::add-mask::$auth"
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$HEAD_REF"
+          else
+            echo "No changes to commit"
+          fi
+          echo "pushed=$pushed" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: Check
+    needs: update-hashes
+    permissions:
+      contents: read
+    # push したコミットは、その push が起こす synchronize の実行が検査する。ここで
+    # 検査しても結果は push 前のコミットに付き、必須チェックの判定に使われない
+    if: always() && needs.update-hashes.result != 'failure' && needs.update-hashes.result != 'cancelled' && needs.update-hashes.outputs.pushed != 'true'
+    uses: $/.github/workflows/check.yml
+    with:
+      ref: ${{ github.sha }}
+    secrets:
+      CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}

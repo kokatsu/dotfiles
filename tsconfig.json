@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "module": "preserve",
+    "target": "es2024",
+    "lib": ["es2024"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
+  },
+  "include": [
+    "scripts/**/*.ts",
+    "pkgs/**/*.ts",
+    "modules/**/*.ts",
+    "tests/**/*.ts",
+    "config/pi/extensions/**/*.ts"
+  ],
+  "exclude": [
+    "scripts/fetch-deno-deps.ts",
+    "tests/test-zeno.ts",
+    "node_modules"
+  ]
+}

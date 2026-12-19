@@ -1,0 +1,110 @@
+{
+  pkgs,
+  lib,
+  config,
+  isWSL,
+  isCI,
+  dotfilesDir,
+  ...
+}: let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin;
+  p = config.catppuccinLib.palettes.${config.catppuccin.flavor};
+  accent = p.${config.catppuccin.accent};
+  names = config.catppuccinLib.flavorNames config.catppuccin.flavor;
+in {
+  home = {
+    file = {
+      ".config/wezterm/background.lua".text = let
+        staticContent = builtins.readFile ../../../config/wezterm/background.static.lua;
+      in
+        builtins.replaceStrings
+        ["__CATPPUCCIN_BASE__" "__BASE_OPACITY__"]
+        [
+          p.base.hex
+          (
+            if isDarwin
+            then "0.85"
+            else "1.0"
+          )
+        ]
+        staticContent;
+      ".config/wezterm/colors.lua".text =
+        # lua
+        ''
+          local M = {}
+
+          local color_scheme = '${names.spaced}'
+
+          local palette = {
+            accent = '${accent.hex}',
+            mauve = '${p.mauve.hex}',
+            red = '${p.red.hex}',
+            peach = '${p.peach.hex}',
+            yellow = '${p.yellow.hex}',
+            green = '${p.green.hex}',
+            sky = '${p.sky.hex}',
+            sapphire = '${p.sapphire.hex}',
+            blue = '${p.blue.hex}',
+            lavender = '${p.lavender.hex}',
+            text = '${p.text.hex}',
+            subtext0 = '${p.subtext0.hex}',
+            overlay1 = '${p.overlay1.hex}',
+            surface1 = '${p.surface1.hex}',
+            surface0 = '${p.surface0.hex}',
+            base = '${p.base.hex}',
+            mantle = '${p.mantle.hex}',
+            crust = '${p.crust.hex}',
+          }
+
+          M.palette = palette
+
+          M.apply_to_config = function(config)
+            config.color_scheme = color_scheme
+            config.colors = {
+              cursor_bg = palette.sapphire,
+              cursor_fg = palette.base,
+              cursor_border = palette.sapphire,
+              compose_cursor = palette.peach,
+              split = palette.accent,
+              tab_bar = {
+                background = palette.crust,
+                new_tab = { bg_color = palette.crust, fg_color = palette.accent },
+                new_tab_hover = { bg_color = palette.surface1, fg_color = palette.accent },
+              },
+            }
+            config.command_palette_bg_color = palette.surface0
+            config.command_palette_fg_color = palette.text
+          end
+
+          return M
+        '';
+      ".config/wezterm/format.lua".source = ../../../config/wezterm/format.lua;
+      ".config/wezterm/keybinds.lua".source = ../../../config/wezterm/keybinds.lua;
+      ".config/wezterm/platform.lua".source = ../../../config/wezterm/platform.lua;
+      ".config/wezterm/wezterm.lua".source = ../../../config/wezterm/wezterm.lua;
+      ".config/wezterm/windows.lua".source = ../../../config/wezterm/windows.lua;
+      # 実体が無いとリンク切れになるが、background.static.lua は pcall で読むので無害
+      ".config/wezterm/backgrounds.lua" = lib.mkIf (!isCI) {
+        source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/config/wezterm/backgrounds.lua";
+      };
+    };
+
+    activation.copyWezTermConfig = lib.mkIf isWSL (lib.hm.dag.entryAfter ["linkGeneration"]
+      # bash
+      ''
+        source ${../../../pkgs/status-dir/windows-profile.sh}
+        WIN_PROFILE=$(read_userprofile /mnt/c/Windows/System32/cmd.exe)
+        if [[ -n "$WIN_PROFILE" ]] && PROFILE_DIR=$(/usr/bin/wslpath -u "$WIN_PROFILE") && [[ -d "$PROFILE_DIR" ]]; then
+          WEZTERM_DIR="$PROFILE_DIR/.config/wezterm"
+          SRC_DIR="$HOME/.config/wezterm"
+          $DRY_RUN_CMD mkdir -p "$WEZTERM_DIR"
+          find -L "$SRC_DIR" -type f -name '*.lua' | while IFS= read -r f; do
+            rel="''${f#$SRC_DIR/}"
+            dst="$WEZTERM_DIR/$rel"
+            $DRY_RUN_CMD mkdir -p "$(dirname "$dst")"
+            $DRY_RUN_CMD cp -fL "$f" "$dst"
+          done
+        fi
+      '');
+  };
+}

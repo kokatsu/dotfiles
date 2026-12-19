@@ -1,0 +1,190 @@
+class Case {
+  want: "block" | "allow"
+  command: String
+  label: String?
+}
+
+local function block(c: String): Case = new { want = "block"; command = c }
+local function allow(c: String): Case = new { want = "allow"; command = c }
+
+local cases: Listing<Case> = new {
+  // method の無い呼び出し
+  block(#"gh api repos/o/r"#)
+  block(#"gh api -H "Accept: x" repos/o/r"#)
+  block(#"env GH_HOST=x gh api repos/o/r"#)
+  block(#"sudo -u me gh api repos/o/r"#)
+  block(#"timeout 5 gh api repos/o/r"#)
+  block(#"cd repo && gh api repos/o/r"#)
+  block(#"/opt/homebrew/bin/gh api repos/o/r"#)
+  block(#"gh api -X GET a && gh api b"#)
+  block(#"gh api $ARGS"#)
+  block(#"gh api -f a=b r"#)
+  block(#"gh api -X '' r"#)
+  block(#"gh api -X"#)
+
+  // method を明示した呼び出し。値は問わず、POST や DELETE は Codex の承認に任せる
+  allow(#"gh api -X GET repos/o/r"#)
+  allow(#"gh api -X GET a && gh api -X GET b"#)
+  allow(#"gh api --method POST repos/o/r/issues"#)
+  allow(#"GH_HOST=x gh api -X GET repos/o/r"#)
+  allow(#"gh api -X DELETE r"#)
+  allow(#"gh api -f a=b -X POST r"#)
+  allow(#"gh api -iX POST r"#)
+  allow(#"gh api --method=PATCH r"#)
+  allow(#"gh api -X GET a && gh api -X POST b"#)
+  allow(#"gh api -X GET -- -X"#)
+
+  // gh api を引数として渡すだけのもの
+  allow(#"echo gh api r"#)
+  allow(#"echo "run gh api later""#)
+  allow(#"git commit -m "use gh api instead of curl""#)
+  allow(#"rg "gh api" docs/"#)
+  allow(#"echo done"#)
+
+  // wrapper や絶対パスの後ろの呼び出し。wrapper の一覧に頼らずに見つける
+  block(#"doas gh api r"#)
+  block(#"stdbuf -oL gh api r"#)
+  block(#"setsid gh api r"#)
+  block(#"echo r | xargs gh api"#)
+  block(#"nice -n 5 gh api r"#)
+  block(#"nohup gh api r"#)
+  block(#"time gh api r"#)
+  allow(#"xargs gh api -X GET"#)
+  allow(#"/opt/homebrew/bin/gh api -X GET "repos/$O/r""#)
+  block(#"sudo /usr/bin/gh api -X GET -- "$URL""#)
+  allow(#"sudo /usr/bin/gh api -X GET -- "repos/$O/r""#)
+
+  // 引用、行継続、空白で崩した gh api。引用せずに gh と api を並べた引数も呼び出しとみなす
+  block(#"g"h" a"pi" r"#)
+  new { want = "block"; command = "gh ap\\\ni r"; label = "gh ap\\<NL>i r" }
+  new { want = "block"; command = "gh\tapi repos/o/r"; label = "gh<TAB>api repos/o/r" }
+  new {
+    want = "block"
+    command = "echo ok\ngh api repos/o/r"
+    label = "echo ok<NL>gh api repos/o/r"
+  }
+
+  // sh -c、find -exec、fd -x、env -S の中の呼び出し
+  block(#"sh -c 'gh api r'"#)
+  block(#"find . -exec gh api {} \;"#)
+  block(#"find . -exec gh api -X GET {} \; -exec gh api {} \;"#)
+  block(#"find . -exec gh api {} \; -exec gh api -X GET {} \;"#)
+  block(#"find . -exec gh api {} \; -name -X GET"#)
+  block(#"find . -exec gh api {} + -name x"#)
+  block(#"env -S 'gh api repos/o/r'"#)
+  block(#"env -S "gh api -X $M r""#)
+  block(#"env -S 'gh api -X ${M} r'"#)
+  block(#"find . -exec env -S 'gh api repos/o/r' \;"#)
+  block(#"fd -x env -S 'gh api r'"#)
+  allow(#"sh -c 'gh api -X GET r'"#)
+  allow(#"find . -exec gh api -X GET {} \;"#)
+  allow(#"env -S 'gh api -X GET r'"#)
+  allow(#"find . -exec env -S 'gh api -X GET r' \;"#)
+  allow(#"find . -exec gh api -X GET {} \; -name "$X""#)
+  allow(#"find . -name "*.json" -exec gh api -X GET {} +"#)
+
+  // method を持ち込める展開と glob。字面のパスで始まる語なら通す
+  block(#"gh api -X "$M" r"#)
+  block(#"gh api --method="$M" -X GET r"#)
+  block(#"gh api -X"$M" -X GET r"#)
+  block(#"gh api -iX"$M" r"#)
+  block(#"gh api -i"$F" -X GET r"#)
+  block(#"gh api --meth"$X" -X GET r"#)
+  block(#"gh api "$OPT" -X GET r"#)
+  block(#"gh api -X GET $URL"#)
+  block(#"gh api -X GET repos/$O/r"#)
+  block(#"gh api -X GET "$URL""#)
+  block(#"gh api -H $H -X GET r"#)
+  block(#"gh api -X GET "$@""#)
+  block(#"gh api -X [A-Z]* repos/o/r"#)
+  block(#"gh api -X GET repos/o/r *"#)
+  block(#"gh api -X GET{,} r"#)
+  block(#"gh api -X GET repos/o/r?per_page=1"#)
+  allow(#"gh api -H "$H" -X GET r"#)
+  block(#"gh api -H"$H" -X GET r"#)
+  allow(#"gh api --jq="$Q" -X GET r"#)
+  allow(#"gh api -X GET "repos/$O/r""#)
+  allow(#"gh api -X GET -- repos/$O/r"#)
+  block(#"gh api -X GET -- "$URL""#)
+  block(#"gh api -X GET -- $URL"#)
+  allow(#"gh api -X GET repos/o/r\?per_page=1"#)
+  allow(#"gh api -X GET 'repos/o/r?per_page=1'"#)
+
+  // 値として現れる ; と + では検査を止めない
+  block(#"gh api -X GET --template ';' --method "$M" repos/o/r"#)
+  allow(#"gh api --template ';' -X GET repos/o/r"#)
+  allow(#"gh api -X GET --template + r"#)
+
+  // managed.rules は `gh api -X GET` で始まる呼び出しを確認なしにサンドボックスの外で
+  // 走らせるので、メソッドは 1 つに限り、GET は github.com の読み取りに留める
+  block(#"gh api -X GET -X DELETE r"#)
+  block(#"gh api -X GET --method=DELETE r"#)
+  block(#"gh api -X GET r -X DELETE"#)
+  block(#"gh api -X GET -iX DELETE r"#)
+  block(#"gh api -X POST -X GET r"#)
+  block(#"gh api -X GET --input body.json r"#)
+  block(#"gh api -X GET --input=body.json r"#)
+  block(#"gh api -X GET -F a=@secret r"#)
+  block(#"gh api -X GET -Fa=b r"#)
+  block(#"gh api -X GET --field a=b r"#)
+  block(#"gh api -X GET --hostname evil.example r"#)
+  block(#"gh api -X GET --hostname=evil.example r"#)
+  block(#"gh api -X GET https://evil.example/x"#)
+  block(#"gh api -X GET http://127.0.0.1:9/x"#)
+  block(#"gh api -X GET --hostname="$H" r"#)
+  block(#"gh api -X GET --input="$F" r"#)
+  block(#"gh api -X GET -F"$X" r"#)
+  block(#"gh api -X GET -iF"$X" r"#)
+  block(#"gh api -X GET "https://$H/x""#)
+  block(#"gh api -X GET -- "https://$H/x""#)
+  allow(#"gh api -X GET --hostname github.com r"#)
+  // bash の渡す argv と読み取りがずれる形。空の展開で値を失った -p は次の語を食う
+  block(#"gh api -X GET repos/o/r \-X DELETE"#)
+  block(#"gh api \\-X GET r"#)
+  allow(#"gh api -X GET r \\-X"#)
+  block(#"v=; gh api repos/o/r/issues -f title=x -p"$v" --method=GET"#)
+  block(#"v=; gh api -X GET -p"$v" --jq -XDELETE r"#)
+  block(#"gh api -X GET -q gh "$E" -X DELETE"#)
+  allow(#"gh api -X GET -f per_page=100 r"#)
+  allow(#"gh api -X POST --input body.json r"#)
+  allow(#"gh api -X POST -F a=@body r"#)
+  allow(#"gh api -X POST https://example.com/x"#)
+
+  // managed.rules が読み取りとして許す git diff/log/show でも、--output はファイルを書く
+  block(#"git diff --output=/etc/x"#)
+  block(#"git log --output /tmp/x"#)
+  block(#"git show --output=x HEAD"#)
+  allow(#"git diff --stat"#)
+  allow(#"git log --oneline -- --output"#)
+
+  // Nix の外へのインストールは Codex でも止める
+  block(#"npm install -g foo"#)
+  block(#"pip install foo"#)
+  allow(#"npm install"#)
+
+  // フックを飛ばす --no-verify は止める。-m の値や push -n (dry-run) は通す
+  block(#"git commit --no-verify -m x"#)
+  block(#"git commit -nm x"#)
+  block(#"git commit -an -m x"#)
+  block(#"git -C repo commit --no-verify -m x"#)
+  block(#"git push --no-verify origin main"#)
+  block(#"git merge --no-verify topic"#)
+  block(#"git rebase --no-verify main"#)
+  allow(#"git commit -m "--no-verify""#)
+  allow(#"git commit -m --no-verify"#)
+  allow(#"git commit -m "docs: explain --no-verify""#)
+  allow(#"git commit -mn"#)
+  allow(#"git commit --no-verbose -m x"#)
+  allow(#"git commit -m x -- --no-verify"#)
+  allow(#"git push -n origin main"#)
+  allow(#"git log --grep=--no-verify"#)
+  block(#"git commit -nS -m x"#)
+  block(#"git commit -anuno -m x"#)
+  allow(#"git commit --dry-run -uno"#)
+  allow(#"git commit -Sjohn -m "fix: update settings""#)
+}
+
+output {
+  value = cases
+  renderer = new JsonRenderer {}
+}

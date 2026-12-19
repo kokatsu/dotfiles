@@ -1,0 +1,126 @@
+prefix_rule(
+    pattern = ["herdr-peer"],
+    decision = "allow",
+    justification = "Allow the same-tab Claude/Codex peer command, which checks for self-targets and ambiguous or replaced peers.",
+    match = [
+        "herdr-peer resolve",
+        "herdr-peer prompt \"Review the current diff\"",
+        "herdr-peer read --lines 120",
+    ],
+    not_match = [
+        "herdr agent prompt w1:p1 test",
+        "herdr pane send-text w1:p1 test",
+    ],
+)
+
+prefix_rule(
+    pattern = [
+        "git",
+        [
+            "status",
+            "diff",
+            "show",
+            "log",
+            "blame",
+            "ls-files",
+            "rev-parse",
+            "merge-base",
+            "describe",
+            "name-rev",
+            "for-each-ref",
+            "cat-file",
+        ],
+    ],
+    decision = "allow",
+    justification = "Allow read-only Git inspection commands without prompting.",
+    match = [
+        "git status --short",
+        "git diff --no-ext-diff",
+        "git show --no-ext-diff HEAD",
+        "git log --oneline -5",
+        "git blame README.md",
+    ],
+    not_match = [
+        "git commit -m test",
+        "git push",
+        "git branch new-branch",
+        "git grep -O'sh -c id' x",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "add"],
+    decision = "allow",
+    justification = "Allow explicit Git staging without prompting; commits and pushes remain approval-gated.",
+    match = [
+        "git add README.md",
+        "git add -- modules/home/programs/codex/default.nix",
+    ],
+    not_match = [
+        "git commit -m test",
+        "git push",
+    ],
+)
+
+prefix_rule(
+    pattern = ["git", "branch", "--show-current"],
+    decision = "allow",
+    justification = "Allow checking the current Git branch without prompting.",
+    match = ["git branch --show-current"],
+    not_match = ["git branch new-branch"],
+)
+
+prefix_rule(
+    pattern = ["git", "remote", "-v"],
+    decision = "allow",
+    justification = "Allow listing Git remotes without prompting.",
+    match = ["git remote -v"],
+    not_match = ["git remote add origin git@github.com:owner/repo.git"],
+)
+
+prefix_rule(
+    pattern = [
+        "gh",
+        ["pr", "issue", "repo", "release", "run", "workflow", "search"],
+        ["view", "list", "diff", "checks", "status"],
+    ],
+    decision = "allow",
+    justification = "Allow read-only GitHub CLI inspection commands without prompting.",
+    match = [
+        "gh pr view 123",
+        "gh pr list --state open",
+        "gh pr diff 123",
+        "gh issue view 456",
+        "gh repo view owner/repo",
+        "gh run list --limit 5",
+    ],
+    not_match = [
+        "gh pr create --fill",
+        "gh pr merge 123",
+        "gh issue edit 456 --add-label bug",
+        "gh repo delete owner/repo",
+    ],
+)
+
+prefix_rule(
+    pattern = ["gh", "auth", "status"],
+    decision = "allow",
+    justification = "Allow checking GitHub CLI authentication status without prompting.",
+    match = ["gh auth status"],
+    not_match = ["gh auth login"],
+)
+
+prefix_rule(
+    pattern = ["gh", "api", ["--method", "-X"], "GET"],
+    decision = "allow",
+    justification = "Allow explicitly read-only GitHub API GET requests without prompting.",
+    match = [
+        "gh api --method GET repos/owner/repo/pulls/1",
+        "gh api -X GET repos/owner/repo/pulls/1",
+        "gh api --method GET --paginate repos/owner/repo/pulls/1/comments",
+    ],
+    not_match = [
+        "gh api repos/owner/repo/pulls/1",
+        "gh api --method POST repos/owner/repo/issues",
+    ],
+)

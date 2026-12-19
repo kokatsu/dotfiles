@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "herdr のキーバインド定義は秘密情報ではない"
+# 既定値の OR では paths の一致だけでファイル全体が除外されるため、
+# herdr.nix 内かつ既知のキーバインド行だけに限定する。
+# gitleaks git は全履歴を走査するので、移動前の nix/home も残す。
+condition = "AND"
+paths = ['''(nix|modules)/home/programs/herdr\.nix''']
+regexTarget = "line"
+regexes = ['''key = "(prefix|ctrl|alt|shift)\+''']

@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${1:-} == --open && $# == 2 ]]; then
+  agent=$(jq -r .agent "$2")
+  mapfile -d '' -t args < <(jq -j '.args[] + "\u0000"' "$2")
+  rm -f -- "$2"
+  exec dc-agent "$agent" "${args[@]}"
+fi
+
+if (($# < 2)) || [[ $1 == /* ]]; then
+  echo "Usage: dc-tabs <依頼用フォルダの相対パス> <コマンド> [args...]" >&2
+  exit 2
+fi
+if [[ ${HERDR_ENV:-} != 1 ]]; then
+  echo "dc-tabs: Herdr のペインの中で実行してください" >&2
+  exit 1
+fi
+
+dir=$PWD/$1/$(od -An -N16 -tx1 /dev/urandom | tr -d '[:space:]')
+shift
+
+max_bytes=1048576
+max_requests=8
+
+in_container() { timeout -k 5 30 devcontainer exec --workspace-folder . "$@" </dev/null 2>/dev/null; }
+
+receive_request() {
+  # shellcheck disable=SC2016
+  if ! in_container bash -c '[[ -f $1 && ! -L $1 ]] && head -c "$2" -- "$1" && rm -- "$1"' \
+    bash "$dir/$1.json" "$((max_bytes + 1))" | head -c "$((max_bytes + 1))" >"$2"; then
+    echo "依頼を読み取れません" >&2
+    return 1
+  fi
+  if (($(wc -c <"$2") > max_bytes)); then
+    echo "依頼が大きすぎます (上限 $max_bytes バイト)" >&2
+    return 1
+  fi
+  if ! jq -se 'length == 1 and (.[0] | (.agent | IN("claude", "codex", "pi")) and (.label | type == "string")
+    and (.args | type == "array" and all(type == "string" and (explode | all(. != 0)))))' "$2" >/dev/null 2>&1; then
+    echo "依頼の形式が正しくありません" >&2
+    return 1
+  fi
+}
+
+start_agent() {
+  local created tab pane
+  created=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --no-focus \
+    --label "$(jq -r '.label | gsub("[[:cntrl:]]"; " ")' "$1")") || return
+  tab=$(jq -r '.result.tab.tab_id // empty' <<<"$created")
+  pane=$(jq -r '.result.root_pane.pane_id // empty' <<<"$created")
+  if [[ -z $pane ]] || ! herdr pane run "$pane" "dc-tabs --open $(printf %q "$1")" >/dev/null; then
+    [[ -z $tab ]] || herdr tab close "$tab" >/dev/null || true
+    return 1
+  fi
+}
+
+open_tab() {
+  local file
+  file=$(mktemp) || return
+  if ! receive_request "$1" "$file" || ! start_agent "$file"; then
+    rm -f -- "$file"
+    return 1
+  fi
+}
+
+watch_requests() {
+  local path id error last='' count=0
+  local -A seen=()
+  while [[ -z $last ]] && kill -0 "$$" 2>/dev/null; do
+    [[ -e $running ]] || last=1
+    for path in "$dir"/*.json; do
+      id=${path##*/}
+      id=${id%.json}
+      [[ $id =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ && -z ${seen[$id]:-} ]] || continue
+      seen[$id]=1
+      if ((count >= max_requests)); then
+        error="依頼が多すぎます (1 回の起動につき $max_requests 件まで)"
+      else
+        count=$((count + 1))
+        ! error=$(open_tab "$id" 2>&1) || continue
+      fi
+      [[ -e $running ]] || continue
+      # shellcheck disable=SC2016
+      in_container bash -c 'printf "%s\n" "$2" >"$1.tmp" && mv -- "$1.tmp" "$1"' bash "$dir/$id.failed" "${error:-理由は不明}" || true
+    done
+    [[ -n $last ]] || sleep 0.5
+  done
+}
+
+running=$(mktemp)
+trap 'rm -f -- "$running"' EXIT
+watch_requests >/dev/null 2>&1 &
+watcher=$!
+
+status=0
+# shellcheck disable=SC2016
+devcontainer exec --workspace-folder . bash -c '
+  export DC_TABS_DIR=$1
+  shift
+  mkdir -p -- "$DC_TABS_DIR" || exit
+  status=0
+  "$@" || status=$?
+  rmdir -- "$DC_TABS_DIR" 2>/dev/null
+  exit "$status"
+' bash "$dir" "$@" || status=$?
+rm -f -- "$running"
+wait "$watcher" || true
+[[ ! -d $dir ]] || in_container rmdir -- "$dir" || true
+exit "$status"

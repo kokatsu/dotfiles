@@ -1,0 +1,326 @@
+{
+  pkgs,
+  lib,
+  inputs,
+  isCI,
+  ...
+}: let
+  inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+  inherit (inputs.latuicon.packages.${system}) latuicon;
+  clipboardCommand =
+    if isDarwin
+    then "/usr/bin/pbcopy"
+    else "xsel -ib";
+in {
+  home.packages = with pkgs;
+    [
+      #####################################
+      # ランタイム (グローバルデフォルト)
+      #####################################
+      # https://github.com/golang/go
+      go
+      # https://github.com/nodejs/node
+      nodejs_24
+      # https://github.com/Perl/perl5
+      # herdr の numbering プラグインが flock(2) を掛けるのに使う。
+      # flock(1) は util-linux 由来で macOS に無く、macOS 標準の /usr/bin/perl も
+      # Apple が将来の削除を告知しているため Nix 管理のものを使う
+      perl
+      # https://github.com/pnpm/pnpm
+      pnpm # 高速 Node.js パッケージマネージャ
+      # https://github.com/python/cpython
+      python3
+      # https://github.com/rust-lang/rustup
+      rustup # Rust ツールチェーンマネージャ
+
+      #####################################
+      # CLIツール
+      #####################################
+      # https://gitlab.freedesktop.org/fontconfig/fontconfig
+      fontconfig # フォント管理 (fc-list等)
+      # https://github.com/ip7z/7zip
+      _7zz # 7-Zip アーカイバ
+      # https://github.com/rclone/rclone
+      rclone # クラウドストレージ同期
+      # https://www.postgresql.org
+      # psql 用。nixpkgs にクライアント単体の attr がないため postgresql を入れる。
+      # $PSQLRC は default.nix が .config/pg/.psqlrc を指す
+      postgresql # PostgreSQL クライアント (psql) + サーバーバイナリ
+      # https://github.com/vercel-labs/agent-browser
+      agent-browser # ブラウザ自動化エージェント
+      # https://github.com/crocidb/bulletty
+      bulletty # TUI RSS/Atom フィードリーダー
+      # https://github.com/carapace-sh/carapace-bin
+      carapace # マルチシェル補完エンジン (carapace-bin)
+      # https://github.com/hpjansson/chafa
+      chafa # 画像→テキスト
+      # https://github.com/cloudflare/cloudflared
+      cloudflared # Cloudflare Tunnel クライアント
+      # https://github.com/curl/curl
+      curl # データ転送ツール
+      # https://github.com/eradman/entr
+      entr # ファイル変更監視 → コマンド実行
+      # https://github.com/funtoo/keychain
+      keychain # SSH/GPG エージェント管理
+      # https://github.com/amalucelli/dffy
+      dffy # レビューコメントを付けられるターミナル diff ビューア
+      dffy-render-markdown # dffy で Markdown を整形表示して差分を見るプラグイン
+      dffy-review-github # dffy で GitHub の PR をレビューするプラグイン (dffy pr)
+      # https://github.com/Wilfred/difftastic
+      difftastic # 構文を理解する構造的 diff (tree-sitter ベース, difft)
+      # https://github.com/bootandy/dust
+      dust # ディスク使用量可視化 (du alternative)
+      # https://github.com/sharkdp/fd
+      fd # ファイル検索 (find alternative)
+      # https://github.com/b4b4r07/gomi
+      gomi # ゴミ箱CLI (rm alternative)
+      # https://gitlab.com/graphviz/graphviz
+      graphviz # グラフ可視化
+      # https://github.com/modem-dev/hunk
+      hunk # エージェント生成の差分向けターミナル diff ビューア
+      # https://github.com/sharkdp/hyperfine
+      hyperfine # コマンドラインベンチマークツール
+      # https://github.com/casey/just
+      just # コマンドランナー
+      # https://github.com/jqlang/jq
+      jq # JSON プロセッサ
+      # https://github.com/johnkerl/miller
+      miller # CSV/TSV/JSON 処理
+      # https://github.com/mikefarah/yq
+      yq-go # YAML/JSON/XML プロセッサ (yq コマンド)
+      # https://github.com/nurse/nkf
+      nkf # 文字コード変換
+      # https://github.com/nmap/nmap
+      nmap # ネットワークスキャナ
+      # https://github.com/noborus/ov
+      ov # ページャー
+      # https://github.com/ast-grep/ast-grep
+      ast-grep # AST ベース構造的コード検索・書き換え (grep/sed alternative, sg)
+      # http://www.dest-unreach.org/socat/
+      socat # 多機能ソケットリレー
+      # https://github.com/homeport/termshot
+      termshot # ターミナルスクリーンショット (PNG)
+      # https://gitlab.com/OldManProgrammer/unix-tree
+      tree # ディレクトリツリー表示
+      # https://github.com/sharkdp/vivid
+      vivid # LS_COLORS ジェネレーター
+      # https://infozip.sourceforge.net/UnZip.html
+      unzip # ZIP アーカイブ展開
+      # https://www.gnu.org/software/wget/
+      wget # ファイルダウンローダー
+
+      #####################################
+      # メディア/画像処理
+      #####################################
+      # https://github.com/FFmpeg/FFmpeg
+      ffmpeg # メディア処理ツールキット
+      # https://exiftool.org/
+      exiftool # 画像/動画メタデータ編集
+      # https://github.com/ImageMagick/ImageMagick
+      imagemagick # 画像処理ツールキット
+      # https://github.com/tesseract-ocr/tesseract
+      # 既定は全言語 (100 超) の traineddata を同梱し 1GB を超えるため、使用言語のみに絞る
+      (tesseract.override {enableLanguages = ["eng" "jpn" "jpn_vert" "osd"];}) # OCR
+
+      #--- ドキュメント ---#
+      # https://ghostscript.com/
+      ghostscript # PostScript/PDF インタプリタ
+      # https://github.com/jgm/pandoc
+      pandoc # ドキュメント変換ツール
+      # https://poppler.freedesktop.org/
+      poppler-utils # PDF操作ツール (pdftotext, pdfimages等)
+      # https://github.com/itsjunetime/tdf
+      tdf # ターミナル PDF ビューア
+
+      #--- その他言語/ツール ---#
+      # https://github.com/luarocks/luarocks
+      luarocks # Luaパッケージマネージャ
+      # https://github.com/ziglang/zig
+      zig # Zig プログラミング言語
+
+      #####################################
+      # 開発ツール
+      #####################################
+      # https://github.com/anthropics/claude-code
+      claude-code # AI コーディングエージェント (overlay)
+
+      # https://github.com/openai/codex
+      codex # OpenAI Codex CLI (overlay)
+      # https://github.com/earendil-works/pi
+      pi-coding-agent # Pi コーディングエージェント CLI (pi)
+      # https://github.com/devcontainers/cli
+      devcontainer # Dev Container CLI (devcontainer.json から環境構築・コンテナ内で claude 等を実行)
+      # https://github.com/nolabs-ai/nono
+      nono # AI エージェント向けサンドボックス (Linux: Landlock, macOS: Seatbelt)
+      # https://github.com/gitleaks/gitleaks
+      gitleaks # シークレット検出
+      # https://github.com/getsops/sops
+      sops # シークレットファイル暗号化 (YAML/JSON/ENV 等の値のみ暗号化)
+      # https://github.com/FiloSottile/age
+      age # シンプルなファイル暗号化 (sops のバックエンド)
+      # https://github.com/kamadorueda/alejandra
+      alejandra # Nix formatter
+      # https://github.com/nerdypepper/statix
+      statix # Nix linter
+      # https://github.com/astro/deadnix
+      deadnix # Nix dead code finder
+      # https://github.com/JohnnyMorganz/StyLua
+      stylua # Lua formatter
+      # https://github.com/Kampfkarren/selene
+      selene # Lua linter
+      # https://github.com/crate-ci/typos
+      typos # タイポ検出
+      # https://github.com/koalaman/shellcheck
+      shellcheck # シェルスクリプト linter
+      # https://github.com/zizmorcore/zizmor
+      zizmor # GitHub Actions セキュリティ linter
+      # https://github.com/jdx/jactionlint
+      jactionlint # GitHub Actions linter (actionlint fork)
+      # https://github.com/mvdan/sh
+      shfmt # シェルスクリプト formatter
+      # https://github.com/editorconfig-checker/editorconfig-checker
+      editorconfig-checker # EditorConfig 準拠チェッカー
+      # https://github.com/igorshubovych/markdownlint-cli
+      markdownlint-cli # Markdown linter
+      # https://github.com/google/yamlfmt
+      yamlfmt # YAML formatter
+
+      #####################################
+      # Language Servers
+      #####################################
+      # https://github.com/bash-lsp/bash-language-server
+      bash-language-server # Bash/Sh LSP (ShellCheck + shfmt 統合)
+      # https://github.com/rcjsuen/dockerfile-language-server-nodejs
+      dockerfile-language-server # Dockerfile LSP
+      # https://github.com/LuaLS/lua-language-server
+      lua-language-server # Lua LSP
+      # https://github.com/nix-community/nixd
+      nixd # Nix LSP (補完強化)
+      # https://github.com/supabase-community/postgres-language-server
+      postgres-language-server # PostgreSQL LSP (nvim-lspconfig の postgres_lsp / kakehashi ブリッジ)
+      # https://github.com/tailwindlabs/tailwindcss-intellisense
+      tailwindcss-language-server # Tailwind CSS LSP
+      # https://github.com/apple/pkl
+      pkl # Pkl CLI (configuration as code language)
+      # https://github.com/apple/pkl-lsp
+      pkl-lsp # Pkl LSP
+      # https://github.com/tamasfe/taplo
+      taplo # TOML formatter + linter
+      # https://github.com/hrsh7th/vscode-langservers-extracted
+      vscode-langservers-extracted # HTML/CSS/JSON/ESLint LSP
+      # https://github.com/microsoft/typescript-go
+      typescript # TypeScript 7 の Go 製コンパイラ (旧 typescript-go、コマンドは tsc)
+      # https://github.com/yioneko/vtsls
+      vtsls # TypeScript LSP
+      # https://github.com/vuejs/language-tools
+      vue-language-server # Vue LSP
+      # https://github.com/redhat-developer/yaml-language-server
+      yaml-language-server # YAML LSP
+      # https://github.com/ziglang/zls
+      zls # Zig Language Server
+
+      #####################################
+      # Git hooks/lint ツール
+      #####################################
+      # https://github.com/conventional-changelog/commitlint
+      commitlint # コミットメッセージ lint
+      # https://github.com/jdx/hk
+      hk # Git hooks マネージャ
+
+      #--- CLI ツール (overlay) ---#
+      cc-statusline # 高速 Claude Code statusline (Zig)
+
+      #--- Language Servers (overlay) ---#
+      # https://github.com/antonk52/cssmodules-language-server
+      cssmodules-language-server # CSS Modules LSP
+
+      # https://github.com/jdx/mise
+      mise # タスクランナー + プロジェクトごとのツールバージョン管理
+
+      # https://github.com/biomejs/biome
+      biome # Web ツールチェーン (formatter + linter)
+
+      agent-hooks # Claude Code / Codex のフック: agent-guard (pkgs/agent-hooks)
+    ]
+    ++ lib.optionals (!isCI) [
+      # CI ではスキップ (ビルド時間短縮)
+
+      # https://github.com/denoland/deno
+      deno # JavaScript/TypeScript ランタイム
+
+      # https://github.com/Feel-ix-343/markdown-oxide
+      markdown-oxide # Markdown PKM LSP (Obsidian互換、バックリンク/デイリーノート)
+
+      # https://github.com/atusy/kakehashi
+      kakehashi # Tree-sitter Language Server (overlay)
+
+      #--- Rust 製パッケージ ---#
+      # https://github.com/paulirish/git-open
+      git-open # リポジトリをブラウザで開く
+      # https://github.com/mlange-42/git-graph
+      git-graph # Git コミットグラフ可視化 (fork: kokatsu/git-graph)
+
+      #--- エディタ ---#
+      # https://github.com/vim/vim
+      vim
+
+      #--- フォント (Nerd Fonts) ---#
+      # https://github.com/ryanoasis/nerd-fonts
+      nerd-fonts.symbols-only
+      # https://github.com/coko7/latuicon
+      latuicon # アイコンピッカー
+      (writeShellApplication {
+        name = "icon";
+        runtimeInputs = [latuicon] ++ lib.optionals (!isDarwin) [xsel];
+        text = ''
+          glyph=$(latuicon)
+          if [[ -n $glyph ]]; then
+            printf '%s' "$glyph" | ${clipboardCommand}
+          fi
+        '';
+      })
+      # https://github.com/yuru7/udev-gothic
+      udev-gothic-nf # UDEV Gothic + Nerd Fonts (35NFLG等、日本語対応)
+      # https://github.com/yuru7/HackGen
+      hackgen-nf-font # HackGen + Nerd Fonts (日本語対応)
+      # https://github.com/yuru7/PlemolJP
+      plemoljp-nf # PlemolJP + Nerd Fonts (WezTerm の主フォント)
+    ]
+    ++ [
+      # pkgs/ のユーザー向けスクリプト (overlays/user-scripts.nix)
+      daily
+      dc-agent
+      dc-tabs
+      disk-watch
+      feed-watch
+      flake-outdated
+      herdr-peer
+      ime-watch
+      memo
+      pstack-codex-seat
+      save-clipboard-image
+      status-dir
+      status-watch
+      wsl-open
+    ]
+    ++ lib.optionals (!isDarwin) [
+      # https://github.com/containers/bubblewrap
+      bubblewrap # サンドボックスツール (Codex CLI 用)
+      # https://github.com/kfish/xsel
+      # WSLg が X クリップボードと Windows クリップボードを双方向同期するため、
+      # WSL でも win32yank.exe (Windows プロセス起動で実測 462ms) の代わりに使える (実測 9ms)
+      xsel # X セレクション操作
+      # https://github.com/strace/strace
+      strace # システムコールトレーサ
+      # https://sourceware.org/gdb/
+      gdb # デバッガ・カバレッジ計測 (cc-statusline)
+      # https://github.com/docker/buildx
+      docker-buildx # Docker BuildKit
+      # https://github.com/docker/compose
+      docker-compose # macOSではOrbStackを使用
+      # https://www.google.com/chrome/
+      google-chrome # Chromium ベースブラウザ
+      # https://github.com/googlefonts/noto-cjk
+      noto-fonts-cjk-sans # 日本語フォント
+    ];
+}
