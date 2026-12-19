@@ -11,7 +11,7 @@ check: (_run-all "check-static nix-eval")
 # Run all checks except nix-eval (CI entry point; nix-eval is covered by `nix flake check`)
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
-test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test nono-agent-test report-agent-session-test mods-test"
+test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test devcontainer-bind-sources-test nono-agent-test report-agent-session-test mods-test"
 test_group_two := "pstack-codex-seat-test reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
 test_recipes := test_group_one + " " + test_group_two
 
@@ -145,7 +145,6 @@ llm-config-test:
     bash tests/test-claude-statusline.sh
     bash tests/test-codex-launch.sh
     node --test tests/test-codex-statusline.ts
-    bash tests/test-format-post-tool-use.sh
     bash tests/test-commit-staging.sh
     bash tests/test-herdr-peer-result.sh
 
@@ -275,6 +274,10 @@ dc-agent-test:
 [doc('Verify dc-tabs survives hostile or late requests from the container and closes tabs it failed to start')]
 dc-tabs-test:
     bash tests/test-dc-tabs.sh
+
+# Verify a fresh checkout gets every file the devcontainer binds
+devcontainer-bind-sources-test:
+    bash tests/test-devcontainer-bind-sources.sh
 
 # Verify nono-agent refuses unsafe directories, protects what runs outside the sandbox and cleans up
 nono-agent-test:

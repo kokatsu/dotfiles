@@ -34,6 +34,7 @@ dir() {
 
 file hk.local.pkl 'amends "./hk.pkl"'
 file .gitleaks.local.toml ''
+dir .claude
 file .claude/settings.local.json '{}'
 file config/nvim/lua/plugins/snacks/exclude.lua 'return {}'
 file config/wezterm/backgrounds.lua 'return {}'
