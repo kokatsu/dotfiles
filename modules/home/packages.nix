@@ -3,6 +3,7 @@
   lib,
   inputs,
   isCI,
+  isWSL,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin system;
@@ -291,17 +292,19 @@ in {
       daily
       dc-agent
       dc-tabs
-      disk-watch
       feed-watch
       flake-outdated
       herdr-peer
-      ime-watch
       memo
       pstack-codex-seat
       save-clipboard-image
       status-dir
       status-watch
       wsl-open
+    ]
+    ++ lib.optionals isWSL [
+      disk-watch
+      ime-watch
     ]
     ++ lib.optionals (!isDarwin) [
       # https://github.com/containers/bubblewrap
