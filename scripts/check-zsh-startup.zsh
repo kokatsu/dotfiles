@@ -58,6 +58,8 @@ for _zst_f in enter ctrlj xyz xm sp tab hist; do functions[zst_$_zst_f]="zst_rep
 zst_あい() { zst_report JP }
 zst_never() { print -r -- NEVER-RAN }
 [[ -z ${ZST_INJECT_FAIL-} ]] || _zsh_defer_tasks=("0 12c return 42" "0 12 source /nonexistent/zst" $_zsh_defer_tasks)
+# .zshrc の最後のタスクの後に並ぶ目印。-a は余分なフックと再描画を起こさないため
+zsh-defer -a -c ":"
 EOF
 
 build_zdot() { # <flake ref> <dir>
@@ -134,14 +136,14 @@ wait_log() { # <literal> [timeout ms]
   return 1
 }
 log_lines() { print -rl -- "${(@)${(f)$(<$ZST_LOG)}#* }" }
-# 最後の遅延タスク (zsh-defer -c ':') が始まり、実行中のタスクがなくなるまで待つ
+# 目印のタスク (probes.zsh の末尾) が始まり、実行中のタスクがなくなるまで待つ
 wait_defer_done() {
   local -F end=$((EPOCHREALTIME + 8))
   local l
   while (( EPOCHREALTIME < end )); do
     pump
     l=$(<$ZST_LOG)
-    [[ $l == *'apply-start 12dmszprc :'* ]] &&
+    [[ $l == *'apply-start c :'* ]] &&
       (( ${(M)#${(f)l}:#* apply-start *} == ${(M)#${(f)l}:#* apply-end} )) && return 0
     zselect -t 1
   done
@@ -264,7 +266,7 @@ measure_once() { # <zdotdir>
     t=${l%% *}
     (( s == 0 )) && [[ $l == *' apply-start '* ]] && s=$t
     (( e == 0 )) && [[ $l == *' apply-end' ]] && e=$t
-    [[ $l == *' apply-start 12dmszprc :' ]] && d=-1
+    [[ $l == *' apply-start c :' ]] && d=-1
     (( d < 0 )) && [[ $l == *' apply-end' ]] && d=$t
   done
   (( s < sent && sent < e && d > 0 )) || return 1
