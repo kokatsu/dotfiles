@@ -131,7 +131,6 @@
       "effortLevel": "high"
     }
   },
-  "advisorModel": "fable",
   "awaySummaryEnabled": false,
   "tui": "fullscreen",
   "theme": "custom:catppuccin-macchiato",
