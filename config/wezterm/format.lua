@@ -269,9 +269,7 @@ end
 
 -- Nerd Fonts の cod-claude (U+EC82) / cod-openai (U+EC81) / cod-github (U+EA84)。
 -- wezterm.nerdfonts のテーブルは WezTerm のバージョンに依存するので、コード
--- ポイントを直接指定する。Claude と OpenAI のグリフは WezTerm の fallback に並ぶ
--- 4 フォントのうち PlemolJP35 Console NF にしかない (cod-github は先頭の
--- UDEV Gothic にもある)
+-- ポイントを直接指定する
 local claude_icon = utf8.char(0xec82)
 local openai_icon = utf8.char(0xec81)
 local github_icon = utf8.char(0xea84)

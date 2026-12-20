@@ -15,10 +15,6 @@
     extra-trusted-public-keys = kokatsu.cachix.org-1:womBGQiv46ieMIq9Lll7fa06bN0CMKMjIEDIjvp8+rI=
   '';
 
-  nixpkgs.config = {
-    allowUnfree = true;
-  };
-
   # homebrew と system.defaults の適用先。どちらも primaryUser が無いと assertion で落ちる
   system.primaryUser = username;
 
@@ -130,14 +126,6 @@
       Defaults:root,%admin env_keep+=NIX_SSL_CERT_FILE
     '';
   };
-
-  users.users.${username} = {
-    name = username;
-    home = "/Users/${username}";
-  };
-
-  # root ユーザーの home を明示的に設定 (nix-darwin の assertion を満たすため)
-  users.users.root.home = "/var/root";
 
   # nix-darwin の既定は $HOME/.nix-profile を固定で含むが、
   # use-xdg-base-directories を有効にしているためユーザープロファイルはこちらにある。

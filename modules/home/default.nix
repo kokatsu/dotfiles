@@ -106,8 +106,6 @@ in {
         })
         whiskersPorts);
     # 手動管理 or カスタムテンプレートで管理
-    nvim.enable = false;
-    wezterm.enable = false;
     yazi.enable = false;
   };
 
