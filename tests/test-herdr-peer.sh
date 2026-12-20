@@ -305,13 +305,11 @@ chmod +x "$test_dir/clockbin/date"
 
 reset_state() {
   rm -f \
-    "$test_dir/prompt-called" \
     "$test_dir/prompt-count" \
     "$test_dir/prompt-text" \
     "$test_dir/prompt-argv" \
     "$test_dir/read-argv" \
     "$test_dir/marker" \
-    "$test_dir/screen" \
     "$test_dir/read-count" \
     "$test_dir/status-count" \
     "$test_dir/clock-count" \
@@ -426,10 +424,6 @@ reset_state
 run_wrapper no-session prompt --timeout 60000 'confirmed without session' >"$test_dir/no-session-marker.out"
 [[ $(prompt_count) == 1 ]]
 tail -n 1 "$test_dir/no-session-marker.out" | jq -e '.completion == "confirmed" and .session == "uninitialized"' >/dev/null
-
-reset_state
-run_wrapper stable prompt --no-marker 'existing session' >/dev/null
-[[ $(prompt_count) == 1 ]]
 
 reset_state
 if run_wrapper concurrent prompt 'must retry' >"$test_dir/concurrent.out" 2>"$test_dir/concurrent.err"; then

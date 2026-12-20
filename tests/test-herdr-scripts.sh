@@ -586,11 +586,6 @@ fi
 
 # --- prompt-pick.sh ---
 
-cat >"$test_dir/bin/fzf" <<'EOF'
-#!/usr/bin/env bash
-grep -m1 -E -- "${FZF_PICK:-}" || true
-EOF
-chmod +x "$test_dir/bin/fzf"
 repo=$test_dir/prompt-repo
 git init -q "$repo"
 mkdir -p "$repo/.kokatsu/prompts" "$repo/sub"
@@ -889,7 +884,6 @@ run_rex_copy
 expect_rex_prompt 'rex: pi copy' /copy
 
 # 起動元のペインと cwd へ送り、Claude Code には @ 付きの相対パスを書きかけのまま入れる
-mkdir -p "$test_dir/repo"
 cat >"$test_dir/bin/save-clipboard-image" <<'EOF'
 #!/usr/bin/env bash
 mkdir -p .images && touch ".images/clip 1.png"
@@ -975,13 +969,8 @@ for process in fail '' '{}' '{"foreground":{}}'; do
 done
 
 # pick-agent-path.sh: Rex はエージェントの会話を Rex が控える再開コマンドとウィンドウのタイトルから引く
-# prompt-pick.sh の節で差し替えた repo と fzf を、Ctrl-o を扱う形に戻す
+# prompt-pick.sh の節で差し替えた repo を戻す
 repo=$test_dir/repo
-cat >"$test_dir/bin/fzf" <<'EOF'
-#!/usr/bin/env bash
-for a; do [[ $a == *'print(ctrl-o)'* && ${FZF_KEY:-} == ctrl-o ]] && echo ctrl-o; done
-grep -m"${FZF_COUNT:-1}" -E -- "${FZF_PICK:-}" || true
-EOF
 run_rex_pick() {
   PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$repo" \
     CLAUDE_CONFIG_DIR="$test_dir/claude" CODEX_HOME="$test_dir/codex" \

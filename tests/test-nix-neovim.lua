@@ -76,7 +76,7 @@ print('Nix Neovim: local plugins, fetch exclusion and Rust fuzzy matching passed
 vim.opt.rtp:prepend(treesitter_path)
 vim.opt.rtp:append(after_path)
 require('nvim-treesitter').setup({ install_dir = treesitter_path })
-for _, language in ipairs({
+local languages = {
   'bash',
   'css',
   'html',
@@ -100,7 +100,8 @@ for _, language in ipairs({
   'vue',
   'yaml',
   'pkl',
-}) do
+}
+for _, language in ipairs(languages) do
   assert(vim.treesitter.language.add(language), 'missing parser: ' .. language)
   local parser = vim.treesitter.get_string_parser('', language)
   assert(parser:parse()[1], 'parser failed: ' .. language)
@@ -109,7 +110,7 @@ for _, language in ipairs({
     vim.treesitter.query.get(language, kind)
   end
 end
-print('Nix Tree-sitter: 24 parsers and their queries passed')
+print(('Nix Tree-sitter: %d parsers and their queries passed'):format(#languages))
 
 for _, case in ipairs({
   { 'typescript', 'const x = 1', 'keyword', 'const' },

@@ -15,8 +15,6 @@ const MINUTE = 60 * 1000;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Match terminal escape sequences.
 const strip = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '');
 
-type File = { text: string; mtimeMs: number };
-
 const result = (exitCode: number, stdout: string) => ({
   value: {
     exitCode,
@@ -32,7 +30,7 @@ const world = (
   usageStdout: string,
   {
     now = NOW,
-    files = new Map<string, File>(),
+    files = new Map<string, string>(),
     usageExit = 0,
     zone = '+0900',
     theme = '',
@@ -70,27 +68,14 @@ const world = (
     },
   }));
   on('fs.write', (_$, e) => {
-    files.set(e.path, { text: e.text, mtimeMs: clock.now() });
+    files.set(e.path, e.text);
     return { value: undefined };
   });
   on('fs.read', (_$, e) => {
-    const file = files.get(e.path);
-    return file ? { value: file.text } : { deny: `ENOENT: ${e.path}` };
+    const text = files.get(e.path);
+    return text === undefined ? { deny: `ENOENT: ${e.path}` } : { value: text };
   });
-  on('fs.stat', (_$, e) => {
-    const file = files.get(e.path);
-    return file
-      ? {
-          value: {
-            kind: 'file',
-            size: file.text.length,
-            mtimeMs: file.mtimeMs,
-            isLink: false,
-          },
-        }
-      : { deny: `ENOENT: ${e.path}` };
-  });
-  const raw = () => files.get(LINE_FILE)?.text ?? '';
+  const raw = () => files.get(LINE_FILE) ?? '';
   const line = () => strip(raw());
   return {
     clock,
@@ -128,7 +113,7 @@ test('clears the line when /usage has no Fable window', async ($, on) => {
   const { clock, files } = world(on, 'Current week (all models): 2% used\n');
   await $.session.start(interactive);
   await clock.settle();
-  expect(files.get(LINE_FILE)?.text).toBe('');
+  expect(files.get(LINE_FILE)).toBe('');
 });
 
 test('a headless session runs nothing', async ($, on) => {
@@ -164,13 +149,10 @@ test('a session started later renders the reading without running /usage', async
   const { clock, files, line, usageRuns } = world(on, FABLE_7_59);
   await $.session.start(interactive);
   await clock.settle();
-  files.set(READING_FILE, {
-    text: JSON.stringify({
-      percent: 40,
-      resetsAtMs: Date.parse(WEEKLY_RESET),
-    }),
-    mtimeMs: clock.now(),
-  });
+  files.set(
+    READING_FILE,
+    JSON.stringify({ percent: 40, resetsAtMs: Date.parse(WEEKLY_RESET) }),
+  );
   await clock.advance(2 * MINUTE);
   await $.session.start(interactive);
   await clock.settle();
@@ -187,16 +169,10 @@ test('runs /usage once per five minutes, not once per minute', async ($, on) => 
 });
 
 test('a failed /usage keeps the last reading and waits for the next slot', async ($, on) => {
-  const files = new Map<string, File>([
+  const files = new Map<string, string>([
     [
       READING_FILE,
-      {
-        text: JSON.stringify({
-          percent: 40,
-          resetsAtMs: Date.parse(WEEKLY_RESET),
-        }),
-        mtimeMs: NOW - 10 * MINUTE,
-      },
+      JSON.stringify({ percent: 40, resetsAtMs: Date.parse(WEEKLY_RESET) }),
     ],
   ]);
   const { clock, line, usageRuns } = world(on, '', { files, usageExit: 1 });
@@ -247,7 +223,7 @@ test('colors the line with the CC_STATUSLINE_THEME palette', async ($, on) => {
   });
   await $.session.start(interactive);
   await clock.settle();
-  expect(files.get(`${CACHE_BASE}.catppuccin-macchiato`)?.text).toBe(
+  expect(files.get(`${CACHE_BASE}.catppuccin-macchiato`)).toBe(
     '🦋 \x1b[38;2;110;115;141mFable\x1b[0m \x1b[38;2;166;218;149m2%\x1b[0m ' +
       '\x1b[38;2;166;218;149m6d 17h\x1b[0m \x1b[38;2;110;115;141m11/17 08:00\x1b[0m',
   );
@@ -283,8 +259,8 @@ test('sessions with different themes keep their own lines', async ($, on) => {
   await $.session.start(interactive);
   await clock.settle();
   await clock.advance(MINUTE);
-  const macchiato = files.get(`${CACHE_BASE}.catppuccin-macchiato`)?.text;
-  const mocha = files.get(`${CACHE_BASE}.catppuccin-mocha`)?.text;
+  const macchiato = files.get(`${CACHE_BASE}.catppuccin-macchiato`);
+  const mocha = files.get(`${CACHE_BASE}.catppuccin-mocha`);
   expect(macchiato?.startsWith('🦋 \x1b[38;2;110;115;141m')).toBe(true);
   expect(mocha?.startsWith('🦋 \x1b[38;2;108;112;134m')).toBe(true);
 });

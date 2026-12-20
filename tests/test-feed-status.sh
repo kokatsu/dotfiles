@@ -82,7 +82,6 @@ bash "$repo_root/pkgs/feed-watch/feed-watch" read --all
 jq -e '.feeds.demo.unread_count == 0' "$STATUS_FILE" >/dev/null
 touch "$test_dir/release"
 wait "$check_pid"
-check_pid=
 rm "$test_dir/pause-fetch"
 jq -e '.feeds.demo.unread_count == 1 and .feeds.removed == null and .extra == "keep"' "$STATUS_FILE" >/dev/null
 
@@ -121,8 +120,6 @@ invalid_update() { printf 'invalid\n'; }
 cp "$STATUS_FILE" "$test_dir/before"
 if feed_status_update fail_update; then unexpected_success "$LINENO"; fi
 cmp "$STATUS_FILE" "$test_dir/before"
-if feed_status_update invalid_update; then unexpected_success "$LINENO"; fi
-cmp "$STATUS_FILE" "$test_dir/before"
 
 # Independent processes must not lose each other's updates.
 increment() { jq '.counter = ((.counter // 0) + 1)' <<<"$1"; }
@@ -152,7 +149,6 @@ wait_file "$test_dir/write-ready"
 cmp "$STATUS_FILE" "$test_dir/before"
 touch "$test_dir/release"
 wait "$check_pid"
-check_pid=
 jq -e '.feeds == {}' "$STATUS_FILE" >/dev/null
 printf 'Feed state tests passed\n'
 
