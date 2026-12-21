@@ -243,7 +243,7 @@ fi
 
 # shellcheck source=config/terminal/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
+active_pane_id=$(origin_pane)
 
 # Rex が控える Pi の再開コマンド (pi --agent-dir <dir> --session <id>) から会話ログを引く。
 # 新しい Pi は最初のやり取りまでコマンドを報告しないので、そのときは何も出さない

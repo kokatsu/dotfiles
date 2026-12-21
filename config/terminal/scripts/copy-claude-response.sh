@@ -7,7 +7,7 @@ set -euo pipefail
 
 # shellcheck source=config/terminal/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
+active_pane_id=$(origin_pane)
 
 session_id=$(claude_session "$active_pane_id")
 if [[ -z "$session_id" ]]; then

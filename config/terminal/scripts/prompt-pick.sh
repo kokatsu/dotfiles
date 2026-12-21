@@ -7,7 +7,7 @@ set -euo pipefail
 
 # shellcheck source=config/terminal/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
-active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
+active_pane_id=$(origin_pane)
 
 # エージェント以外のペインで選ばせてから拒否しないよう、一覧を出す前に判定する
 if ! agent=$(pane_agent "$active_pane_id"); then
@@ -19,8 +19,8 @@ if [[ -z "$agent" ]]; then
   exit 0
 fi
 
-if ! root=$(git -C "${REX_ORIGIN_CWD:-${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}}" \
-  rev-parse --show-toplevel 2>/dev/null); then
+cd_origin
+if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
   notify "Git リポジトリの外です"
   exit 0
 fi

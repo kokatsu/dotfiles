@@ -6,6 +6,9 @@ herdr_bin=${HERDR_BIN_PATH:-herdr}
 # Rex から呼ぶときは rex/init.lua が起動元ペインを REX_ORIGIN_BLOCK に、その cwd を
 # REX_ORIGIN_CWD に入れて渡す。以下の関数はこれの有無で Herdr と Rex を切り替える
 
+origin_pane() { printf '%s' "${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}"; }
+cd_origin() { cd "${REX_ORIGIN_CWD:-${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}}" || exit; }
+
 notify() {
   if [[ -n ${REX_ORIGIN_BLOCK:-} ]]; then
     # Rex には Lua からもトーストを出す手段がない
@@ -143,16 +146,13 @@ agent_prompt() {
   "$herdr_bin" agent prompt "$1" "$2"
 }
 
-# wsl-open は PowerShell の Constrained Language Mode を避けるため wslview を
-# 置き換えたもの。macOS を先に分けるのは、wsl-open が macOS にも入るため必ず
-# 見つかってしまい、中の Windows 側実行ファイルの起動で落ちて後段まで来ないから
+# ホストは macOS と WSL だけ。wsl-open は PowerShell の Constrained Language Mode を
+# 避けるため wslview を置き換えたもので、macOS にも入るので uname で分ける
 open_url() {
   if [[ $(uname -s) == Darwin ]]; then
     /usr/bin/open "$1"
-  elif command -v wsl-open >/dev/null 2>&1; then
-    wsl-open "$1"
   else
-    xdg-open "$1" >/dev/null 2>&1 || open "$1" >/dev/null 2>&1
+    wsl-open "$1"
   fi
 }
 

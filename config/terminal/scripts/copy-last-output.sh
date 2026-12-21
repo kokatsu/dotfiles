@@ -9,9 +9,9 @@
 
 set -euo pipefail
 
-active_pane_id=${REX_ORIGIN_BLOCK:-${HERDR_ACTIVE_PANE_ID:?HERDR_ACTIVE_PANE_ID is not set}}
 # shellcheck source=config/terminal/scripts/lib.sh
 source "$(dirname "$0")/lib.sh"
+active_pane_id=$(origin_pane)
 
 # 取得に失敗しても中断せず、シェルのペインとして扱う
 agent=$(pane_agent "$active_pane_id") || agent=""
