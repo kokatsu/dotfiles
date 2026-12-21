@@ -13,8 +13,6 @@ paths:
 
 # Reproduce Before Fixing
 
-Before changing code to fix a bug, write a test that reproduces it and fails.
-Make that test pass, and keep it. A fix without a reproducing test is unverified.
-
-If a reproducing test is impractical, say so and state how the fix was verified
-manually.
+Before changing code to fix a bug, reproduce it.
+When a test would guard against regression, write it first, watch it fail, then make it pass and keep it.
+When an automated test is impractical, verify the fix manually and report how.

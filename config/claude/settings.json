@@ -12,7 +12,7 @@
     "CC_STATUSLINE_BAR_WIDTH": "0",
     "CC_STATUSLINE_SHOW_CACHE": "0",
     "CC_STATUSLINE_SHOW_SESSION": "0",
-    "CLAUDE_CODE_PLUGIN_DIRS": "~/.config/claude/mods/verify-reminder:~/.config/claude/mods/language-guard:~/.config/claude/mods/session-uuid:~/.config/claude/mods/markdown-colors:~/.config/claude/mods/fable-usage:~/.config/claude/mods/edge-whitespace",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.config/claude/mods/language-guard:~/.config/claude/mods/session-uuid:~/.config/claude/mods/markdown-colors:~/.config/claude/mods/fable-usage:~/.config/claude/mods/edge-whitespace",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "DISABLE_INSTALLATION_CHECKS": "1",
     "DISABLE_UPDATES": "1"
@@ -96,6 +96,7 @@
     "padding": 0
   },
   "enabledPlugins": {
+    "cc-plugin-easel@builtin": false,
     "cc-plugin-you-should-know@builtin": true,
     "feature-dev@claude-plugins-official": false,
     "frontend-design@claude-plugins-official": false,
@@ -104,7 +105,7 @@
     "session-report@claude-plugins-official": false,
     "skill-creator@claude-plugins-official": false,
     "codex@openai-codex": true,
-    "pstack@cursor-plugins": true
+    "pstack@cursor-plugins": false
   },
   "extraKnownMarketplaces": {
     "openai-codex": {
@@ -115,6 +116,7 @@
       }
     }
   },
+  "disableClaudeAiConnectors": true,
   "language": "japanese",
   "feedbackDrafts": "off",
   "modelSettings": {
