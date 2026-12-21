@@ -81,7 +81,6 @@ list_rows() {
   *) return 1 ;;
   esac
   local rows
-  # shellcheck disable=SC2016
   rows='.[0] as $cwd | .[1] | cands | [$cwd, .path, (.line // "")]'
   if [[ $kind == edits ]]; then
     responses=$(edits "$agent")
