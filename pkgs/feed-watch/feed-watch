@@ -15,14 +15,30 @@ script_dir=$(dirname "$(readlink -f "$0")")
 HELPER="$script_dir/feed-watch-helper.ts"
 # shellcheck source=pkgs/feed-watch/feed-status.sh
 source "$script_dir/feed-status.sh"
-# shellcheck source=pkgs/feed-watch/feed-opml.sh
-source "$script_dir/feed-opml.sh"
 
 STATUS_DIR=${FEED_WATCH_STATUS_DIR:-$(status-dir feed-watch)} || {
   echo "Windows mount not available, skipping." >&2
   exit 0
 }
 STATUS_FILE="$STATUS_DIR/status.json"
+
+feed_opml_entries() {
+  # bulletty-only.opml is an import source, not part of the monitored feeds.
+  local files=() file
+  for file in "$OPML_DIR"/feeds*.opml; do
+    [[ -f "$file" ]] || continue
+    files+=("$file")
+  done
+  if [[ ${#files[@]} -eq 0 ]]; then
+    printf '[]\n'
+    return
+  fi
+
+  # shellcheck disable=SC2016 # $doc is a yq variable.
+  feed_run yq eval-all -p=xml -o=json --xml-raw-token=false --xml-strict-mode \
+    '. as $doc ireduce ([]; . + [$doc])' "${files[@]}" |
+    feed_run node "$script_dir/feed-opml.ts"
+}
 
 fetch_feed_ids() {
   local url="$1"
