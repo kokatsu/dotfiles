@@ -149,8 +149,4 @@ out=$(run_detect)
 expect_line "new source file" "$out" 'has_cssmodules_language_server=true'
 expect_absent "new source file" "$out" '^has_(pi_fff|codex|claude|agent_hooks)'
 
-if [[ $failures -gt 0 ]]; then
-  echo "detect-hash-updates tests: $failures failure(s)" >&2
-  exit 1
-fi
-echo "detect-hash-updates tests passed"
+finish detect-hash-updates

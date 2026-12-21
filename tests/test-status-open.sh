@@ -50,15 +50,9 @@ run() {
   : >"$test_dir/opened"
   PATH="$test_dir/bin:$PATH" bash "$repo_root/config/terminal/scripts/status-open.sh"
   got=$(jq -c '.[2:] | if .[1] == "--body" then [.[0], .[2]] else [.[0]] end' "$test_dir/notified.jsonl")
-  if [[ $got != "$want" ]]; then
-    printf '%s: unexpected notification\n--- expected\n%s\n--- actual\n%s\n' "$label" "$want" "$got" >&2
-    exit 1
-  fi
+  expect_eq "$label: unexpected notification" "$want" "$got"
   opened=$(cat "$test_dir/opened")
-  if [[ $opened != "$(printf '%s\n' "$@" | sed '/^$/d')" ]]; then
-    printf '%s: unexpected URLs\n--- expected\n%s\n--- actual\n%s\n' "$label" "$*" "$opened" >&2
-    exit 1
-  fi
+  expect_eq "$label: unexpected URLs" "$(printf '%s\n' "$@" | sed '/^$/d')" "$opened"
 }
 
 reset() { find "$test_dir/status" -type f -delete; }

@@ -42,12 +42,10 @@ expect_settings() {
   fi
 }
 expect_warnings() {
-  local want
+  local want got
   want=$(printf '%s\n' "${@:2}" | sed '/^$/d')
-  if [[ $(cat "$test_dir/warnings") != "$want" ]]; then
-    printf '%s: unexpected warnings\n--- expected\n%s\n--- actual\n%s\n' "$1" "$want" "$(cat "$test_dir/warnings")" >&2
-    exit 1
-  fi
+  got=$(cat "$test_dir/warnings")
+  expect_eq "$1: unexpected warnings" "$want" "$got"
 }
 written_back='Claude Code が書き換えた設定を宣言の値に戻しました:'
 

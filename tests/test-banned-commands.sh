@@ -27,70 +27,21 @@ hook() {
   PATH="$work/bin:$PATH" /bin/sh -c "$HOOK_COMMAND"
 }
 
-ERRORS=0
-TESTS=0
+# shellcheck source=tests/test-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
+failures=0
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-NC='\033[0m'
-
-pass() {
-  TESTS=$((TESTS + 1))
-  printf "${GREEN}  PASS${NC} %s\n" "$1"
-}
-
-fail() {
-  TESTS=$((TESTS + 1))
-  ERRORS=$((ERRORS + 1))
-  printf "${RED}  FAIL${NC} %s\n" "$1"
-}
-
-make_input() {
-  jq -n --arg cmd "$1" '{"tool_input": {"command": $cmd}}'
-}
-
-# フックの終了コードを返す (0 = 許可、2 = ブロック、それ以外 = フック自体の異常)
-hook_rc() {
+# 生の payload を渡し、フックの終了コードを見る (0 = 許可、2 = ブロック、それ以外 = フック自体の異常)。
+# JSON として壊れた入力も試すため、payload は組み立てずに受け取る。
+expect_rc() {
   local rc=0
-  make_input "$1" | hook >/dev/null 2>&1 || rc=$?
-  echo "$rc"
+  printf '%s' "$3" | hook >/dev/null 2>&1 || rc=$?
+  if ((rc == $1)); then pass "$2"; else fail "$2: exit $rc, want $1"; fi
 }
-
-# make_input を通さず、生の payload をそのまま渡してブロックを検証する。
-# JSON として壊れている入力を試すため、こちらだけ別経路にする。
-assert_raw_blocked() {
-  local payload="$1" label="$2" rc=0
-  printf '%s' "$payload" | hook >/dev/null 2>&1 || rc=$?
-  if [ "$rc" -eq 2 ]; then
-    pass "blocked: $label"
-  else
-    fail "should be blocked (exit 2), got exit $rc: $label"
-  fi
-}
-
-assert_blocked() {
-  local cmd="$1"
-  local label="${2:-$cmd}"
-  local rc
-  rc=$(hook_rc "$cmd")
-  if [ "$rc" -eq 2 ]; then
-    pass "blocked: $label"
-  else
-    fail "should be blocked (exit 2), got exit $rc: $label"
-  fi
-}
-
-assert_allowed() {
-  local cmd="$1"
-  local label="${2:-$cmd}"
-  local rc
-  rc=$(hook_rc "$cmd")
-  if [ "$rc" -eq 0 ]; then
-    pass "allowed: $label"
-  else
-    fail "should be allowed (exit 0), got exit $rc: $label"
-  fi
-}
+payload() { jq -cn --arg cmd "$1" '{tool_input: {command: $cmd}}'; }
+assert_blocked() { expect_rc 2 "blocked: ${2:-$1}" "$(payload "$1")"; }
+assert_allowed() { expect_rc 0 "allowed: ${2:-$1}" "$(payload "$1")"; }
+assert_raw_blocked() { expect_rc 2 "blocked: $2" "$1"; }
 
 echo "--- payload から判定までの結線 ---"
 assert_blocked 'git fetch --depth 1'
@@ -108,13 +59,7 @@ echo ""
 
 echo "--- Monitor ---"
 assert_raw_blocked '{"tool_name":"Monitor","tool_input":{"command":"rm x","description":"d"}}' 'Monitor の command も判定する'
-rc=0
-printf '%s' '{"tool_name":"Monitor","tool_input":{"ws":{"url":"wss://x"},"description":"d"}}' | hook >/dev/null 2>&1 || rc=$?
-if [ "$rc" -eq 0 ]; then
-  pass "allowed: command の無い ws の Monitor"
-else
-  fail "should be allowed (exit 0), got exit $rc: command の無い ws の Monitor"
-fi
+expect_rc 0 'allowed: command の無い ws の Monitor' '{"tool_name":"Monitor","tool_input":{"ws":{"url":"wss://x"},"description":"d"}}'
 echo ""
 
 # 見張りを自前で持つのは、coreutils の timeout が macOS に無いからである。
@@ -143,7 +88,7 @@ assert_exit2_cmd() {
   elif [ "$rc" -eq 2 ]; then
     pass "blocked: $label"
   else
-    fail "should be blocked (exit 2), got exit $rc: $label"
+    fail "blocked: $label: exit $rc, want 2"
   fi
 }
 
@@ -207,7 +152,7 @@ for sig in TERM HUP INT PIPE; do
   if [ "$sig_rc" -eq 2 ]; then
     pass "blocked: SIG$sig を受けた"
   else
-    fail "should be blocked (exit 2), got exit $sig_rc: SIG$sig を受けた"
+    fail "blocked: SIG$sig を受けた: exit $sig_rc, want 2"
   fi
 done
 set +m
@@ -239,12 +184,4 @@ else
 fi
 echo ""
 
-echo "=== Results: $TESTS tests, $ERRORS failures ==="
-
-if [ "$ERRORS" -gt 0 ]; then
-  echo ""
-  echo "ERROR: $ERRORS test(s) failed."
-  exit 1
-fi
-
-echo "All tests passed."
+finish banned-commands

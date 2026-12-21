@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -eEuo pipefail
 trap 'printf "line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+# shellcheck source=tests/test-lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 
 repo_root=$(git rev-parse --show-toplevel)
 scripts="$repo_root/config/terminal/scripts"
@@ -37,11 +39,7 @@ expect_calls() {
   expected=$(jq -cR 'split(" ")')
   actual=$(jq -c 'select(.[0:2] != ["notification", "show"] and .[0:2] != ["pane", "run"])' \
     "$test_dir/calls.jsonl")
-  if [[ "$actual" != "$expected" ]]; then
-    printf '%s: unexpected calls\n--- expected\n%s\n--- actual\n%s\n' \
-      "$1" "$expected" "$actual" >&2
-    exit 1
-  fi
+  expect_eq "$1: unexpected calls" "$expected" "$actual"
 }
 
 expect_notified() {
@@ -84,10 +82,7 @@ expected=$(printf '%s\t%s\t%s\n' \
   "$repo/src/a.ts" 12 "src/a.ts:12" \
   "$repo/justfile" "" "justfile" \
   "$repo/app.py" "" "app.py")
-if [[ "$actual" != "$expected" ]]; then
-  printf 'pick: claude list\n--- expected\n%s\n--- actual\n%s\n' "$expected" "$actual" >&2
-  exit 1
-fi
+expect_eq 'pick: claude list' "$expected" "$actual"
 
 codex_log="$test_dir/codex/sessions/2026/10/13/rollout-2026-10-13T00-00-00-c1.jsonl"
 jq -cn --arg cwd "$repo" '
@@ -98,10 +93,7 @@ jq -cn --arg cwd "$repo" '
 ' >"$codex_log"
 actual=$(bash "$scripts/pick-agent-path.sh" --list codex "$codex_log")
 expected=$(printf '%s\t%s\t%s' "$repo/src/a.ts" 3 "src/a.ts:3")
-if [[ "$actual" != "$expected" ]]; then
-  printf 'pick: codex list\n--- expected\n%s\n--- actual\n%s\n' "$expected" "$actual" >&2
-  exit 1
-fi
+expect_eq 'pick: codex list' "$expected" "$actual"
 
 # 日本語を含むパスは断片 (src/) にならず、山括弧のリンク先は空白ごと取る。行範囲は先頭の行で開く
 touch "$repo/src/日本語.ts" "$repo/src/My File.ts"
@@ -113,10 +105,7 @@ expected=$(printf '%s\t%s\t%s\n' \
   "$repo/src/My File.ts" 9 "src/My File.ts:9" \
   "$repo/src/日本語.ts" 7 "src/日本語.ts:7" \
   "$repo/app.py" 3 "app.py:3")
-if [[ "$actual" != "$expected" ]]; then
-  printf 'pick: non-ASCII and angle links\n--- expected\n%s\n--- actual\n%s\n' "$expected" "$actual" >&2
-  exit 1
-fi
+expect_eq 'pick: non-ASCII and angle links' "$expected" "$actual"
 
 # 強調の * は前後だけ外し、グロブ (src/*.ts) は src/ の断片にしない
 jq -cn --arg cwd "$repo" '{type: "assistant", cwd: $cwd, message: {content: [{type: "text",
@@ -126,10 +115,7 @@ expected=$(printf '%s\t%s\t%s\n' \
   "$repo/src/a.ts" 7 "src/a.ts:7" \
   "$repo/app.py" "" "app.py" \
   "$repo/src/日本語.ts" "" "src/日本語.ts")
-if [[ "$actual" != "$expected" ]]; then
-  printf 'pick: emphasis\n--- expected\n%s\n--- actual\n%s\n' "$expected" "$actual" >&2
-  exit 1
-fi
+expect_eq 'pick: emphasis' "$expected" "$actual"
 
 # fzf は FZF_PICK に一致する最初の行を選び、FZF_KEY=ctrl-o なら Ctrl-o を押したときの出力にする。
 # open-in-nvim.sh は HERDR_BIN_PATH を使わず herdr を直接呼ぶので、偽 herdr を PATH の先頭に置く
@@ -607,16 +593,7 @@ respond() {
 }
 EOF
 }
-# 最後の herdr / rex 呼び出しを JSON 配列で出力する
-last_call() { jq -sc 'last' "$1"; }
-expect_last_call() {
-  local actual
-  actual=$(last_call "$2")
-  [[ "$actual" == "$3" ]] || {
-    printf '%s: unexpected last call\n--- expected\n%s\n--- actual\n%s\n' "$1" "$3" "$actual" >&2
-    exit 1
-  }
-}
+expect_last_call() { expect_eq "$1: unexpected last call" "$3" "$(jq -sc 'last' "$2")"; }
 expect_nothing_sent() {
   if jq -se 'any(.[]; .[0:2] == ["agent", "prompt"] or .[0:2] == ["pane", "send-keys"] or .[0:2] == ["pane", "send-text"])' \
     "$test_dir/calls.jsonl" >/dev/null; then
@@ -856,10 +833,7 @@ rex_sent() { jq -sc '[.[] | select(.[0] == "send" or .[0] == "send-key")]' "$tes
 expect_rex_prompt() {
   local expected
   expected="[[\"send\",\"-s\",\"b1\",\"-b\",\"b1\",\"--\",$(paste_of "$2")],[\"send-key\",\"-s\",\"b1\",\"-b\",\"b1\",\"enter\"]]"
-  [[ $(rex_sent) == "$expected" ]] || {
-    printf '%s: unexpected input\n--- expected\n%s\n--- actual\n%s\n' "$1" "$expected" "$(rex_sent)" >&2
-    exit 1
-  }
+  expect_eq "$1: unexpected input" "$expected" "$(rex_sent)"
 }
 
 # Nix の pi ランチャーは node を exec するので、プロセス名ではなく argv0 で判定する
@@ -913,28 +887,19 @@ printf '#!/usr/bin/env bash\nexit 1\n' >"$test_dir/bin/save-clipboard-image"
 rex_case claude claude idle
 if PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
   bash "$scripts/paste-clipboard-image.sh"; then exit 1; fi
-[[ $(rex_sent) == '[]' ]] || {
-  printf 'rex: paste image failure: unexpected input %s\n' "$(rex_sent)" >&2
-  exit 1
-}
+expect_eq 'rex: paste image failure' '[]' "$(rex_sent)"
 grep -qx '画像を保存できませんでした' "$test_dir/rex-notified"
 
 rex_case claude claude blocked
 if run_rex_agent_command quit; then exit 1; fi
-[[ $(rex_sent) == '[]' ]] || {
-  printf 'rex: blocked: unexpected input %s\n' "$(rex_sent)" >&2
-  exit 1
-}
+expect_eq 'rex: blocked' '[]' "$(rex_sent)"
 grep -qx 'エージェントが確認待ちです' "$test_dir/rex-notified"
 
 # 状態を取得できなければ、確認待ちかもしれないので送らない
 for status in '' none; do
   rex_case claude claude "$status"
   if run_rex_agent_command quit; then exit 1; fi
-  [[ $(rex_sent) == '[]' ]] || {
-    printf 'rex: status %s: unexpected input %s\n' "${status:-failure}" "$(rex_sent)" >&2
-    exit 1
-  }
+  expect_eq "rex: status ${status:-failure}" '[]' "$(rex_sent)"
   grep -qx 'エージェントの状態を取得できません' "$test_dir/rex-notified"
 done
 
@@ -950,10 +915,7 @@ expect_last_call 'rex: paths shell' "$test_dir/rex-calls.jsonl" '["send","-s","b
 for status in blocked '' none; do
   rex_case claude claude "$status"
   if run_rex_yazi; then exit 1; fi
-  [[ $(rex_sent) == '[]' ]] || {
-    printf 'rex: paths status %s: unexpected input %s\n' "${status:-failure}" "$(rex_sent)" >&2
-    exit 1
-  }
+  expect_eq "rex: paths status ${status:-failure}" '[]' "$(rex_sent)"
 done
 
 # プロセスを取得できなければ、エージェントの有無が分からないので送らない
@@ -961,10 +923,7 @@ for process in fail '' '{}' '{"foreground":{}}'; do
   rex_case claude claude idle
   REX_TEST_PROCESS=$process
   if run_rex_yazi; then exit 1; fi
-  [[ $(rex_sent) == '[]' ]] || {
-    printf 'rex: paths process %s: unexpected input %s\n' "${process:-empty}" "$(rex_sent)" >&2
-    exit 1
-  }
+  expect_eq "rex: paths process ${process:-empty}" '[]' "$(rex_sent)"
   grep -qx 'ペイン情報を取得できません' "$test_dir/rex-notified"
 done
 
@@ -1056,10 +1015,7 @@ jq -cn --arg cwd "$repo" '
 expected=$(printf '%s\t\t%s\n' "$repo/src/a.ts" src/a.ts "$repo/app.py" app.py)
 for agent in claude codex pi; do
   actual=$(PICK_AGENT_EDITS=1 bash "$scripts/pick-agent-path.sh" --list "$agent" "$edits_dir/$agent.jsonl")
-  if [[ "$actual" != "$expected" ]]; then
-    printf 'pick edits: %s\n--- expected\n%s\n--- actual\n%s\n' "$agent" "$expected" "$actual" >&2
-    exit 1
-  fi
+  expect_eq "pick edits: $agent" "$expected" "$actual"
 done
 
 rex_case claude claude idle
@@ -1073,10 +1029,7 @@ jq -cn --arg cwd "$repo" '{type: "assistant", cwd: $cwd, message: {content: [{ty
   cat "$edits_dir/claude.jsonl" - >"$test_dir/claude/projects/x/rex-mixed.jsonl"
 actual=$(bash "$scripts/pick-agent-path.sh" --list claude "$test_dir/claude/projects/x/rex-mixed.jsonl")
 expected=$(printf '%s\t%s\t%s\n' "$repo/app.py" 3 app.py:3 "$repo/src/tool.ts" "" src/tool.ts "$repo/src/a.ts" "" src/a.ts)
-if [[ "$actual" != "$expected" ]]; then
-  printf 'pick: replies and edits\n--- expected\n%s\n--- actual\n%s\n' "$expected" "$actual" >&2
-  exit 1
-fi
+expect_eq 'pick: replies and edits' "$expected" "$actual"
 # 複数選んだパスは改行区切りでコピーする
 rex_case claude claude idle
 REX_TEST_RECORDS=$(rex_records claude --resume rex-mixed) FZF_COUNT=3 run_rex_pick
@@ -1109,14 +1062,7 @@ run_quick_select() {
   PATH="$test_dir/quick-bin:$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 \
     bash "$rex_scripts/quick-select.sh" "$@" </dev/null >/dev/null
 }
-expect_candidates() {
-  local expected
-  expected=$(cat)
-  [[ $(<"$test_dir/fzf-input") == "$expected" ]] || {
-    printf 'quick select: %s\n--- expected\n%s\n--- actual\n%s\n' "$1" "$expected" "$(<"$test_dir/fzf-input")" >&2
-    exit 1
-  }
-}
+expect_candidates() { expect_eq "quick select: $1" "$(cat)" "$(<"$test_dir/fzf-input")"; }
 FZF_PICK=hosts run_quick_select
 [[ $(<"$test_dir/clipboard") == /etc/hosts ]]
 expect_candidates default <<EOF

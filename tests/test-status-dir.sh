@@ -83,8 +83,4 @@ TEST_PROFILE='D:\Profiles\missing' expect_fallback "profile directory does not e
 
 TEST_UNAME=Darwin HOME="$test_dir/home" expect_path "macOS uses HOME" "$test_dir/home/.cache/feed-watch"
 
-if [[ $failures -gt 0 ]]; then
-  echo "status-dir tests: $failures failure(s)" >&2
-  exit 1
-fi
-echo "status-dir tests passed"
+finish status-dir

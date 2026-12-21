@@ -64,8 +64,4 @@ else
   pass "--offset x fails"
 fi
 
-if [[ $failures -gt 0 ]]; then
-  echo "daily tests: $failures failure(s)" >&2
-  exit 1
-fi
-echo "daily tests passed"
+finish daily

@@ -19,3 +19,18 @@ fail() {
   echo "  FAIL $1" >&2
   failures=$((failures + 1))
 }
+
+expect_eq() {
+  [[ $3 == "$2" ]] && return
+  printf '%s:%s: %s\n--- expected\n%s\n--- actual\n%s\n' \
+    "${BASH_SOURCE[1]##*/}" "${BASH_LINENO[0]}" "$1" "$2" "$3" >&2
+  exit 1
+}
+
+finish() {
+  if ((failures > 0)); then
+    echo "$1 tests: $failures failure(s)" >&2
+    exit 1
+  fi
+  echo "$1 tests passed"
+}

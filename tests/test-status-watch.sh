@@ -203,8 +203,4 @@ expect_views 'old cache format' 6000 'overlay1 green green' '["正常です: Ope
 check 7000 || fail 'old cache format: check failed'
 expect_views 'old cache format replaced' 7000 'green green green' '["3 サービスすべて正常です"]'
 
-if [[ $failures -gt 0 ]]; then
-  echo "status-watch tests: $failures failure(s)" >&2
-  exit 1
-fi
-echo "status-watch tests passed"
+finish status-watch
