@@ -7,8 +7,7 @@
   "respectGitignore": false,
   "cleanupPeriodDays": 60,
   "env": {
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-sonnet-5-5",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-sonnet-5-6",
     "CC_STATUSLINE_BAR_WIDTH": "0",
     "CC_STATUSLINE_SHOW_CACHE": "0",
     "CC_STATUSLINE_SHOW_SESSION": "0",
@@ -119,15 +118,6 @@
   "language": "japanese",
   "feedbackDrafts": "off",
   "modelSettings": {
-    "claude-opus-5": {
-      "effortLevel": "high"
-    },
-    "claude-opus-5-5": {
-      "effortLevel": "medium"
-    },
-    "claude-fable-5-1": {
-      "effortLevel": "medium"
-    },
     "claude-fable-5-2": {
       "effortLevel": "high"
     }
