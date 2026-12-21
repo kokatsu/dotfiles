@@ -12,7 +12,7 @@ check: (_run-all "check-static nix-eval")
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
 test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test devcontainer-bind-sources-test nono-agent-test report-agent-session-test mods-test"
-test_group_two := "pstack-codex-seat-test reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
+test_group_two := "reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
 test_recipes := test_group_one + " " + test_group_two
 
 # Run every test recipe
@@ -244,10 +244,6 @@ herdr-macos-notify-test:
 herdr-scripts-test:
     bash tests/test-herdr-scripts.sh
     bash tests/test-terminal-script-placement.sh
-
-# Verify pstack-codex-seat prints a report only on success and reports a vacancy otherwise
-pstack-codex-seat-test:
-    bash tests/test-pstack-codex-seat.sh
 
 # Verify dc-agent marks the pane as a devcontainer agent, clears the mark on exit and keeps the exit status
 dc-agent-test:

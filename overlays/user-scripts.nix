@@ -10,7 +10,6 @@
       "flake-outdated"
       "ime-watch"
       "memo"
-      "pstack-codex-seat"
       "save-clipboard-image"
       "status-dir"
       "status-watch"

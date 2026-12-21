@@ -295,7 +295,6 @@ in {
       feed-watch
       flake-outdated
       memo
-      pstack-codex-seat
       save-clipboard-image
       status-dir
       status-watch

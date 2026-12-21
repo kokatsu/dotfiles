@@ -17,13 +17,6 @@ nix run home-manager -- switch --flake '.#mac'   # use '.#wsl' on WSL
 
 Host and user names are defined in `flake/hosts.nix`.
 
-Install the pstack plugin for Claude Code once, after the first switch:
-
-```bash
-claude plugin marketplace add "${XDG_DATA_HOME:-$HOME/.local/share}/claude-marketplaces/cursor-plugins"
-claude plugin install pstack@cursor-plugins
-```
-
 ## Usage
 
 ```bash

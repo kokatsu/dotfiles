@@ -48,7 +48,7 @@
           bash # Shell regression tests
           zsh # `just zsh-lint` (zsh -n)
           jq # Feed state regression tests
-          perl # pstack-codex-seat と nono-agent-watch のテスト
+          perl # nono-agent-watch のテスト
           fzf # Feed watch regression tests
           fd # Path picker regression tests
           yq-go # Feed XML / OPML regression tests
