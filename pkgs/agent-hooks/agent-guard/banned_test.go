@@ -218,7 +218,6 @@ func TestHerdrInput(t *testing.T) {
 	allowed := []string{
 		"herdr agent list",
 		"herdr agent read w1:p1",
-		`herdr-peer prompt "review the diff"`,
 		`git commit -m "mention herdr agent prompt in documentation"`,
 		`printf '%s\n' 'herdr pane send-text w1:p1 test'`,
 	}

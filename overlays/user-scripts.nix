@@ -8,7 +8,6 @@
       "disk-watch"
       "feed-watch"
       "flake-outdated"
-      "herdr-peer"
       "ime-watch"
       "memo"
       "pstack-codex-seat"

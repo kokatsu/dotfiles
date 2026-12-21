@@ -23,7 +23,7 @@ var herdrInput = func() *regexp.Regexp {
 		`([^;&|(){}[:space:]]*/)?herdr[[:space:]]+(agent[[:space:]]+(prompt|send-keys)|pane[[:space:]]+(send-text|send-keys|run))([;&|(){}[:space:]]|$)`)
 }()
 
-const herdrInputMessage = "Use herdr-peer instead of raw Herdr input commands so the same-tab peer checks are applied."
+const herdrInputMessage = "Agents must not send input or run commands through Herdr."
 
 // 字面の正規表現と AST の判定の両方で見る。AST はラッパーの奥
 // (`timeout 5 herdr ...`) や sh -c の文字列の中まで届き、正規表現は解析できない

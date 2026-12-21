@@ -11,7 +11,7 @@ check: (_run-all "check-static nix-eval")
 # Run all checks except nix-eval (CI entry point; nix-eval is covered by `nix flake check`)
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
-test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-peer-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test devcontainer-bind-sources-test nono-agent-test report-agent-session-test mods-test"
+test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test devcontainer-bind-sources-test nono-agent-test report-agent-session-test mods-test"
 test_group_two := "pstack-codex-seat-test reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
 test_recipes := test_group_one + " " + test_group_two
 
@@ -146,7 +146,6 @@ llm-config-test:
     bash tests/test-codex-launch.sh
     node --test tests/test-codex-statusline.ts
     bash tests/test-commit-staging.sh
-    bash tests/test-herdr-peer-result.sh
 
 # Validate TOML documents
 toml-check:
@@ -236,10 +235,6 @@ regex-dialect-check:
 # OS 標準と変わる。フックが動くのは devshell の外なので、OS 標準のデータで測る。
 regex-dialect-test:
     env -u PATH_LOCALE bash tests/check-regex-dialect.sh
-
-# Verify peer resolution and session bootstrap behavior
-herdr-peer-test:
-    bash tests/test-herdr-peer.sh
 
 # Verify notification clicks select their own pane and dismissals leave focus alone
 herdr-macos-notify-test:

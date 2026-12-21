@@ -116,7 +116,6 @@
     "extensions/statusline.ts".source = "${extensions}/statusline.ts";
     "extensions/fff".source = pkgs.pi-fff;
 
-    # herdr-peer は Claude と Codex の組を前提にするので共有しない。
     "skills/browser-research".source = ../../../config/claude/skills/browser-research;
     "skills/japanese-writing".source = ../../../config/claude/skills/japanese-writing;
   };

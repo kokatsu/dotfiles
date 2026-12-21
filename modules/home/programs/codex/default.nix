@@ -171,14 +171,13 @@ in {
 
       # built-in skills (.system) を残すため、共有するskillだけを個別にリンクする。
       ".config/codex/skills/browser-research".source = ../../../../config/codex/skills/browser-research;
-      ".config/codex/skills/herdr-peer".source = ../../../../config/codex/skills/herdr-peer;
       ".config/codex/skills/review-memory".source = ../../../../config/codex/skills/review-memory;
 
       ".config/codex/hooks.json" = {
         # Codex は中身や並びの変わったフックを承認されるまで実行しない。対話モードは起動時に
         # 承認を求めるが、codex exec には承認の手順が無い。
         onChange = ''
-          warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec（pstack・herdr-peer を含む）では agent-guard が実行されない可能性があります。"
+          warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec（pstack を含む）では agent-guard が実行されない可能性があります。"
         '';
         text = let
           # herdr.nix が配置する共有フック (Claude Code 側と同じ実装)。

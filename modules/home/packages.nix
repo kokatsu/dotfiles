@@ -294,7 +294,6 @@ in {
       dc-tabs
       feed-watch
       flake-outdated
-      herdr-peer
       memo
       pstack-codex-seat
       save-clipboard-image
