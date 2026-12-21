@@ -23,8 +23,14 @@
       '';
       dontConfigure = true;
       dontBuild = true;
+      # zeno-completion's local `options` shadows zsh/parameter's $options.
       postPatch = ''
-        sh ${./prepare-zeno} "$PWD"
+        substituteInPlace shells/zsh/widgets/zeno-completion \
+          --replace-fail 'expect_key options ' 'expect_key fzf_options ' \
+          --replace-fail 'options=$out[3]' 'fzf_options=$out[3]' \
+          --replace-fail 'options="' 'fzf_options="' \
+          --replace-fail '{options}' '{fzf_options}' \
+          --replace-fail '{(z)options}' '{(z)fzf_options}'
       '';
       installPhase = ''
         runHook preInstall
