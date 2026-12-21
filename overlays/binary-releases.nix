@@ -7,6 +7,16 @@ let
     "aarch64-linux" = "aarch64-unknown-linux-gnu";
     "x86_64-linux" = "x86_64-unknown-linux-gnu";
   };
+  dffyPlatformMap = {
+    "aarch64-darwin" = "darwin_arm64";
+    "aarch64-linux" = "linux_arm64";
+    "x86_64-linux" = "linux_amd64";
+  };
+  dffyUrl = asset: version: platform: "https://github.com/amalucelli/dffy/releases/download/v${version}/${asset}_${platform}.tar.gz";
+  dffyPluginAttrs = _final: prev: {
+    sourceRoot = ".";
+    nativeBuildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
+  };
 in {
   # nixpkgs の更新から独立して、セキュリティ修正を含む最新 patch release を使用する。
   # Renovate: datasource=github-releases depName=apple/pkl
@@ -134,12 +144,8 @@ in {
       "aarch64-linux" = "sha256-ymGTtmKGx26IKREE6uIpL7ooi4LF0Sb6vkRMdVpVkIQ=";
       "x86_64-linux" = "sha256-yNJnmQbfGBnDIP7hCesltejRW6WaI2lQfbvXvg7jVys=";
     };
-    platformMap = {
-      "aarch64-darwin" = "darwin_arm64";
-      "aarch64-linux" = "linux_arm64";
-      "x86_64-linux" = "linux_amd64";
-    };
-    url = platform: "https://github.com/amalucelli/dffy/releases/download/v${version}/dffy_${platform}.tar.gz";
+    platformMap = dffyPlatformMap;
+    url = dffyUrl pname version;
     format = "tar";
     extraAttrs = final: prev: {
       sourceRoot = ".";
@@ -176,17 +182,10 @@ in {
       "aarch64-linux" = "sha256-xAvCm4FLTW3AwOAJpqvJ9smIlKAHoHjQexk5eZ3tCzc=";
       "x86_64-linux" = "sha256-yhaFkG+tndbSIURIILd0yulgflmv05N+Duk+htPnvUo=";
     };
-    platformMap = {
-      "aarch64-darwin" = "darwin_arm64";
-      "aarch64-linux" = "linux_arm64";
-      "x86_64-linux" = "linux_amd64";
-    };
-    url = platform: "https://github.com/amalucelli/dffy/releases/download/v${version}/dffy-render-markdown_${platform}.tar.gz";
+    platformMap = dffyPlatformMap;
+    url = dffyUrl pname version;
     format = "tar";
-    extraAttrs = _final: prev: {
-      sourceRoot = ".";
-      nativeBuildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
-    };
+    extraAttrs = dffyPluginAttrs;
     meta = {
       description = "Markdown renderer plugin for dffy";
       homepage = "https://github.com/amalucelli/dffy";
@@ -203,17 +202,10 @@ in {
       "aarch64-linux" = "sha256-NCn+MNsVKeB9GpT6Ii9SWvMuQNYKSsjtH7u21sprPew=";
       "x86_64-linux" = "sha256-q8H1+K1zu8bARl/JGjYw0r6LyTKVh2tXK2X95NUotIE=";
     };
-    platformMap = {
-      "aarch64-darwin" = "darwin_arm64";
-      "aarch64-linux" = "linux_arm64";
-      "x86_64-linux" = "linux_amd64";
-    };
-    url = platform: "https://github.com/amalucelli/dffy/releases/download/v${version}/dffy-review-github_${platform}.tar.gz";
+    platformMap = dffyPlatformMap;
+    url = dffyUrl pname version;
     format = "tar";
-    extraAttrs = _final: prev: {
-      sourceRoot = ".";
-      nativeBuildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
-    };
+    extraAttrs = dffyPluginAttrs;
     meta = {
       description = "GitHub pull request review plugin for dffy";
       homepage = "https://github.com/amalucelli/dffy";
