@@ -1,7 +1,7 @@
 #!/bin/bash
 # 現在のペインで直前に実行したコマンドと出力をクリップボードへコピーする。
 # starship プロンプトの 1 行目 (directory モジュールの U+E0BA で始まる) を区切りに、
-# 最後から 2 つ目のプロンプトから最後のプロンプトの手前までを取り出す。
+# 最後から 2 つ目のプロンプトから最後のプロンプトの手前までを取り出す。空の Enter は飛ばす。
 # フォアグラウンドが psql のときは psql のプロンプトを区切りにし、
 # 貼り付けてそのまま実行できるよう出力を SQL コメントにする。
 # エージェントのペインにはシェルのプロンプトがないので、エージェント自身の /copy に任せる。
@@ -85,7 +85,13 @@ else
     my @lines = split /\n/;
     my @h = grep { $lines[$_] =~ /^\x{E0BA}/ } 0 .. $#lines;
     exit 3 if @h < 2;
-    my @block = @lines[ $h[-2] + 1 .. $h[-1] - 1 ];
+    # 空の Enter で出たプロンプトは飛ばし、その前のコマンドを取る
+    my @block;
+    for my $i (reverse 1 .. $#h) {
+      @block = @lines[ $h[ $i - 1 ] + 1 .. $h[$i] - 1 ];
+      last unless @block && $block[0] =~ /[\x{F00C}\x{F00D}]$/ && !grep { /\S/ } @block[ 1 .. $#block ];
+      exit 3 if $i == 1;
+    }
     exit 0 unless @block;
     $block[0] =~ s/^.*?[\x{F00C}\x{F00D}] ?/\$ /;
     my $blank = 0;

@@ -857,6 +857,16 @@ rex_case node pi idle
 run_rex_copy
 expect_rex_prompt 'rex: pi copy' /copy
 
+# starship の 1 行目は U+E0BA で始まり、2 行目の U+F00C の後ろにコマンドが続く。空の Enter は飛ばす
+rex_case zsh -zsh ''
+p=$'\xee\x82\xba ~' c=$'\xef\x80\x8c'
+REX_TEST_SCREEN="$p"$'\n'"$c echo hi"$'\nhi\n\n'"$p"$'\n'"$c"$'\n\n'"$p"$'\n'"$c" run_rex_copy
+expect_eq 'rex: copy skips empty Enter' $'```sh\n$ echo hi\nhi\n```' "$(<"$test_dir/clipboard")"
+
+: >"$test_dir/rex-notified"
+REX_TEST_SCREEN="$p"$'\n'"$c"$'\n\n'"$p"$'\n'"$c" run_rex_copy
+expect_eq 'rex: only empty Enter' '直前のコマンドが読み取れる範囲 (直近約 1000 行) にありません' "$(<"$test_dir/rex-notified")"
+
 # 起動元のペインと cwd へ送り、Claude Code には @ 付きの相対パスを書きかけのまま入れる
 cat >"$test_dir/bin/save-clipboard-image" <<'EOF'
 #!/usr/bin/env bash
