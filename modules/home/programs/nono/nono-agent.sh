@@ -12,6 +12,10 @@ usage() {
   echo "Usage: nono-agent [nono run options...] <claude|codex|pi> [args...]" >&2
   exit 2
 }
+die() {
+  echo "nono-agent: $1" >&2
+  exit 1
+}
 
 nono_args=()
 while (($# > 0)) && [[ $1 != claude && $1 != codex && $1 != pi ]]; do
@@ -31,37 +35,31 @@ for file in "$home"/.config/git/config.*; do
 done
 case $home/ in
 "${cwd%/}"/*)
-  echo "nono-agent: $cwd はホームディレクトリ全体を書き込み可能にするため起動しません" >&2
-  exit 1
+  die "$cwd はホームディレクトリ全体を書き込み可能にするため起動しません"
   ;;
 esac
 case $cwd/ in
 /tmp/* | /private/* | /run/* | /mnt/* | "$home"/.config/* | "$home"/.local/* | "$home"/.cache/*)
-  echo "nono-agent: $cwd からは起動できません" >&2
-  exit 1
+  die "$cwd からは起動できません"
   ;;
 esac
 
 # .git が無いと中で作った .git を外の git が読む。worktree の .git はファイルで、実体が外にある
 if [[ ! -d .git || -L .git ]]; then
-  echo "nono-agent: git リポジトリのルートで起動してください (worktree は不可)" >&2
-  exit 1
+  die "git リポジトリのルートで起動してください (worktree は不可)"
 fi
 
 if [[ -e .git/commondir && $(<.git/commondir) != ./ ]]; then
-  echo "nono-agent: .git/commondir があるため保護できません" >&2
-  exit 1
+  die ".git/commondir があるため保護できません"
 fi
 hooks=$(realpath -m -- "$(git rev-parse --git-path hooks)")
 # ルート自身を読み取り専用にすると作業できない
 if [[ $hooks == "$cwd" ]]; then
-  echo "nono-agent: core.hooksPath ($hooks) を保護できません" >&2
-  exit 1
+  die "core.hooksPath ($hooks) を保護できません"
 fi
 # macOS の Seatbelt 規則は固定で、リポジトリごとの core.hooksPath を守れない
 if [[ $(uname) == Darwin && $hooks == "$cwd"/* && $hooks != "$cwd/.git/hooks" ]]; then
-  echo "nono-agent: core.hooksPath ($hooks) を保護できません" >&2
-  exit 1
+  die "core.hooksPath ($hooks) を保護できません"
 fi
 
 data=$home/.local/share/nono-agent
@@ -239,8 +237,7 @@ for path in "${protected[@]}"; do
   for part in "${parts[@]}"; do
     partial=${partial:+$partial/}$part
     if [[ -L $partial ]]; then
-      echo "nono-agent: $partial が symlink のため保護できません" >&2
-      exit 1
+      die "$partial が symlink のため保護できません"
     fi
     if [[ $partial != "$path" && -z ${bound[$partial]:-} ]]; then
       bound[$partial]=1
