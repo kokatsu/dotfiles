@@ -158,7 +158,9 @@ open_url() {
 
 copy_to_clipboard() {
   if [[ $(uname -s) == Darwin ]]; then
-    pbcopy
+    # Rex のアクションから起動すると LANG がなく、pbcopy は UTF-8 の非 ASCII を含む入力で
+    # クリップボードを空にする
+    LC_CTYPE=UTF-8 pbcopy
   else
     xsel -ib
   fi
