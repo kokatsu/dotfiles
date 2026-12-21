@@ -43,11 +43,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797066809,
-        "narHash": "sha256-F5sqpnlpmyIEkEuo12E4MR7H4uNfD8Q8jO/PJjyULbk=",
+        "lastModified": 1797890583,
+        "narHash": "sha256-1ioXo1PYG5Pd/xxSpWIkzcxpJJSlH0A8IEs4+8LLWwQ=",
         "owner": "kokatsu",
         "repo": "cc-statusline",
-        "rev": "d21e24ab59084e6aec7c5173a538615c90b3a9ac",
+        "rev": "fb6e62697480f3a3a9fb7b72bcf6971080c17141",
         "type": "github"
       },
       "original": {
