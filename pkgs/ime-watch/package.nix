@@ -1,4 +1,4 @@
-# 隣の windows-watch.sh と C# のソース、status-dir の windows-profile.sh を読むので、
+# 隣の C# のソースと status-dir の windows-profile.sh を読むので、
 # リポジトリと同じ配置で store に置いて実行する
 {
   lib,

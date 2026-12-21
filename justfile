@@ -289,7 +289,7 @@ reliability-test:
     bash tests/test-status-open.sh
     bash tests/test-wsl-open.sh
     bash tests/test-flake-outdated.sh
-    bash tests/test-windows-watch-install.sh
+    bash tests/test-ime-watch-install.sh
     bash tests/test-status-watch.sh
     bash tests/test-daily.sh
     bash tests/test-sync-flake-inputs.sh

@@ -39,10 +39,10 @@ REAL_MV=$(command -v mv)
 REAL_SLEEP=$(command -v sleep)
 export REAL_MV REAL_SLEEP
 export IME_WATCH_DOTNET="$bin/dotnet"
-export WINDOWS_WATCH_CMD_EXE="$bin/cmd.exe"
-export WINDOWS_WATCH_REG_EXE="$bin/reg.exe"
-export WINDOWS_WATCH_TASKLIST_EXE="$bin/tasklist.exe"
-export WINDOWS_WATCH_WSLPATH="$bin/wslpath"
+export IME_WATCH_CMD_EXE="$bin/cmd.exe"
+export IME_WATCH_REG_EXE="$bin/reg.exe"
+export IME_WATCH_TASKLIST_EXE="$bin/tasklist.exe"
+export IME_WATCH_WSLPATH="$bin/wslpath"
 export PATH="$bin:$PATH"
 
 cat >"$bin/cmd.exe" <<'MOCK'
@@ -400,4 +400,4 @@ wait "$ime_pid" || result=1
 ime_pid=''
 cat "$test_root/ime.log"
 ((result == 0)) || exit 1
-echo "windows-watch install tests passed"
+echo "ime-watch install tests passed"
