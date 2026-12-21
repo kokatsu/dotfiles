@@ -2,7 +2,6 @@
   config,
   pkgs,
   lib,
-  inputs,
   dotfilesDir,
   isDevcontainer,
   ...
@@ -12,10 +11,6 @@
   # リポジトリの settings.json を宣言の元にし、Nix でしか決まらない値を足す
   settings = lib.recursiveUpdate (lib.importJSON ../../../config/claude/settings.json) {
     env.CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
-    extraKnownMarketplaces.cursor-plugins.source = {
-      source = "directory";
-      path = "${config.xdg.dataHome}/claude-marketplaces/cursor-plugins";
-    };
   };
 in {
   systemd.user.slices = lib.mkIf useSlice {
@@ -26,9 +21,6 @@ in {
   };
 
   xdg.dataFile = {
-    # directory 型のマーケットプレイスのプラグインはキャッシュではなくこのフォルダーから読まれるので、
-    # flake input の更新がそのまま Claude Code の pstack に届く。Codex も同じ input から入れる (codex/default.nix)
-    "claude-marketplaces/cursor-plugins".source = inputs.cursor-plugins;
     # mergeClaudeSettings、nono-agent、devcontainer が読む宣言
     "claude-settings/settings.json".text = builtins.toJSON settings;
   };

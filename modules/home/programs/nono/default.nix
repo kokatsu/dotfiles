@@ -118,7 +118,6 @@ in {
     "nono-agent/claude/skills".source = ../../../../config/claude/skills;
     "nono-agent/claude/themes".source = mkOutOfStoreSymlink "${config.xdg.configHome}/claude/themes";
     "nono-agent/codex/AGENTS.md".source = config.home.file.".config/codex/AGENTS.md".source;
-    "nono-agent/codex/pstack-adapter.md".source = config.home.file.".config/codex/pstack-adapter.md".source;
     "nono-agent/claude/session-plugin/.claude-plugin/plugin.json".text = builtins.toJSON {name = "nono-agent-session";};
     "nono-agent/claude/session-plugin/hooks/hooks.json".text = builtins.toJSON {
       hooks.SessionStart = [

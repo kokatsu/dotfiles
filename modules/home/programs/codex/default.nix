@@ -2,13 +2,11 @@
   pkgs,
   lib,
   config,
-  inputs,
   isDevcontainer,
   ...
 }: let
   palette = config.catppuccinLib.palettes.${config.catppuccin.flavor};
   mkConfig = (pkgs.formats.toml {}).generate "codex-config.toml";
-  pstackVersion = (lib.importJSON "${inputs.cursor-plugins}/pstack/plugin.json").version;
   settings = {
     approval_policy = "on-request";
     check_for_update_on_startup = false;
@@ -29,10 +27,6 @@
     };
     history = {
       max_bytes = 104857600;
-    };
-    marketplaces.cursor-plugins = {
-      source_type = "local";
-      source = "${inputs.cursor-plugins}";
     };
     mcp_servers = {
       dotfiles-statusline = {
@@ -64,7 +58,6 @@
     memories = {
       disable_on_external_context = true;
     };
-    plugins."pstack@cursor-plugins".enabled = true;
     sandbox_workspace_write = {
       network_access = false;
       writable_roots = ["${config.xdg.dataHome}/Trash"];
@@ -155,20 +148,8 @@ in {
           benefits from parallel execution. Give each agent a bounded task and integrate
           its results before reporting completion. Keep simple edits with one agent.
 
-          ## pstack
-
-          When a `pstack:` skill tells you to read the Claude Code adapter, read
-          `$CODEX_HOME/pstack-adapter.md` instead and follow its mappings.
-
         '';
       };
-      # plugin add はキャッシュを plugin.json の version の名前で作る
-      ".config/codex/pstack-adapter.md".text =
-        builtins.replaceStrings ["@pstackRoot@"] [
-          "${config.xdg.configHome}/codex/plugins/cache/cursor-plugins/pstack/${pstackVersion}/"
-        ]
-        (builtins.readFile ../../../../config/codex/pstack-adapter.md);
-
       # built-in skills (.system) を残すため、共有するskillだけを個別にリンクする。
       ".config/codex/skills/browser-research".source = ../../../../config/codex/skills/browser-research;
       ".config/codex/skills/review-memory".source = ../../../../config/codex/skills/review-memory;
@@ -177,7 +158,7 @@ in {
         # Codex は中身や並びの変わったフックを承認されるまで実行しない。対話モードは起動時に
         # 承認を求めるが、codex exec には承認の手順が無い。
         onChange = ''
-          warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec（pstack を含む）では agent-guard が実行されない可能性があります。"
+          warnEcho "Codex の hooks.json が変更されました。対話モードで Codex を起動し、フックを承認してください。承認が済むまで、codex exec では agent-guard が実行されない可能性があります。"
         '';
         text = let
           # herdr.nix が配置する共有フック (Claude Code 側と同じ実装)。
@@ -284,32 +265,6 @@ in {
           }
         }
         ${lib.concatLines (lib.mapAttrsToList (dir: base: ''mergeCodexConfig ${lib.escapeShellArgs [dir base]}'') codexConfigs)}
-        # config.toml の [plugins.*] は有効化の宣言だけで、Codex が読むのは
-        # plugin add が作る plugins/cache 側のコピー。
-        # 毎回は実行しない: 実行中の codex プロセスを herdr がエージェントと判定し、
-        # サイドバーに一瞬 Codex が出るため。plugin add は pstack/ を丸ごと作り直すので、
-        # スタンプは Codex が読むキャッシュの外に置く。
-        installPstack() {
-          local codex_dir=$1 codex=$2 source=$3 version=$4
-          local manifest="$codex_dir/plugins/cache/cursor-plugins/pstack/$version/plugin.json"
-          local stamp="$codex_dir/.hm-pstack-source"
-          # 版のディレクトリだけが消えた場合も入れ直せるよう、期待する版の plugin.json を比べる
-          if [ "$(cat "$stamp" 2>/dev/null)" = "$source" ] && cmp -s "$source/pstack/plugin.json" "$manifest"; then
-            return 0
-          fi
-          if [ -n "$DRY_RUN_CMD" ]; then
-            echo "Installing pstack into $codex_dir"
-            return 0
-          fi
-          # 失敗したらスタンプを書かず、次の switch で入れ直す
-          if ! env CODEX_HOME="$codex_dir" "$codex" plugin add pstack@cursor-plugins >/dev/null ||
-            ! cmp -s "$source/pstack/plugin.json" "$manifest"; then
-            warnEcho "Codex に pstack $version を導入できませんでした。次の switch で入れ直します。"
-            return 0
-          fi
-          echo "$source" >"$stamp"
-        }
-        installPstack ${lib.escapeShellArgs ["${config.xdg.configHome}/codex" (lib.getExe pkgs.codex) "${inputs.cursor-plugins}" pstackVersion]}
       '';
   };
 }

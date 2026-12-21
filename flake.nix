@@ -58,14 +58,6 @@
       flake = false;
     };
 
-    # Codex と Claude Code の pstack プラグイン。どちらもこの input をローカル marketplace として読む。
-    # 更新: nix flake update cursor-plugins
-    # https://github.com/cursor/plugins
-    cursor-plugins = {
-      url = "github:cursor/plugins";
-      flake = false;
-    };
-
     # yazi の ANSI エスケープシーケンスのプレビュー。dotfiles から切り出した別リポジトリ
     # 更新: nix flake update ansi-preview
     # https://github.com/kokatsu/ansi-preview.yazi
