@@ -151,7 +151,7 @@ export async function vendorHash(
       '--impure',
       '--expr',
       `
-      let pkgs = import (builtins.getFlake (toString ./.)).inputs.nixpkgs {
+      let pkgs = import (builtins.getFlake ("git+file://" + toString ./.)).inputs.nixpkgs {
         system = "x86_64-linux";
         overlays = [ (import ./${file}).${name} ];
       }; in pkgs.${name}`,

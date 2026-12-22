@@ -43,7 +43,7 @@ async function update(base: string): Promise<boolean> {
       '--impure',
       '--json',
       '--expr',
-      'let f = builtins.getFlake ("path:" + toString ./.); in { source = f.inputs.zeno-zsh.outPath; deno = (builtins.getAttr builtins.currentSystem f.inputs.nixpkgs.legacyPackages).deno.outPath; }',
+      'let f = builtins.getFlake ("git+file://" + toString ./.); in { source = f.inputs.zeno-zsh.outPath; deno = (builtins.getAttr builtins.currentSystem f.inputs.nixpkgs.legacyPackages).deno.outPath; }',
     ]),
   );
   const temporary = await mkdtemp(join(tmpdir(), 'deno-deps-update-'));
