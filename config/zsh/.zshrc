@@ -220,20 +220,6 @@ zsh-defer -a +1 +2 -c '_evalcache carapace _carapace zsh'
 [[ "$TERM_PROGRAM" == herdr ]] && alias fastfetch='fastfetch --logo-type kitty'
 
 # ------------------------------------------------------------------------------
-# Cursor (https://www.cursor.com)
-# ------------------------------------------------------------------------------
-
-# https://zenn.dev/rasuharu/articles/b2e5333b29fbcd
-export TERM_PROGRAM="${TERM_PROGRAM:-unknown}"
-export CURSOR_TERMINAL="${CURSOR_TERMINAL:-0}"
-
-# (CURSOR_TERMINAL は上で "0" に初期化するため、空判定ではなく値で比較する)
-if [[ "$TERM_PROGRAM" == "vscode" ]] || [[ "$CURSOR_TERMINAL" == 1 ]]; then
-  # Shell integrationを無効化（競合回避）
-  export VSCODE_SHELL_INTEGRATION=0
-fi
-
-# ------------------------------------------------------------------------------
 # ls
 # ------------------------------------------------------------------------------
 
