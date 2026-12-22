@@ -53,6 +53,6 @@ run 3 bash -c 'touch started; sleep 1.5; mountinfo rw,relatime; sleep 1.5; exit 
 [[ -e started ]]
 grep -Fxq ok alerts
 grep -Fxq /p alerts
-[[ $(grep -Fxn /p alerts | cut -d: -f1) -gt $(grep -Fxn ok alerts | head -1 | cut -d: -f1) ]]
+[[ $(grep -Fxn /p alerts | cut -d: -f1) -gt $(grep -Fxnm1 ok alerts | cut -d: -f1) ]]
 
 echo "nono-agent-watch: ok"
