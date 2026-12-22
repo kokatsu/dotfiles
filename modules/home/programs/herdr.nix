@@ -269,14 +269,6 @@ in {
               height = "80%";
             }
             {
-              key = "prefix+alt+c";
-              type = "popup";
-              command = "${sharedScriptsDir}/path-pick-fzf.sh";
-              description = "パス選択 (fzf)";
-              width = "90%";
-              height = "80%";
-            }
-            {
               key = "prefix+alt+y";
               type = "popup";
               command = ''cd "''${HERDR_ACTIVE_PANE_CWD:?HERDR_ACTIVE_PANE_CWD is not set}" && exec yazi'';

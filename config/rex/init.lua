@@ -76,8 +76,6 @@ end
 
 popup('lazygit', 'Lazygit', 'ctrl+space>l', { 'lazygit' })
 popup('yazi', 'Yazi', 'ctrl+space>alt+y', { 'yazi' })
--- pane.insert_path picks only one path
-popup('path_pick', 'パスを選んで挿入', 'ctrl+space>alt+c', { scripts .. 'path-pick-fzf.sh' })
 popup(
   'agent_path_pick',
   'エージェントのパスを選んでコピー / 開く',

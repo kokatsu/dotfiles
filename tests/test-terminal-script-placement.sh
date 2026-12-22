@@ -30,7 +30,7 @@ expect_placed() {
 if [[ $(uname) == Darwin ]]; then
   rex_targets=$(grep -oE "\\b(rex_scripts|scripts) \\.\\. '[^']+'" "$repo_root/config/rex/init.lua" |
     sed -E "s/^rex_scripts \\.\\. '(.*)'$/.config\\/rex\\/scripts\\/\\1/; s/^scripts \\.\\. '(.*)'$/.config\\/terminal\\/scripts\\/\\1/" | sort -u)
-  [[ $(wc -l <<<"$rex_targets") -eq 9 ]]
+  [[ $(wc -l <<<"$rex_targets") -eq 8 ]]
   while IFS= read -r target; do
     expect_placed 'Rex' "$target"
   done <<<"$rex_targets"
@@ -71,7 +71,7 @@ while IFS= read -r target; do
 done <<<"$placed"
 
 # Herdr から移したスクリプトを古い場所で呼ぶ参照が残っていない
-moved='(lib|copy-claude-response|copy-last-output|paste-clipboard-image|path-pick-fzf|pick-agent-path|prompt-pick|send-agent-command|status-open|open-in-nvim|path-send-yazi|quick-select)\.sh'
+moved='(lib|copy-claude-response|copy-last-output|paste-clipboard-image|pick-agent-path|prompt-pick|send-agent-command|status-open|open-in-nvim|path-send-yazi|quick-select)\.sh'
 if git -C "$repo_root" grep -nE "herdr/scripts/$moved" -- ':!.kokatsu'; then
   echo 'A moved script is still referenced at .config/herdr/scripts' >&2
   exit 1

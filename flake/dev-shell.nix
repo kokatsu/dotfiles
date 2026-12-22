@@ -50,7 +50,6 @@
           jq # Feed state regression tests
           perl # nono-agent-watch のテスト
           fzf # Feed watch regression tests
-          fd # Path picker regression tests
           yq-go # Feed XML / OPML regression tests
           shellcheck # シェルスクリプト linter
           shfmt # シェルスクリプト formatter

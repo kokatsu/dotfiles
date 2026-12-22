@@ -887,12 +887,6 @@ if (cd / && PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test
 [[ $(rex_sent) == '[]' && -f "$test_dir/repo/.images/clip 1.png" ]]
 [[ $(<"$test_dir/rex-notified") == 'エージェントが確認待ちです' ]]
 
-touch "$test_dir/repo/a b.txt"
-rex_case codex codex idle
-(cd / && FZF_PICK='a b' PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
-  bash "$scripts/path-pick-fzf.sh")
-expect_last_call 'rex: path pick' "$test_dir/rex-calls.jsonl" '["send","-s","b1","-b","b1","--","a b.txt "]'
-
 printf '#!/usr/bin/env bash\nexit 1\n' >"$test_dir/bin/save-clipboard-image"
 rex_case claude claude idle
 if PATH="$test_dir/bin:$PATH" REX_ORIGIN_BLOCK=b1 REX_ORIGIN_CWD="$test_dir/repo" \
