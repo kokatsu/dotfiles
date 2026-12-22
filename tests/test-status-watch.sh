@@ -26,6 +26,7 @@ export STATUS_WATCH_GITHUB_URL="file://$test_dir/github.response"
 # 同じ秒に書かれると last_updated の不変を確かめられないので、呼び出し側が時刻を決める
 cat >"$test_dir/bin/date" <<'MOCK'
 #!/usr/bin/env bash
+[[ $* == +%s ]] || exit 1
 echo "$TEST_NOW"
 MOCK
 chmod +x "$test_dir/bin/date"
@@ -202,5 +203,21 @@ printf '{"indicator":"none","last_updated":6000,"components":[],"incidents":[]}\
 expect_views 'old cache format' 6000 'overlay1 green green' '["正常です: OpenAI GitHub","確認できません: Claude"]'
 check 7000 || fail 'old cache format: check failed'
 expect_views 'old cache format replaced' 7000 'green green green' '["3 サービスすべて正常です"]'
+
+# 障害、正常、期限切れの障害が 1 件ずつ混ざるときは、有効な障害だけを開く
+respond status '{"status":{"indicator":"major"}}'
+respond openai '{"status":{"indicator":"none"}}'
+respond github '{"status":{"indicator":"major"}}'
+check 8000 || fail 'mixed: check failed'
+respond github '{'
+if check 8901; then fail 'mixed: check should fail'; fi
+expect_views mixed 8901 'peach green overlay1' '["Statuspage を開きました: Claude","確認できません: GitHub"]' "$claude"
+
+# 欠損と読み取り失敗は確認不能とし、異常なしと断定しない
+respond_all none
+check 9000 || fail 'missing and broken cache: check failed'
+rm "$cache/openai.json"
+printf '{' >"$cache/github.json"
+expect_views 'missing and broken cache' 9000 'green overlay1 overlay1' '["正常です: Claude","確認できません: OpenAI GitHub"]'
 
 finish status-watch

@@ -276,7 +276,6 @@ reliability-test:
     bash tests/test-feed-status.sh
     bash tests/test-feed-watch.sh
     bash tests/test-status-dir.sh
-    bash tests/test-status-open.sh
     bash tests/test-wsl-open.sh
     bash tests/test-flake-outdated.sh
     bash tests/test-ime-watch-install.sh
