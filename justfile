@@ -203,7 +203,6 @@ pi-guard-test:
 # Verify update-hashes.ts rewrites overlay hashes and detects updates against fixtures
 hash-patterns-test:
     node --test tests/test-hash-updates.ts
-    bash tests/test-detect-hash-updates.sh
 
 # Verify the banned-commands hook (agent-guard) verdicts and its fail-closed behavior
 banned-commands-test:

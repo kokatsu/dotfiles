@@ -52,6 +52,32 @@ async function rejects(fn: () => unknown, message: string): Promise<void> {
   throw new Error(`expected failure containing ${message}`);
 }
 
+async function commitAll(directory: string, message: string): Promise<void> {
+  await checked(run, 'git', ['add', '.'], directory);
+  await checked(
+    run,
+    'git',
+    [
+      '-c',
+      'user.name=test',
+      '-c',
+      'user.email=test@example.test',
+      'commit',
+      '-qm',
+      message,
+    ],
+    directory,
+  );
+}
+
+function setVersion(source: string, name: string, value: string): string {
+  const body = section(source, name);
+  return source.replace(
+    body,
+    body.replace(/version = "[^"]+"/, `version = "${value}"`),
+  );
+}
+
 const sample = `{
   demo = mkBinaryRelease rec {
     version = "1.0";
@@ -306,36 +332,14 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
   try {
     process.chdir(directory);
     await checked(run, 'git', ['init', '-q']);
-    await checked(run, 'git', ['add', '.']);
-    await checked(run, 'git', [
-      '-c',
-      'user.name=test',
-      '-c',
-      'user.email=test@example.test',
-      'commit',
-      '-qm',
-      'base',
-    ]);
+    await commitAll(directory, 'base');
     const base = await checked(run, 'git', ['rev-parse', 'HEAD']);
     const npmFile = 'overlays/npm-packages.nix';
     const npmSource = await readFile(npmFile, 'utf8');
     const originalSection = section(npmSource, 'pi-fff');
-    await writeFile(
-      npmFile,
-      npmSource.replace(
-        originalSection,
-        originalSection.replace(/version = "[^"]+"/, 'version = "9.9.9"'),
-      ),
-    );
+    await writeFile(npmFile, setVersion(npmSource, 'pi-fff', '9.9.9'));
     const binarySource = await readFile(binaryFile, 'utf8');
-    const originalBinary = section(binarySource, 'pkl');
-    await writeFile(
-      binaryFile,
-      binarySource.replace(
-        originalBinary,
-        originalBinary.replace(/version = "[^"]+"/, 'version = "9.9.9"'),
-      ),
-    );
+    await writeFile(binaryFile, setVersion(binarySource, 'pkl', '9.9.9'));
     const calls: { command: string; args: string[]; cwd?: string }[] = [];
     const mock: Run = async (command, args, cwd) => {
       calls.push({ command, args, cwd });
@@ -529,4 +533,112 @@ test('update stages npm locks and binary hashes, preserves unrelated files, and 
   } finally {
     process.chdir(root);
   }
+});
+
+test('detect prints changed packages as key=value lines and fails closed', async () => {
+  const directory = `${temporary}/detect`;
+  const npmFile = 'overlays/npm-packages.nix';
+  const sourceFile = 'overlays/source-builds.nix';
+  const goSum = 'pkgs/agent-hooks/go.sum';
+  await mkdir(`${directory}/overlays`, { recursive: true });
+  await mkdir(`${directory}/pkgs/agent-hooks`, { recursive: true });
+  for (const file of [npmFile, sourceFile, binaryFile, goSum, 'flake.nix']) {
+    await copyFile(file, `${directory}/${file}`);
+  }
+  await checked(run, 'git', ['init', '-q'], directory);
+  await commitAll(directory, 'base');
+
+  const detect = (base = 'HEAD') =>
+    run(
+      'node',
+      [`${root}/scripts/update-hashes.ts`, 'detect', base],
+      directory,
+    );
+  const expectOutput = async (lines: string[]) =>
+    equal(await detect(), {
+      code: 0,
+      stdout: `${lines.join('\n')}\n`,
+      stderr: '',
+    });
+  const expectFailure = async (message: string, base?: string) => {
+    const result = await detect(base);
+    equal([result.code, result.stdout], [1, '']);
+    ok(result.stderr.includes(message), result.stderr);
+  };
+  const edit = async (
+    file: string,
+    change: (source: string) => string,
+    check: () => Promise<void>,
+  ) => {
+    const source = await readFile(file, 'utf8');
+    const changed = change(source);
+    ok(changed !== source, `${file} was not changed`);
+    await writeFile(`${directory}/${file}`, changed);
+    await check();
+    await writeFile(`${directory}/${file}`, source);
+  };
+
+  await expectOutput(['packages=']);
+  await expectFailure('no-such-base', 'no-such-base');
+  for (const [file, name, key] of [
+    [npmFile, 'pi-fff', 'pi_fff'],
+    [binaryFile, 'codex', 'codex'],
+  ]) {
+    await edit(
+      file,
+      (source) => setVersion(source, name, '9.9.9'),
+      () =>
+        expectOutput([
+          `has_${key}=true`,
+          `version_${key}=9.9.9`,
+          `packages=${name} 9.9.9`,
+        ]),
+    );
+    await edit(
+      file,
+      (source) => `${source}\n# touched: pi-fff codex claude-code\n`,
+      () => expectOutput(['packages=']),
+    );
+  }
+  await edit(
+    'flake.nix',
+    (source) => `${source}\n# touched\n`,
+    () => expectOutput(['has_flake_nix=true', 'packages=']),
+  );
+  await edit(
+    goSum,
+    (source) => `${source}example.com/dep v1.0.0 h1:x=\n`,
+    () => expectOutput(['has_agent_hooks=true', 'packages=agent-hooks']),
+  );
+  await edit(
+    npmFile,
+    (source) => setVersion(source, 'pi-fff', '9.9.9; rm -rf /'),
+    () => expectFailure('pi-fff: invalid version'),
+  );
+  await edit(
+    npmFile,
+    (source) => {
+      const body = section(source, 'pi-fff');
+      return source.replace(body, body.replace(/^ +version = .*\n/m, ''));
+    },
+    () => expectFailure('pi-fff version: expected one match, got 0'),
+  );
+  await edit(
+    npmFile,
+    (source) => `${source}${section(source, 'pi-fff')}\n`,
+    () => expectFailure('pi-fff section: expected one match, got 2'),
+  );
+
+  await rm(`${directory}/${sourceFile}`);
+  await commitAll(directory, 'base without source packages');
+  await copyFile(sourceFile, `${directory}/${sourceFile}`);
+  const added = version(
+    await readFile(sourceFile, 'utf8'),
+    'cssmodules-language-server',
+  );
+  await expectOutput([
+    'has_cssmodules_language_server=true',
+    `version_cssmodules_language_server=${added}`,
+    `packages=cssmodules-language-server ${added}`,
+  ]);
 });
