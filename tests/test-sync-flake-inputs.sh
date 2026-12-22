@@ -4,53 +4,56 @@ set -eEuo pipefail
 # shellcheck source=tests/test-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/test-lib.sh"
 trap 'report_failure "$LINENO"' ERR
-repo_root=$(git rev-parse --show-toplevel)
+sync=$(git rev-parse --show-toplevel)/scripts/sync-flake-inputs.sh
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
-mkdir -p "$test_dir/bin"
+mkdir "$test_dir/bin"
 
 git init -q -b main "$test_dir/work"
 cd "$test_dir/work"
 git config user.name fixture
 git config user.email fixture@example.com
-write_flake() {
-  cat >flake.nix <<EOF
-  hermes-agent = {
-    url = "github:NousResearch/hermes-agent/$1";
-  };
-  herdr = {
-    url = "github:herdrdev/herdr/$2";
-  };
-  nixpkgs.url = "short-form";
-EOF
+# nixpkgs のようにノード名が input 名と違うもの、follows (配列)、タグのない input を含める
+write_lock() {
+  jq -n --arg hermes "$1" --arg herdr "$2" --arg rev "$3" '{root: "root", nodes: {
+    root: {inputs: {"hermes-agent": "hermes-agent", herdr: "herdr", nixpkgs: "nixpkgs_2", alias: ["herdr", "nixpkgs"], plain: "plain"}},
+    "hermes-agent": {original: {repo: "hermes-agent", ref: $hermes}},
+    herdr: {original: {repo: "herdr", ref: $herdr}},
+    nixpkgs: {original: {repo: "nixpkgs", ref: "other"}},
+    nixpkgs_2: {original: {repo: "nixpkgs", ref: "unstable"}, locked: {rev: $rev}},
+    plain: {original: {repo: "plain"}}
+  }}'
 }
-write_flake v1.0.0 v0.1.0
-git add flake.nix
+write_lock v1.0.0 v0.1.0 old >flake.lock
+git add flake.lock
 git commit -qm base
-git branch pr
-write_flake v1.0.0 v0.2.0
-git commit -qam 'main updates herdr'
-git switch -q pr
-write_flake v2.0.0 v0.1.0
-git commit -qam 'PR updates hermes-agent'
-base=$(git merge-base main HEAD)
 
 cat >"$test_dir/bin/nix" <<'MOCK'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >>"$SYNC_TEST_DIR/nix-calls"
+[[ $* == 'flake lock' && -f $NEW_LOCK ]] || exit 23
+cp "$NEW_LOCK" flake.lock
 MOCK
-printf '#!/usr/bin/env bash\nexit 23\n' >"$test_dir/bin/node"
-chmod +x "$test_dir/bin/"*
-export PATH="$test_dir/bin:$PATH" SYNC_TEST_DIR="$test_dir"
-if bash "$repo_root/scripts/sync-flake-inputs.sh" "$base" "$test_dir/out-fail" 2>/dev/null; then
-  echo "sync must fail when the flake parser fails" >&2
-  exit 1
-fi
-[[ ! -e "$test_dir/nix-calls" ]]
-rm "$test_dir/bin/node"
+chmod +x "$test_dir/bin/nix"
+export PATH="$test_dir/bin:$PATH" NEW_LOCK="$test_dir/new.lock"
 
-# 変わった input だけを nix flake update に渡し、名前とタグを出力する
-bash "$repo_root/scripts/sync-flake-inputs.sh" "$base" "$test_dir/out-ok"
-grep -Fxq 'extra_packages=hermes-agent v2.0.0' "$test_dir/out-ok"
-grep -Fxq 'flake update hermes-agent' "$test_dir/nix-calls"
+if bash "$sync" HEAD "$test_dir/out" 2>/dev/null; then unexpected_success "$LINENO"; fi
+[[ ! -e $test_dir/out ]]
+
+expect_extra() {
+  : >"$test_dir/out"
+  bash "$sync" HEAD "$test_dir/out"
+  expect_eq "$1" "extra_packages=$2" "$(<"$test_dir/out")"
+}
+# rev だけの更新は名前に出さない
+write_lock v1.0.0 v0.1.0 new >"$NEW_LOCK"
+expect_extra 'no changed input' ''
+write_lock v2.0.0 v0.1.0 old >"$NEW_LOCK"
+expect_extra 'one changed input' 'hermes-agent v2.0.0'
+# 先行ステップが lock を更新済みでも、base と比べて拾う
+expect_extra 'lock already updated' 'hermes-agent v2.0.0'
+write_lock v2.0.0 v0.2.0 old >"$NEW_LOCK"
+expect_extra 'two changed inputs' 'hermes-agent v2.0.0, herdr v0.2.0'
+
+if bash "$sync" no-such-base "$test_dir/out-bad-base" 2>/dev/null; then unexpected_success "$LINENO"; fi
+[[ ! -e $test_dir/out-bad-base ]]
 printf 'sync-flake-inputs tests passed\n'
