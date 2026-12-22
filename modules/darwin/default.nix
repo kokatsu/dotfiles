@@ -90,9 +90,19 @@
         TrackpadRightClick = true;
       };
 
-      # App Switcher (Command+Tab) を無効化
-      # Raycast Switch Windows を代わりに使用
       CustomUserPreferences = {
+        # Rex の init.lua にはウィンドウ透過の設定が無い。非公開キーで、Rex は起動時に読む
+        "com.superlogical.rex" = {
+          "rex.developer-mode-enabled" = true;
+          "Workspace.experiments.isAdvancedAppearanceEnabled" = true;
+          "Workspace.usesAdvancedCustomization" = true;
+          "Workspace.usesInactiveWindowStyles" = false;
+          "Workspace.windowTransparencyPercent" = 30;
+          "Workspace.windowBlurPercent" = 0;
+        };
+
+        # App Switcher (Command+Tab) を無効化
+        # Raycast Switch Windows を代わりに使用
         "com.apple.symbolichotkeys" = {
           AppleSymbolicHotKeys = {
             # 60 = Ctrl+Space (前の入力ソースを選択)
