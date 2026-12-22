@@ -78,7 +78,7 @@ expect 'codex in a daemon started with options' '' "$codex_payload" \
   bash -c 'exec -a codex bash -O extglob app-server "$1"' _ "$hook"
 expect 'codex without ps' '' "$codex_payload" env PATH="$test_dir/no-ps:$PATH" bash "$hook" session codex
 expect 'outside Herdr' '' "$claude_payload" env -u HERDR_ENV bash "$hook" session claude
-rm -- "$test_dir/hooks/herdr-agent-state-claude.sh"
+rm -f -- "$test_dir/hooks/herdr-agent-state-claude.sh"
 expect 'official hook missing' '' "$claude_payload" bash "$hook" session claude
 
 echo "report-agent-session: all checks passed"
