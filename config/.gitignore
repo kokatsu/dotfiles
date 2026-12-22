@@ -1,50 +1,38 @@
-*
-!.gitignore
+/*
+!/.gitignore
 
 # bulletty (https://github.com/crocidb/bulletty)
-!bulletty/
-!bulletty/**
+!/bulletty/
 
 # Claude Code (https://github.com/anthropics/claude-code)
-!claude/
-!claude/**
+!/claude/
 
 # Codex (https://github.com/openai/codex)
-!codex/
-!codex/**
+!/codex/
 
 # herdr (https://github.com/herdrdev/herdr)
-!herdr/
-!herdr/**
+!/herdr/
 
 # Neovim (https://github.com/neovim/neovim)
-!nvim/
-!nvim/**
+!/nvim/
 
 # Pi (https://github.com/earendil-works/pi)
-!pi/
-!pi/**
+!/pi/
 
 # Rex (https://www.superlogical.com/rex)
-!rex/
-!rex/**
+!/rex/
 
 # Herdr と Rex が共有するスクリプト
-!terminal/
-!terminal/**
+!/terminal/
 
 # WezTerm (https://github.com/wezterm/wezterm)
-!wezterm/
-!wezterm/**
+!/wezterm/
 
 # Yazi (https://github.com/sxyazi/yazi)
-!yazi/
-!yazi/**
+!/yazi/
 
 # zeno.zsh (https://github.com/yuki-yano/zeno.zsh)
-!zeno/
-!zeno/**
+!/zeno/
 
 # Zsh (https://www.zsh.org/)
-!zsh/
-!zsh/**
+!/zsh/

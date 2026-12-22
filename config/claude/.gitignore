@@ -1,19 +1,15 @@
-*
+/*
 
-!hooks/
-!hooks/**
+!/hooks/
 
-!mods/
-!mods/**
+!/mods/
 
-!rules/
-!rules/**
+!/rules/
 
-!skills/
-!skills/**
+!/skills/
 
-!.gitignore
-!.CLAUDE.md
-!file-suggestion.sh
-!statusline.sh
-!settings.json
+!/.gitignore
+!/.CLAUDE.md
+!/file-suggestion.sh
+!/statusline.sh
+!/settings.json
