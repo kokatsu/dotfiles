@@ -12,7 +12,7 @@ repo_root=$(git rev-parse --show-toplevel)
 # shellcheck disable=SC2016 # ${flake.outPath} は Nix の式
 placed=$(nix eval --impure --raw --expr '
   let
-    flake = builtins.getFlake (toString '"$repo_root"');
+    flake = builtins.getFlake "git+file://'"$repo_root"'";
     home = flake.legacyPackages.${builtins.currentSystem}.homes.ci.extendModules {
       modules = [{disabledModules = ["${flake.outPath}/modules/home/programs/herdr.nix"];}];
     };
