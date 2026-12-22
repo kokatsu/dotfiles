@@ -25,6 +25,7 @@ package.loaded.wezterm = {
     return fn
   end,
   action = {
+    CompleteSelection = function() end,
     InputSelector = function(value)
       return { selector = value }
     end,

@@ -221,30 +221,17 @@ wezterm.on('open-uri', function(window, pane, uri)
 end)
 
 config.mouse_bindings = {
-  -- シングルクリック: Claude Code実行中はコピーしない（誤コピー防止）
   {
     event = { Up = { streak = 1, button = 'Left' } },
     mods = 'NONE',
-    action = wezterm.action_callback(function(window, pane)
-      if pane:get_user_vars().IS_CLAUDE == '1' then
-        return
-      end
-      window:perform_action(wezterm.action.CompleteSelection('ClipboardAndPrimarySelection'), pane)
-    end),
+    action = wezterm.action.CompleteSelection('ClipboardAndPrimarySelection'),
   },
-  -- ダブルクリック: Claude Code実行中はコピー、通常時はリンクを開く
   {
     event = { Up = { streak = 2, button = 'Left' } },
     mods = 'NONE',
-    action = wezterm.action_callback(function(window, pane)
-      if pane:get_user_vars().IS_CLAUDE == '1' then
-        window:perform_action(wezterm.action.CompleteSelection('ClipboardAndPrimarySelection'), pane)
-      else
-        window:perform_action(wezterm.action.OpenLinkAtMouseCursor, pane)
-      end
-    end),
+    action = wezterm.action.OpenLinkAtMouseCursor,
   },
-  -- Shift+ダブルクリック: アプリ側のマウスキャプチャをバイパスしてリンクを開く（Claude Code 内で使用）
+  -- Shift+ダブルクリック: アプリ側のマウスキャプチャをバイパスしてリンクを開く
   {
     event = { Up = { streak = 2, button = 'Left' } },
     mods = 'SHIFT',

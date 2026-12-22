@@ -1,26 +1,4 @@
 # ------------------------------------------------------------------------------
-# Claude Code (https://github.com/anthropics/claude-code)
-# ------------------------------------------------------------------------------
-
-function _wezterm_set_user_var() {
-  printf "\033]1337;SetUserVar=%s=%s\007" "$1" "$(printf '%s' "$2" | base64)"
-}
-
-# IS_CLAUDE user varでWezTermのマウス動作を切り替え
-# (herdr 配下ではマウスは herdr が処理するため実質 no-op、生シェルでは従来通り)
-function claude() {
-  if [[ $# -gt 0 ]]; then
-    command claude "$@"
-  else
-    local rc=0
-    _wezterm_set_user_var IS_CLAUDE 1
-    command claude || rc=$?
-    _wezterm_set_user_var IS_CLAUDE 0
-    return $rc
-  fi
-}
-
-# ------------------------------------------------------------------------------
 # herdr (https://herdr.dev)
 # ------------------------------------------------------------------------------
 
