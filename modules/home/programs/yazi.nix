@@ -155,14 +155,6 @@ in {
             desc = "List Git-changed files";
           }
           {
-            on = [
-              "g"
-              "j"
-            ];
-            run = "shell 'bash \"$HOME/.config/yazi/git-changes.sh\"' --block";
-            desc = "Jump to a Git-changed file (fzf)";
-          }
-          {
             on = "+";
             run = "plugin zoom 1";
             desc = "Zoom in hovered file";
@@ -233,5 +225,4 @@ in {
     };
     flavors = lib.genAttrs ["catppuccin-latte" darkFlavor] (name: "${inputs.yazi-flavors}/${name}.yazi");
   };
-  xdg.configFile."yazi/git-changes.sh".source = ../../../config/yazi/git-changes.sh;
 }
