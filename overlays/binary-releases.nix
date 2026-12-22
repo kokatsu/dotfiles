@@ -50,14 +50,14 @@ in {
   # Renovate: datasource=custom.claude-code depName=claude-code
   claude-code = mkBinaryRelease rec {
     pname = "claude-code";
-    version = "2.1.354";
+    version = "2.1.355";
     # hash は Google の manifest.json (publisher 公開 checksum) から取得するため
     # artifact 自体の prefetch を省き、scripts/update-hashes.ts が変換する。
     hashSource = "manifest";
     hashes = {
-      "aarch64-darwin" = "sha256-JJIwxSP8IChPCeX5RFEXacxGYqDleZs32+VFvY2Idhg=";
-      "aarch64-linux" = "sha256-VRk8OexR3RxGKbaXF3YfHOT/L6HxGfjZ2Z5aI8J1Ru8=";
-      "x86_64-linux" = "sha256-kN5PMn45t1DZWS9cUlSzmPQ7XbxvqpHcaItwBpZu1+U=";
+      "aarch64-darwin" = "sha256-YkL8TIg9YV+kmtBR7+ZLWHm8jVgCUs9eheu2hg7mSFM=";
+      "aarch64-linux" = "sha256-kSLngr4a/iR3/GhtOO+CFnCpLVqa4beiSDW/kktNmUc=";
+      "x86_64-linux" = "sha256-dMVTjd29usxwH1WtqbSfWyh5CSlnj87+fi4MAzHkjrI=";
     };
     platformMap = {
       "aarch64-darwin" = "darwin-arm64";
