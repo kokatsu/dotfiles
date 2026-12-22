@@ -45,10 +45,10 @@ requires step 2.
 
 ### 2. Fall back to a browser session
 
-Use a session owned by this task; do not close an unrelated existing session. Consult `agent-browser --help` for session selection when isolation is needed. Open the page:
+Use a session owned by this task; do not close an unrelated existing session. Pick a session name and append `--session "<name>"` to every command from here on, including those in `reference.md`; without it, commands act on the `default` session, which another agent may be using. Open the page:
 
 ```bash
-agent-browser open "<URL>" && agent-browser wait --load networkidle --timeout 15000
+agent-browser open "<URL>" --session "<name>" && agent-browser wait --load networkidle --timeout 15000 --session "<name>"
 ```
 
 If `open` fails, verify the URL and retry once when useful. If it still fails, report the inaccessible source and continue with other relevant sources when they can answer the question.
@@ -60,10 +60,10 @@ If `wait` times out: proceed anyway — the page may still be usable.
 | Purpose | Command | When to use |
 |---------|---------|-------------|
 | Read the rendered page as markdown | `agent-browser read` | No URL argument: reads the active tab's rendered DOM, including client-side updates and auth state |
-| Read article/docs text | `agent-browser eval "document.body.innerText"` | Plain text of the rendered page. Includes navigation chrome and loses structure |
+| Fall back to plain text | `agent-browser eval "document.body.innerText"` | When `read` returns nothing useful. Includes navigation chrome and loses structure |
 | Understand page structure | `agent-browser snapshot -c` | Need to see layout, navigation, or element refs for interaction |
 | Find interactive elements | `agent-browser snapshot -i -c` | Need to follow links, dismiss banners, or expand sections |
-| List links with URLs | `agent-browser snapshot -i -c -u` | Need link destinations (href) without an extra `get attribute` round-trip |
+| List links with URLs | `agent-browser snapshot -i -c -u` | Need link destinations (href) without an extra `get attr` round-trip |
 
 Use `snapshot` only when you need structure or element refs.
 
@@ -81,7 +81,7 @@ Then proceed with the chosen extraction method.
 Only needed when step 2 opened a session:
 
 ```bash
-agent-browser close
+agent-browser close --session "<name>"
 ```
 
 ## Deeper investigation
@@ -98,7 +98,7 @@ Most research finishes with the steps above. Read [reference.md](reference.md) w
 ## Rules
 
 - **Prefer `read` for text retrieval**. Open a browser directly when interaction or JavaScript rendering is already known to be necessary.
-- **Always close a session you opened.** Every `open` must have a matching `close`.
+- **Always close a session you opened**, once, when the research is done. `close` ends the whole session with all its tabs; use `tab close` to drop a single tab.
 - **Read-only by default.** Never submit forms or enter data. Clicking is allowed only for passive navigation: dismissing cookie/consent banners, following links, expanding collapsed sections, or switching tabs. Do not click buttons that trigger writes, purchases, or state changes.
 - **No guessing.** Base claims about page content on evidence obtained through `agent-browser`.
 - **Authentication pages.** Do not attempt to authenticate as part of research. Report the inaccessible source and use relevant public sources if sufficient; ask for accessible source material when the answer depends on the protected page.
