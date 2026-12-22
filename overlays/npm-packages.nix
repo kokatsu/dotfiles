@@ -10,7 +10,7 @@ in {
       inherit version;
 
       src = ./npm-locks/pi-fff;
-      npmDepsHash = "sha256-u6WosVdpjk81GoN65e+3a7bSZUeeVyHRv0MPHwIN0io=";
+      npmDepsHash = "sha256-ImA7ihwuitZUfQ2fFkv9IrN4PwyCSOCRWtpHFAmNxiU=";
       # Pi の SDK は拡張ローダーが提供する。
       npmFlags = npmInstallFlags.pi-fff;
       dontNpmBuild = true;
