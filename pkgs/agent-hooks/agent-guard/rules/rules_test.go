@@ -1,16 +1,32 @@
 package rules
 
-// 変換器と banned-commands.json の方言を直接検証する。
-//
-// check-regex-dialect.sh は文字クラスの包含と corpus の判定を見るが、corpus は
-// 両方言で判定が一致する入力だけなので、包含の向きが変わらない範囲の変換ミスを
-// 通してしまう。特に [:alnum:] は corpus のどの行にも現れない。ここでは変換
-// 結果そのものと、JSON の方言を見る。
-
 import (
 	"regexp"
+	"slices"
 	"testing"
 )
+
+// 集合が狭まると禁止コマンドを取りこぼすので、期待値は定数から作らず書き下す。
+func TestSpaceClasses(t *testing.T) {
+	space := []rune{
+		'\t', '\n', '\v', '\f', '\r', ' ', 0xa0, 0x1680,
+		0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a,
+		0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+	}
+	jqSpace := slices.Sorted(slices.Values(append([]rune{0x85}, space...)))
+	for class, want := range map[string][]rune{SpaceClass: space, JQSpaceClass: jqSpace} {
+		re := regexp.MustCompile(`^[` + class + `]$`)
+		var got []rune
+		for cp := rune(1); cp <= 0xffff; cp++ {
+			if (cp < 0xd800 || cp > 0xdfff) && re.MatchString(string(cp)) {
+				got = append(got, cp)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("[%s] matches %U, want %U", class, got, want)
+		}
+	}
+}
 
 func TestConvert(t *testing.T) {
 	cases := map[string]string{
@@ -57,24 +73,15 @@ func TestRulesUseOnlyKnownClasses(t *testing.T) {
 	}
 }
 
-// Go 固有の構文が混ざると、正本が POSIX ERE でなくなる。bash の ERE は \s も
-// \d も lookaround も解釈しないので、混ざった時点で両方言で読める状態が失われる。
-func TestRulesCarryNoNonPOSIXSyntax(t *testing.T) {
+// Go の \s は ASCII の空白にしか一致せず、SpaceClass より狭い。
+func TestRulesAvoidASCIISpace(t *testing.T) {
 	ruleSet, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	forbidden := map[string]*regexp.Regexp{
-		`a \s / \d / \w style shorthand`: regexp.MustCompile(`\\[sSdDwWbB]`),
-		"a lookaround or flag group":     regexp.MustCompile(`\(\?`),
-		"a Unicode property escape":      regexp.MustCompile(`\\[pP]`),
-		`a \x{...} escape`:               regexp.MustCompile(`\\x`),
-	}
 	for _, rule := range ruleSet {
-		for what, re := range forbidden {
-			if re.MatchString(rule.Pattern) {
-				t.Errorf("%s in: %s", what, rule.Pattern)
-			}
+		if regexp.MustCompile(`\\[sS]`).MatchString(rule.Pattern) {
+			t.Errorf(`use [[:space:]] or [^[:space:]] instead of \s or \S in: %s`, rule.Pattern)
 		}
 	}
 }

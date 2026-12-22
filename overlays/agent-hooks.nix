@@ -13,9 +13,6 @@
       # scripts/update-hashes.ts が go.sum の差分を検出して更新する。
       vendorHash = "sha256-BZXynYR5NLbcwL4feb7oW+gdq6a/LV71gRxHUc4aKmw=";
 
-      # check-regex-dialect.sh が go run する補助ツールはプロファイルに入れない
-      excludedPackages = ["cmd/regex-dialect"];
-
       # agent-guard のテストは Codex のケースを pkl eval で読む
       nativeCheckInputs = [final.pkl];
 

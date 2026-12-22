@@ -170,6 +170,7 @@
 {"command":"echo done","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"echo gh api r","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"echo hello && (","banned":"parse-failure","codex":"parse-failure","pi":"parse-failure"}
+{"command":"echo hello world","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"echo ok\ngh api repos/o/r","banned":"pass","codex":"GH_API_METHOD","pi":"GH_API_METHOD"}
 {"command":"echo r | xargs gh api","banned":"pass","codex":"GH_API_METHOD","pi":"GH_API_METHOD"}
 {"command":"echo rm","banned":"pass","codex":"pass","pi":"pass"}
@@ -390,6 +391,7 @@
 {"command":"git commit -m \"ban git fetch --depth in hooks\"","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git commit -m \"docs: describe user.email handling\"","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git commit -m \"docs: explain --no-verify\"","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git commit -m \"fetch and pull\"","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git commit -m \"mention; git fetch --depth 1 is forbidden\"","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git commit -m \"rm old files\"","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git commit -m \"support --author flag\"","banned":"pass","codex":"pass","pi":"pass"}

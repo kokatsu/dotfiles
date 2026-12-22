@@ -12,7 +12,7 @@ check: (_run-all "check-static nix-eval")
 check-static: (_run-all "fmt-check lint typos " + test_recipes)
 
 test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test devcontainer-bind-sources-test nono-agent-test report-agent-session-test mods-test"
-test_group_two := "reliability-test hash-patterns-test renovate-patterns-test regex-dialect-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
+test_group_two := "reliability-test hash-patterns-test renovate-patterns-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
 test_recipes := test_group_one + " " + test_group_two
 
 # Run every test recipe
@@ -225,16 +225,6 @@ nix-injection-hint-test:
 # Verify edits are refused only when the path resolves into /nix/store
 managed-paths-test:
     bash tests/test-check-managed-paths.sh
-
-# Measure the POSIX ERE / Go regexp gap in banned-commands.json for this OS and locale
-regex-dialect-check:
-    bash tests/check-regex-dialect.sh
-
-# Verify the dialect gap against the OS locale data (変換器そのものは banned-commands-test の go test が見る)
-# nix の stdenv-darwin は PATH_LOCALE を nixpkgs のロケールデータへ向け、文字クラスが
-# OS 標準と変わる。フックが動くのは devshell の外なので、OS 標準のデータで測る。
-regex-dialect-test:
-    env -u PATH_LOCALE bash tests/check-regex-dialect.sh
 
 # Verify notification clicks select their own pane and dismissals leave focus alone
 herdr-macos-notify-test:

@@ -652,5 +652,7 @@
   { "want": "block", "command": "git commit -nS -m x" },
   { "want": "block", "command": "git commit -anuno -m x" },
   { "want": "allow", "command": "git commit --dry-run -uno" },
-  { "want": "allow", "command": "git commit -Sjohn -m \"fix: update settings\"" }
+  { "want": "allow", "command": "git commit -Sjohn -m \"fix: update settings\"" },
+  { "want": "allow", "command": "git commit -m \"fetch and pull\"" },
+  { "want": "allow", "command": "echo hello world" }
 ]
