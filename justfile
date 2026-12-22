@@ -240,7 +240,7 @@ dc-agent-test:
 
 [doc('Verify dc-tabs survives hostile or late requests from the container and closes tabs it failed to start')]
 dc-tabs-test:
-    bash tests/test-dc-tabs.sh
+    nix shell --inputs-from . nixpkgs#coreutils --command bash tests/test-dc-tabs.sh
 
 # Verify a fresh checkout gets every file the devcontainer binds
 devcontainer-bind-sources-test:
