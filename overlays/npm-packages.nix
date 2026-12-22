@@ -3,7 +3,7 @@ let
 in {
   # Renovate: datasource=npm depName=@ff-labs/pi-fff
   pi-fff = _final: prev: let
-    version = "0.12.0";
+    version = "0.12.1";
   in {
     pi-fff = prev.buildNpmPackage {
       pname = "pi-fff";
