@@ -95,19 +95,6 @@ popup('edit_scrollback', '画面と履歴を Neovim で開く', 'ctrl+space>e', 
   '-c',
   'f=$(mktemp) && trap \'rm -f -- "$f"\' EXIT && rex capture -b "$REX_ORIGIN_BLOCK" --unwrap --trim >"$f" && nvim + "$f"',
 })
-popup(
-  'quick_select',
-  '画面の URL やパスを選んでコピー',
-  'ctrl+shift+q',
-  { rex_scripts .. 'quick-select.sh' }
-)
--- Karabiner turns Ctrl+Shift+R into F18 in terminals: the Japanese input method takes Ctrl+Shift+R for reconversion
-popup(
-  'quick_select_resume',
-  '画面の再開コマンドを選んでコピー',
-  'f18',
-  { rex_scripts .. 'quick-select.sh', '--resume' }
-)
 popup('prompt_pick', '定型プロンプトを選んで送信', 'ctrl+space>m', { scripts .. 'prompt-pick.sh' })
 popup(
   'copy_claude_response',
@@ -116,8 +103,12 @@ popup(
   { scripts .. 'copy-claude-response.sh' }
 )
 
--- For scripts that need no terminal of their own.
 -- rex.exec in a config action gets only the system PATH, without rex or the Nix profile, so go through a login shell
+local function login_command(ctx, cwd, argv)
+  return origin_command(ctx, cwd, { '/bin/zsh', '-l', '-c', '"$@"', 'zsh', unpack(argv) })
+end
+
+-- For scripts that need no terminal of their own
 local function script(name, title, key, argv)
   rex.action({
     name = name,
@@ -125,8 +116,7 @@ local function script(name, title, key, argv)
     category = 'Script',
     run = function(ctx)
       local cwd = focused_cwd(ctx)
-      local command = origin_command(ctx, cwd, { '/bin/zsh', '-l', '-c', '"$@"', 'zsh', unpack(argv) })
-      local _, err = rex.exec.start(command, { cwd = cwd, detach = true })
+      local _, err = rex.exec.start(login_command(ctx, cwd, argv), { cwd = cwd, detach = true })
       if err ~= nil then
         error(err, 0)
       end
@@ -156,6 +146,73 @@ script(
   { scripts .. 'paste-clipboard-image.sh' }
 )
 script('status_open', '異常のあるサービスの Statuspage を開く', 'alt+i', { scripts .. 'status-open.sh' })
+
+local function exec(argv, opts)
+  local r, err = rex.exec(argv, opts)
+  if r == nil then
+    error(err, 0)
+  end
+  if not r.ok then
+    error(r.stderr ~= '' and r.stderr or (argv[1] .. ' が失敗しました'), 0)
+  end
+  return r.stdout
+end
+
+-- rex.ui.pick rejects longer lists, and prompts over 524288 bytes as JSON; the difference is left for the other fields
+local max_pick_items = 2000
+local max_pick_bytes = 520000
+
+-- Rex sends a string item as both id and title, and JSON escapes take up to 6 bytes per character
+local function pick_item_bytes(item)
+  local _, escaped = item:gsub('[%c"\\<>&]', '')
+  return 2 * (#item + 5 * escaped) + 21
+end
+
+local function quick_select(name, title, key, argv)
+  rex.action({
+    name = name,
+    title = title,
+    category = 'Quick Select',
+    run = function(ctx)
+      local items, bytes = {}, 0
+      -- Newest first, so the limits drop the oldest; one too long to fit does not hide those after it
+      for line in exec(login_command(ctx, nil, argv), { timeout = 10 }):gmatch('[^\n]+') do
+        local size = pick_item_bytes(line)
+        if #items < max_pick_items and bytes + size <= max_pick_bytes then
+          table.insert(items, line)
+          bytes = bytes + size
+        end
+      end
+      if #items == 0 then
+        error('コピーできる候補がありません', 0)
+      end
+      local choice, why, detail = rex.ui.pick({ title = title, placeholder = '候補を絞り込む', items = items })
+      if choice == nil then
+        if why ~= 'cancelled' and why ~= 'timeout' then
+          error('候補を表示できません: ' .. (detail or why), 0)
+        end
+        return
+      end
+      -- Without a UTF-8 locale pbcopy empties the clipboard when given non-ASCII text
+      exec({ '/usr/bin/pbcopy' }, { stdin = choice, env = { LC_CTYPE = 'UTF-8' }, timeout = 5 })
+    end,
+  })
+  rex.bind(key, name)
+end
+
+quick_select(
+  'quick_select',
+  '画面の URL やパスを選んでコピー',
+  'ctrl+shift+q',
+  { rex_scripts .. 'quick-select.sh' }
+)
+-- Karabiner turns Ctrl+Shift+R into F18 in terminals: the Japanese input method takes Ctrl+Shift+R for reconversion
+quick_select(
+  'quick_select_resume',
+  '画面の再開コマンドを選んでコピー',
+  'f18',
+  { rex_scripts .. 'quick-select.sh', '--resume' }
+)
 
 local function call(method, params)
   local r, err = rex.call(method, params)

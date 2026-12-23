@@ -1,7 +1,7 @@
 #!/bin/bash
 # Rex の Ctrl+Shift+Q / Ctrl+Shift+R: WezTerm の QuickSelect の代わりに、起動元の画面から
-# URL、パス、ハッシュなど (--resume なら Claude Code / Codex の再開コマンド) を選んでコピーする。
-# Rex には画面上の文字列にラベルを付ける機能がないので、画面を取り出して fzf で選ぶ
+# URL、パス、ハッシュなど (--resume なら Claude Code / Codex の再開コマンド) を抜き出して 1 行ずつ出力する。
+# Rex には画面上の文字列にラベルを付ける機能がないので、rex/init.lua がこの出力を rex.ui.pick で選ばせる
 
 set -euo pipefail
 
@@ -23,17 +23,10 @@ else
 fi
 
 if ! screen=$(pane_read "$active_pane_id"); then
-  notify "ペインの読み取りに失敗しました"
+  echo "ペインの読み取りに失敗しました" >&2
   exit 1
 fi
 
 # 新しい (画面の下にある) ものほど上に、重複は新しい方だけを残す。
 # 文末の句読点は候補に含めないが、/tmp/dir/.. の末尾はパスの一部なので残す
-candidates=$(PATTERN=$pattern perl -CSD -ne 'while (/$ENV{PATTERN}/g) { my $c = $&; $c =~ s/[.,;:!?]+$// unless $c =~ m{/\.\.?$}; push @m, $c } END { my %seen; print "$_\n" for grep { !$seen{$_}++ } reverse @m }' <<<"$screen")
-if [[ -z $candidates ]]; then
-  notify "コピーできる候補がありません"
-  exit 0
-fi
-
-choice=$(fzf --no-sort --layout=reverse --prompt='copy> ' <<<"$candidates") || exit 0
-printf '%s' "$choice" | copy_to_clipboard
+PATTERN=$pattern perl -CSD -ne 'while (/$ENV{PATTERN}/g) { my $c = $&; $c =~ s/[.,;:!?]+$// unless $c =~ m{/\.\.?$}; push @m, $c } END { my %seen; print "$_\n" for grep { !$seen{$_}++ } reverse @m }' <<<"$screen"
