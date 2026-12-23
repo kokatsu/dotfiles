@@ -111,11 +111,10 @@
   };
 
   # nono-agent は会話やログイン情報を分けるため、専用の CODEX_HOME を使う。
-  # 隔離の中から書けるディレクトリで、外から plugin add を実行しないため plugin は外す
   codexConfigs =
     {"${config.xdg.configHome}/codex" = mkConfig settings;}
     // lib.optionalAttrs (!isDevcontainer) {
-      "${config.xdg.dataHome}/nono-agent/codex" = mkConfig (removeAttrs settings ["marketplaces" "plugins"]);
+      "${config.xdg.dataHome}/nono-agent/codex" = mkConfig settings;
     };
 in {
   home = {
