@@ -21,6 +21,14 @@ return {
     image = {},
     ---@class snacks.notifier.Config
     notifier = {},
+    styles = {
+      notification = {
+        -- Normal の背景が透明だと snacks が wo.winblend を 0 に上書きするため、その後に呼ばれる on_win で設定する
+        on_win = function(win)
+          vim.wo[win.win].winblend = 80
+        end,
+      },
+    },
     ---@class snacks.quickfile.Config
     quickfile = {},
     ---@class snacks.words.Config
