@@ -55,9 +55,9 @@ in {
     # artifact 自体の prefetch を省き、scripts/update-hashes.ts が変換する。
     hashSource = "manifest";
     hashes = {
-      "aarch64-darwin" = "sha256-bjU2/0PpKnQRfHzYP6vcvEjpyr3JXux0Lrc8Ix4mL30=";
-      "aarch64-linux" = "sha256-Lvve4ju434VCid0xw6UsuJgDj8B2FC1zflFFCLVoQrI=";
-      "x86_64-linux" = "sha256-VWgwdRxwE2FcxqHv/f/G+otvfoUaxhhCbFjMMZ//aLw=";
+      "aarch64-darwin" = "sha256-xI9nvOelbz7hOSLLA8wOXq9c7WC9I7SzZ9nHfm3J0JE=";
+      "aarch64-linux" = "sha256-JMZnOnFpQBF0pXvaiI447Sf6DYgjtiFNuckNkHsoV1Q=";
+      "x86_64-linux" = "sha256-E6CnOx/6xd0CfWrpFxX+LSP1xk1qSN33C3AS+ezl3GI=";
     };
     platformMap = {
       "aarch64-darwin" = "darwin-arm64";
