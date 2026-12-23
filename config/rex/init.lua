@@ -25,6 +25,7 @@ rex.bind('ctrl+space>v', 'pane.split.right')
 rex.bind('ctrl+space>-', 'pane.split.down')
 rex.bind('ctrl+space>z', 'pane.zoom')
 rex.bind('ctrl+space>shift+n', 'session.new')
+rex.bind('ctrl+space>shift+r', 'session.rename')
 rex.bind('ctrl+space>w', 'session.switch')
 rex.bind('ctrl+space>s', 'client.settings')
 -- Sessions live on the Rex server, so closing the window leaves their processes running like Herdr's detach
