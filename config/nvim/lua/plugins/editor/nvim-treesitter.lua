@@ -3,7 +3,7 @@
 return {
   name = 'nvim-treesitter',
   dir = vim.fn.stdpath('data') .. '/nix-plugins/nvim-treesitter',
-  event = { 'BufReadPre', 'BufNewFile' },
+  lazy = false,
   config = function()
     require('nvim-treesitter').setup({ install_dir = vim.fn.stdpath('data') .. '/nix-plugins/nvim-treesitter' })
 
