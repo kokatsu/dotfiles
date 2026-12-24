@@ -16,7 +16,7 @@ const REASON =
 
 export function isUntranslated(text: string): boolean {
   const prose = text
-    .replace(/(```|~~~)[\s\S]*?\1/g, '')
+    .replace(/(([`~])\2{2,})[^`\n]*\n[\s\S]*?^[ \t>]*\1\2*[ \t]*$/gm, '')
     .replace(/`[^`\n]*`/g, '')
     .replace(/https?:\/\/\S+/g, '');
   if ((prose.match(/[A-Za-z]/g)?.length ?? 0) < MIN_LATIN) return false;

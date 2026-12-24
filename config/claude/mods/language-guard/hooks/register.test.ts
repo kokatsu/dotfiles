@@ -45,6 +45,24 @@ test('ignores code, inline code and URLs', () => {
   expect(isUntranslated(answer)).toBe(false);
   expect(isUntranslated(['```', ENGLISH, '```'].join('\n'))).toBe(false);
   expect(isUntranslated(['~~~sh', ENGLISH, '~~~'].join('\n'))).toBe(false);
+  expect(isUntranslated(['```', ENGLISH, '````'].join('\n'))).toBe(false);
+  expect(isUntranslated(['~~~', ENGLISH, '~~~~'].join('\n'))).toBe(false);
+});
+
+test('ignores a code block that holds other code blocks', () => {
+  const answer = [
+    '次のレシピをそのまま貼り付けてください。',
+    '````md',
+    '```text',
+    'Mix the flour and the water.',
+    'Rest it for an hour.',
+    '```',
+    '```text',
+    'Bake it in a hot oven.',
+    '```',
+    '````',
+  ].join('\n');
+  expect(isUntranslated(answer)).toBe(false);
 });
 
 test('blocks English prose with Japanese terms mixed in', () => {
