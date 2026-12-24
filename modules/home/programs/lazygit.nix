@@ -118,7 +118,7 @@ in {
         {
           key = "V";
           context = "localBranches";
-          command = "gh pr view --web {{.SelectedLocalBranch.Name}}";
+          command = "gh pr view --web {{.SelectedLocalBranch.Name | quote}}";
           description = "View PR in browser";
         }
         {
@@ -137,21 +137,21 @@ in {
             {
               key = "o";
               context = "localBranches";
-              command = "gh pr checkout {{.SelectedLocalBranch.Name}}";
+              command = "gh pr checkout {{.SelectedLocalBranch.Name | quote}}";
               description = "Checkout GitHub PR";
               loadingText = "Checking out PR...";
             }
             {
               key = "P";
               context = "localBranches";
-              command = "git push origin {{.SelectedLocalBranch.Name}}";
+              command = "git push origin refs/heads/{{.SelectedLocalBranch.Name | quote}}";
               description = "Push";
               loadingText = "Pushing...";
             }
             {
               key = "p";
               context = "localBranches";
-              command = "git push --force-with-lease origin {{.SelectedLocalBranch.Name}}";
+              command = "git push --force-with-lease origin refs/heads/{{.SelectedLocalBranch.Name | quote}}";
               description = "Force push with lease";
               loadingText = "Force pushing...";
             }
