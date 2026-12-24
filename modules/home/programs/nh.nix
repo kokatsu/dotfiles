@@ -7,6 +7,8 @@
 in {
   programs.nh = {
     enable = true;
+    # WSL の仮想ディスクの空きは、Windows 側のドライブの実際の空きを反映しない。
+    # 空き容量を見て動く Determinate Nix の自動 GC だけに頼らず、週次の GC も実行する。
     clean = {
       enable = true;
       dates = "weekly";
