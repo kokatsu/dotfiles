@@ -7,6 +7,28 @@ let
   guardedOverride = name: expected: package: override:
     guardVersion name expected package (package.overrideAttrs override);
 in {
+  # HTML 変換は本体に組み込まれている。別途同梱される libhtml2md_bulletty.so は
+  # rustc と LLVM を実行時依存に含めるため、実行ファイルだけを配布する。
+  bulletty-bin = _final: prev: let
+    inherit (prev) bulletty;
+  in {
+    bulletty-bin = guardVersion "bulletty" "0.3.0" bulletty (
+      prev.runCommandLocal "bulletty-bin-${bulletty.version}" {
+        inherit (bulletty) meta version;
+        disallowedReferences = [bulletty];
+      } ''
+        install -Dm755 ${prev.lib.getExe bulletty} "$out/bin/bulletty"
+      ''
+    );
+  };
+
+  # vulnix は派生名を NVD の製品名と照合するため、別名のパッケージは黙って検出から漏れる。
+  vulnix-product-names = _final: prev: {
+    vulnix = prev.vulnix.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [./patches/vulnix-product-names.patch];
+    });
+  };
+
   # Use forked git-graph with:
   # - models read from ~/.config/git-graph on macOS too
   # - ANSI color wrapping fix (via forked gleisbau)

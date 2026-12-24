@@ -6,7 +6,7 @@
   isWSL,
   ...
 }: let
-  inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+  inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
   inherit (inputs.latuicon.packages.${system}) latuicon;
   clipboardCommand =
     if isDarwin
@@ -41,22 +41,16 @@ in {
       fontconfig # フォント管理 (fc-list等)
       # https://github.com/ip7z/7zip
       _7zz # 7-Zip アーカイバ
-      # https://github.com/rclone/rclone
-      rclone # クラウドストレージ同期
       # https://www.postgresql.org
       # psql 用。nixpkgs にクライアント単体の attr がないため postgresql を入れる。
       # $PSQLRC は default.nix が .config/pg/.psqlrc を指す
       postgresql # PostgreSQL クライアント (psql) + サーバーバイナリ
       # https://github.com/vercel-labs/agent-browser
       agent-browser # ブラウザ自動化エージェント
-      # https://github.com/crocidb/bulletty
-      bulletty # TUI RSS/Atom フィードリーダー
       # https://github.com/carapace-sh/carapace-bin
       carapace # マルチシェル補完エンジン (carapace-bin)
       # https://github.com/hpjansson/chafa
       chafa # 画像→テキスト
-      # https://github.com/cloudflare/cloudflared
-      cloudflared # Cloudflare Tunnel クライアント
       # https://github.com/curl/curl
       curl # データ転送ツール
       # https://github.com/eradman/entr
@@ -75,30 +69,20 @@ in {
       fd # ファイル検索 (find alternative)
       # https://github.com/b4b4r07/gomi
       gomi # ゴミ箱CLI (rm alternative)
-      # https://gitlab.com/graphviz/graphviz
-      graphviz # グラフ可視化
-      # https://github.com/modem-dev/hunk
-      hunk # エージェント生成の差分向けターミナル diff ビューア
       # https://github.com/sharkdp/hyperfine
       hyperfine # コマンドラインベンチマークツール
       # https://github.com/casey/just
       just # コマンドランナー
       # https://github.com/jqlang/jq
       jq # JSON プロセッサ
-      # https://github.com/johnkerl/miller
-      miller # CSV/TSV/JSON 処理
       # https://github.com/mikefarah/yq
       yq-go # YAML/JSON/XML プロセッサ (yq コマンド)
       # https://github.com/nurse/nkf
       nkf # 文字コード変換
-      # https://github.com/nmap/nmap
-      nmap # ネットワークスキャナ
       # https://github.com/noborus/ov
       ov # ページャー
       # https://github.com/ast-grep/ast-grep
       ast-grep # AST ベース構造的コード検索・書き換え (grep/sed alternative, sg)
-      # http://www.dest-unreach.org/socat/
-      socat # 多機能ソケットリレー
       # https://github.com/homeport/termshot
       termshot # ターミナルスクリーンショット (PNG)
       # https://gitlab.com/OldManProgrammer/unix-tree
@@ -114,28 +98,19 @@ in {
       # メディア/画像処理
       #####################################
       # https://github.com/FFmpeg/FFmpeg
-      ffmpeg # メディア処理ツールキット
-      # https://exiftool.org/
-      exiftool # 画像/動画メタデータ編集
+      ffmpeg-headless # メディア処理ツールキット
       # https://github.com/ImageMagick/ImageMagick
       imagemagick # 画像処理ツールキット
-      # https://github.com/tesseract-ocr/tesseract
-      # 既定は全言語 (100 超) の traineddata を同梱し 1GB を超えるため、使用言語のみに絞る
-      (tesseract.override {enableLanguages = ["eng" "jpn" "jpn_vert" "osd"];}) # OCR
 
       #--- ドキュメント ---#
       # https://ghostscript.com/
       ghostscript # PostScript/PDF インタプリタ
-      # https://github.com/jgm/pandoc
-      pandoc # ドキュメント変換ツール
       # https://poppler.freedesktop.org/
       poppler-utils # PDF操作ツール (pdftotext, pdfimages等)
       # https://github.com/itsjunetime/tdf
       tdf # ターミナル PDF ビューア
 
       #--- その他言語/ツール ---#
-      # https://github.com/luarocks/luarocks
-      luarocks # Luaパッケージマネージャ
       # https://github.com/ziglang/zig
       zig # Zig プログラミング言語
 
@@ -256,8 +231,6 @@ in {
       kakehashi # Tree-sitter Language Server (overlay)
 
       #--- Rust 製パッケージ ---#
-      # https://github.com/paulirish/git-open
-      git-open # リポジトリをブラウザで開く
       # https://github.com/mlange-42/git-graph
       git-graph # Git コミットグラフ可視化 (fork: kokatsu/git-graph)
 
@@ -303,6 +276,10 @@ in {
     ++ lib.optionals isWSL [
       disk-watch
       ime-watch
+    ]
+    ++ lib.optionals isLinux [
+      # https://github.com/crocidb/bulletty
+      bulletty-bin # TUI RSS/Atom フィードリーダー
     ]
     ++ lib.optionals (!isDarwin) [
       # https://github.com/containers/bubblewrap

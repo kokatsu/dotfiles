@@ -87,7 +87,10 @@ in {
       ".config/bulletty/feeds-forum.opml".source = ../../config/bulletty/feeds-forum.opml;
       # feeds*.opml だけを feed-watch が読む。bulletty へ import したいが
       # 未読カウントには出したくないフィードはこちらへ置く
-      ".config/bulletty/bulletty-only.opml".source = ../../config/bulletty/bulletty-only.opml;
+      ".config/bulletty/bulletty-only.opml" = {
+        enable = pkgs.stdenv.hostPlatform.isLinux;
+        source = ../../config/bulletty/bulletty-only.opml;
+      };
     }
     # Docker CLI plugins (macOSではOrbStackが管理)
     // lib.optionalAttrs (!isDarwin) {

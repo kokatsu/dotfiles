@@ -11,6 +11,7 @@ in {
         customOverlays.pkl
         customOverlays.hk
         customOverlays.claude-code
+        customOverlays.vulnix-product-names
       ];
     };
   };
