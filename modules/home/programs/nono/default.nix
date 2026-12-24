@@ -20,6 +20,7 @@
     "config/claude"
     "config/herdr/plugins"
     "config/nvim"
+    "config/rex"
     "config/wezterm"
     "config/zsh/config.d"
     "config/zsh/functions.d"
