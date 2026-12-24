@@ -37,7 +37,6 @@ EOF
 cat >"$test_dir/bin/bwrap" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$TEST_DIR/args"
-[[ $(<.git/commondir) == ./ ]] || exit 90
 eval "${DURING:-}"
 exit "${BWRAP_STATUS:-0}"
 EOF
@@ -84,11 +83,11 @@ run 2 unknown
 # 保護、終了コード、後始末
 echo 'amends "./hk.pkl"' >hk.local.pkl
 BWRAP_STATUS=7 run 7 claude
-for path in .git/hooks .git/config .git/commondir .git/modules .claude .codex .pi hk.local.pkl; do
+for path in .git .claude .codex .pi hk.local.pkl; do
   read_only "$path"
 done
 lacks_arg "$PWD/live/dir"
-[[ ! -e .git/commondir && ! -e .claude && ! -e .codex && ! -e .pi ]]
+[[ ! -e .claude && ! -e .codex && ! -e .pi ]]
 
 # 空でない .claude は消さない
 mkdir .claude && echo '{}' >.claude/settings.json
@@ -101,7 +100,8 @@ mkdir .claude
 run 0 claude
 [[ -d .claude && ! -e .codex && ! -e .pi ]]
 
-# 最初のセッションを先に閉じても、最後のセッションが作成記録を引き継ぐ
+# 最初のセッションを先に閉じても、最後のセッションが作成記録を引き継ぐ。
+# 間に外側の git config が .git/config を置き換えても、セッションの数え方は変わらない
 wait_for_file() {
   for ((attempt = 0; attempt < 200; attempt++)); do
     [[ ! -f $1 ]] || return 0
@@ -114,6 +114,7 @@ DURING='touch "$TEST_DIR/first-ready"; wait_for_file "$TEST_DIR/first-exit"' \
   bash -euo pipefail "$test_dir/nono-agent.sh" claude &
 first=$!
 wait_for_file "$test_dir/first-ready"
+git config nono.test 1
 DURING='touch "$TEST_DIR/second-ready"; wait_for_file "$TEST_DIR/second-exit"' \
   bash -euo pipefail "$test_dir/nono-agent.sh" pi &
 second=$!
@@ -125,16 +126,10 @@ touch "$test_dir/second-exit"
 wait "$second"
 [[ -d .claude && ! -e .codex && ! -e .pi ]]
 
-# git の参照先を別に持つリポジトリの commondir には触れない
+# git の参照先を別に持つリポジトリは守れない
 echo ../shared >.git/commondir
 run 1 claude
-[[ $(<.git/commondir) == ../shared ]]
 rm .git/commondir
-
-# 異常終了で残った自分の commondir は引き継いで消す
-echo ./ >.git/commondir
-run 0 claude
-[[ ! -e .git/commondir ]]
 
 # core.hooksPath の先は未作成でも守る。macOS では守れないので拒否する
 git config core.hooksPath .husky/_

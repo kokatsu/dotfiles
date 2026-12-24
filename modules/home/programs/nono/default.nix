@@ -66,10 +66,7 @@
       workdir.access = "readwrite";
       # Linux では nono-agent.sh が bwrap で同じものを保護する
       unsafe_macos_seatbelt_rules = lib.optionals isDarwin ([
-          ''(deny file-write* (regex #"/\.git$"))''
-          ''(deny file-write* (regex #"/\.git/(hooks(/|$)|(config|config\.worktree|commondir)$)"))''
-          ''(deny file-write* (regex #"/\.git/modules(/|$)"))''
-          ''(deny file-write* (regex #"/\.(claude|codex|pi)(/|$)"))''
+          ''(deny file-write* (regex #"/\.(git|claude|codex|pi)(/|$)"))''
           ''(deny file-write* (regex #"/hk(\.local)?\.pkl$"))''
         ]
         ++ map (path: ''(deny file-write* (subpath "${dotfilesDir}/${path}"))'') livePaths

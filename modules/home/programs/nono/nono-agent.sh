@@ -49,7 +49,7 @@ if [[ ! -d .git || -L .git ]]; then
   die "git リポジトリのルートで起動してください (worktree は不可)"
 fi
 
-if [[ -e .git/commondir && $(<.git/commondir) != ./ ]]; then
+if [[ -e .git/commondir ]]; then
   die ".git/commondir があるため保護できません"
 fi
 hooks=$(realpath -m -- "$(git rev-parse --git-path hooks)")
@@ -58,7 +58,7 @@ if [[ $hooks == "$cwd" ]]; then
   die "core.hooksPath ($hooks) を保護できません"
 fi
 # macOS の Seatbelt 規則は固定で、リポジトリごとの core.hooksPath を守れない
-if [[ $(uname) == Darwin && $hooks == "$cwd"/* && $hooks != "$cwd/.git/hooks" ]]; then
+if [[ $(uname) == Darwin && $hooks == "$cwd"/* && $hooks != "$cwd"/.git/* ]]; then
   die "core.hooksPath ($hooks) を保護できません"
 fi
 
@@ -138,16 +138,13 @@ cleanup() {
     fi
     # マスクは外側で実体を消すと外れるため、最後のセッションだけが消す
     flock -x 10
-    if flock -xn 9; then
-      rm -f .git/commondir
-      if [[ -f $created ]]; then
-        while IFS= read -r path; do
-          case $path in
-          .claude | .codex | .pi) rmdir -- "$path" 2>/dev/null || true ;;
-          esac
-        done <"$created"
-        rm -f -- "$created"
-      fi
+    if flock -xn 9 && [[ -f $created ]]; then
+      while IFS= read -r path; do
+        case $path in
+        .claude | .codex | .pi) rmdir -- "$path" 2>/dev/null || true ;;
+        esac
+      done <"$created"
+      rm -f -- "$created"
     fi
     flock -u 10
   fi
@@ -192,17 +189,16 @@ if [[ -d $home/.config/herdr ]]; then
 fi
 
 # 後で隔離の外の git や Claude Code / Codex / Pi が実行するものを書き換えさせない。
-# commondir があると git は config と hooks を別の場所から読むため、無害な値で先に作って固定する。
-# "." だと libgit2 (Nix) がリポジトリを認識できない。
+# .git は index や refs も含めて丸ごと守るので、add や commit は隔離の外で行う。
 # 親を rename して差し替えられないよう、途中のディレクトリもマウントポイントにする
 workspace_id=$(printf '%s' "$cwd" | sha256sum)
 workspace_state="$data/workspaces/${workspace_id%% *}"
 mkdir -p "$workspace_state"
 created="$workspace_state/created"
-# config の共有ロックでセッションを数え、別のロックで作成記録と後始末を直列化する。
+# .git の共有ロックでセッションを数え、別のロックで作成記録と後始末を直列化する。
 exec 10>"$workspace_state/lock"
 flock -x 10
-exec 9<.git/config
+exec 9<.git
 flock -s 9
 risky_before=$(list_risky)
 locked=1
@@ -212,15 +208,12 @@ for path in .claude .codex .pi; do
     printf '%s\n' "$path" >>"$created"
   fi
 done
-mkdir -p .git/hooks .git/modules
-[[ $hooks != "$cwd"/* ]] || mkdir -p "$hooks"
-[[ -e .git/commondir ]] || echo ./ >.git/commondir
-if [[ $(git config --bool extensions.worktreeConfig) == true ]]; then
-  touch .git/config.worktree
-fi
 flock -u 10
-protected=(.git/hooks .git/config .git/config.worktree .git/commondir .git/modules .claude .codex .pi)
-[[ $hooks != "$cwd"/* ]] || protected+=("${hooks#"$cwd"/}")
+protected=(.git .claude .codex .pi)
+if [[ $hooks == "$cwd"/* && $hooks != "$cwd"/.git/* ]]; then
+  mkdir -p "$hooks"
+  protected+=("${hooks#"$cwd"/}")
+fi
 mapfile -t hook_configs < <(list_hook_configs)
 protected+=("${hook_configs[@]}")
 if [[ $cwd == "$(realpath -- "$NONO_AGENT_DOTFILES")" ]]; then
