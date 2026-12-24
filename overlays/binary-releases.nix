@@ -138,7 +138,7 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy = mkBinaryRelease rec {
     pname = "dffy";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
       "aarch64-darwin" = "sha256-ixUOHHzXPMEKRX/3fK0q/EZGUXuyXGmE7bd1kMSzVpc=";
       "aarch64-linux" = "sha256-ymGTtmKGx26IKREE6uIpL7ooi4LF0Sb6vkRMdVpVkIQ=";
@@ -176,7 +176,7 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy-render-markdown = mkBinaryRelease rec {
     pname = "dffy-render-markdown";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
       "aarch64-darwin" = "sha256-hwCS5pYDEvWWATAIAMFfH2vLEXY+iVMR0yxryA/pc4U=";
       "aarch64-linux" = "sha256-xAvCm4FLTW3AwOAJpqvJ9smIlKAHoHjQexk5eZ3tCzc=";
@@ -196,7 +196,7 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy-review-github = mkBinaryRelease rec {
     pname = "dffy-review-github";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
       "aarch64-darwin" = "sha256-spQWHthdtg+AfCuVgXF4tV6LuyRd6YkWwEmVQL4iNyc=";
       "aarch64-linux" = "sha256-NCn+MNsVKeB9GpT6Ii9SWvMuQNYKSsjtH7u21sprPew=";
