@@ -21,6 +21,9 @@ local function assert_true(cond, msg)
   end
 end
 
+-- Without a UI, the mode message would be printed into the results
+vim.o.showmode = false
+
 -- Test clipboard provider: verifies + / * registers without any OS clipboard tool
 local clipboard_store = { ['+'] = { { '' }, 'v' }, ['*'] = { { '' }, 'v' } }
 vim.g.clipboard = {
@@ -372,8 +375,7 @@ test('code block helper includes the closing fence line as a cursor position', f
   end)
 end)
 
-require('config.keymaps.editor')
-local save_on_escape = vim.fn.maparg('<Esc>', 'i', false, true).callback
+local save_on_escape = require('config.keymaps.editor').save
 
 local function with_save_buffer(fn)
   local previous_buf = vim.api.nvim_get_current_buf()
@@ -419,6 +421,22 @@ test('ESC saves only modified named buffers', function()
     assert_true(state.writes == 1, 'unchanged file was written again')
     assert_true(#state.messages == 0, 'successful save produced an error')
   end)
+end)
+
+test('ESC saves counted and block inserts in full', function()
+  for keys, expected in pairs({
+    ['3ix<Esc>'] = { 'xxxone', 'two' },
+    ['<C-v>jI# <Esc>'] = { '# one', '# two' },
+  }) do
+    with_save_buffer(function(state)
+      local path = state.dir .. '/insert.txt'
+      vim.api.nvim_buf_set_name(0, path)
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'one', 'two' })
+      vim.api.nvim_feedkeys(vim.keycode(keys), 'mtx', false)
+      local saved = vim.fn.readfile(path)
+      assert_true(vim.deep_equal(saved, expected), ('%s: saved %s'):format(keys, vim.inspect(saved)))
+    end)
+  end
 end)
 
 test('ESC keeps unnamed edits without saving or notifying', function()

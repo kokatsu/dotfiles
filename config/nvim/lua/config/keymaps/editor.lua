@@ -1,5 +1,4 @@
-vim.keymap.set('i', '<ESC>', function()
-  vim.cmd('stopinsert')
+local function save()
   if
     vim.bo.modifiable
     and not vim.bo.readonly
@@ -12,7 +11,10 @@ vim.keymap.set('i', '<ESC>', function()
       vim.notify('Failed to save: ' .. tostring(err), vim.log.levels.ERROR)
     end
   end
-end, {
+end
+
+-- 回数指定の繰り返しや矩形挿入の残りの行は <Esc> の処理中に入るので、保存はそのあとに行う
+vim.keymap.set('i', '<ESC>', '<Esc><Cmd>lua require("config.keymaps.editor").save()<CR>', {
   desc = 'Save file and exit insert mode',
   silent = true,
 })
@@ -41,3 +43,5 @@ end, { desc = 'Previous class' })
 
 vim.keymap.set('n', ']q', '<cmd>cnext<cr>zz', { desc = 'Next quickfix item' })
 vim.keymap.set('n', '[q', '<cmd>cprevious<cr>zz', { desc = 'Previous quickfix item' })
+
+return { save = save }
