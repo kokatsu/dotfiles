@@ -20,6 +20,29 @@ test('blocks an English final answer', async ($, on) => {
   expect(result.block).toContain('日本語で書き直して');
 });
 
+test('never sends an answer back twice in a row', async ($, on) => {
+  on('session.messages', () => ({ value: [row('user', '進めて')] }));
+  on('classic.Stop', () => ({}));
+  const sentBack: string[] = [];
+  for (const [when, stop_hook_active] of [
+    ['first answer', false],
+    ['rewritten answer', true],
+    ['answer to the feedback of another hook', true],
+    ['next prompt after an interruption', false],
+  ] as const) {
+    const result = await $.classic.Stop({
+      stop_hook_active,
+      last_assistant_message: ENGLISH,
+    });
+    if (result.block) sentBack.push(when);
+  }
+  expect(sentBack).toEqual([
+    'first answer',
+    'answer to the feedback of another hook',
+    'next prompt after an interruption',
+  ]);
+});
+
 test('passes a Japanese final answer on to the hooks beneath', async ($, on) => {
   let reached = false;
   on('classic.Stop', () => {

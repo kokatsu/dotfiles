@@ -46,13 +46,12 @@ export function requestsEnglish(messages: readonly SessionMessage[]): boolean {
 }
 
 export const register: Register = (on) => {
+  let sentBack = false;
   on('classic.Stop', async ($, e, next) => {
-    if (
+    sentBack =
+      !(sentBack && e.stop_hook_active) &&
       isUntranslated(e.last_assistant_message ?? '') &&
-      !requestsEnglish(await $.session.messages())
-    ) {
-      return { block: REASON };
-    }
-    return next(e);
+      !requestsEnglish(await $.session.messages());
+    return sentBack ? { block: REASON } : next(e);
   }).catch((_$, e, next) => next(e));
 };
