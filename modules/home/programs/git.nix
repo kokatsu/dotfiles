@@ -65,7 +65,7 @@
         ls = "log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%h %C(bold blue)(%ad) %C(reset)%C(brightblack)[%cd]%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' --graph";
         l1 = "log -1";
         m = "merge";
-        now = "!f() { git commit --amend --no-edit --date=\"$(date -R)\"; git rebase HEAD~1 --committer-date-is-author-date; }; f";
+        now = "commit --amend --no-edit --date=now";
         p = "pull";
         po = "push origin HEAD";
         rb = "rebase";
