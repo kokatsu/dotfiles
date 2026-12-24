@@ -45,6 +45,15 @@ return {
     dashboard = dashboard.opts,
     indent = indent.opts,
   },
+  config = function(_, opts)
+    table.insert(require('snacks.image.terminal').envs(), {
+      name = 'rex',
+      terminal = 'rex',
+      supported = true,
+      placeholders = true,
+    })
+    require('snacks').setup(opts)
+  end,
   keys = {
     {
       '<leader>pp',
