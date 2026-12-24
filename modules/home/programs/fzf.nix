@@ -22,7 +22,7 @@
       ]
       ++ lib.optionals isWSL [
         # WSLg が X と Windows のクリップボードを同期する。fzf はこの引用を解釈する。
-        "--bind='ctrl-y:execute-silent(echo -n {} | xsel -ib)'"
+        "--bind='ctrl-y:execute-silent(printf %s {} | xsel -ib)'"
       ];
 
     # Ctrl+T: ファイル選択 (FZF_CTRL_T_COMMAND / FZF_CTRL_T_OPTS)
