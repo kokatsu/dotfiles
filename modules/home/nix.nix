@@ -28,7 +28,7 @@
         use-xdg-base-directories = true;
 
         # CI が main ブランチで構築した custom package を再利用する。
-        # Linux は single-user Nix のため、ユーザー設定を source of truth とする。
+        # ユーザー設定で足したキャッシュと公開鍵を daemon に使わせるには、trusted-users への登録が要る。
         extra-substituters = ["https://kokatsu.cachix.org"];
         extra-trusted-public-keys = [
           "kokatsu.cachix.org-1:womBGQiv46ieMIq9Lll7fa06bN0CMKMjIEDIjvp8+rI="
