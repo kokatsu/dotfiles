@@ -14,7 +14,7 @@ catppuccin-macchiato) dim='38;2;110;115;141' ;;
 catppuccin-mocha) dim='38;2;108;112;134' ;;
 *) dim='2' theme=default ;;
 esac
-fable=$(cat "${XDG_CACHE_HOME:-$HOME/.cache}/claude-fable-usage.$theme" 2>/dev/null)
+{ fable=$(<"${XDG_CACHE_HOME:-$HOME/.cache}/claude-fable-usage.$theme"); } 2>/dev/null
 
 printf '%s' "$line"
 if [[ -n $fable ]]; then
