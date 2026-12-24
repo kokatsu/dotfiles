@@ -166,9 +166,7 @@ in {
             type = "command";
             command = "CC_STATUSLINE_SHOW_BLOCK=0 ${config.home.profileDirectory}/bin/cc-statusline";
             interval_seconds = 60;
-            # cc-statusline のフルスキャンは 1 秒を超えることがある。途中で kill
-            # されるとキャッシュが残らず、次回もフルスキャンになって失敗が続く
-            timeout_seconds = 10;
+            timeout_seconds = 1;
           }
           # text の空白は trim されないので、右端に1桁の余白ができる。
           {
