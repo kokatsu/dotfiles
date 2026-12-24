@@ -104,6 +104,9 @@ const gitInfo = cachedLookup(
     if (branch === undefined || !showChanges) return { branch };
 
     const stats = await gitOutput(
+      // SIGKILL during an index refresh would leave .git/index.lock behind.
+      '-c',
+      'diff.autoRefreshIndex=false',
       'diff',
       '--no-ext-diff',
       '--no-textconv',

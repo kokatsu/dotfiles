@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { env, execPath } from 'node:process';
@@ -131,15 +137,17 @@ test('weekly usage works without a five-hour window or a UI version', async (t) 
   );
 });
 
-test('Git counts staged and unstaged lines without leaking results across workspaces', async (t) => {
+test('Git counts staged and unstaged lines without writing the index or leaking results across workspaces', async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), 'codex-statusline-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd, env: gitEnv });
   git('init', '-q', '-b', 'main');
   const file = join(cwd, 'file');
+  const touched = join(cwd, 'touched');
   writeFileSync(file, 'original\n');
-  git('add', 'file');
+  writeFileSync(touched, 'same content\n');
+  git('add', 'file', 'touched');
   git(
     '-c',
     'user.name=Test',
@@ -153,6 +161,9 @@ test('Git counts staged and unstaged lines without leaking results across worksp
   writeFileSync(file, 'staged\n');
   git('add', 'file');
   writeFileSync(file, 'staged\nunstaged\n');
+  utimesSync(touched, 0, 0);
+  const index = join(cwd, '.git/index');
+  const indexBefore = readFileSync(index);
   const read = provider(t);
   const changes = (cwd: string) =>
     read(['branch-changes'], { thread: { workspace: { cwd } } });
@@ -165,5 +176,6 @@ test('Git counts staged and unstaged lines without leaking results across worksp
   assert.ok(row.length > 0, 'Timed out waiting for Git line counts');
   assert.deepEqual(row[0].children[0].children, ['+2']);
   assert.deepEqual(row[0].children[2].children, ['-1']);
+  assert.ok(readFileSync(index).equals(indexBefore), 'The index was rewritten');
   assert.deepEqual(await changes(tmpdir()), []);
 });
