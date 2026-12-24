@@ -182,9 +182,13 @@ zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-mise-*.sh(Nom[1]));
 
 zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-direnv-*.sh(Nom[1])); [[ -n $f ]] && source $f || _evalcache direnv hook zsh; }'
 
-export HISTFILE="$ZDOTDIR/.zsh_history"
-export HISTSIZE=50000
-export SAVEHIST=50000
+# HISTFILE を引き継いだ bash は、自分の履歴を同じファイルに書き込み、上限を超えた古い行も削る。
+# 代入だけでは親プロセスから引き継いだ export が残るため、+x で外す
+typeset +x HISTFILE="$ZDOTDIR/.zsh_history"
+typeset +x HISTSIZE=50000
+typeset +x SAVEHIST=50000
+# 既定の ~/.bash_history をホーム直下に作らせないため、既定のままなら bash の履歴保存を止める
+export PROMPT_COMMAND='[[ ${HISTFILE-} == ~/.bash_history ]] && unset HISTFILE'
 setopt hist_ignore_all_dups
 setopt hist_reduce_blanks
 # 履歴に実行時刻と所要時間を記録する (fc -li で参照可能)
