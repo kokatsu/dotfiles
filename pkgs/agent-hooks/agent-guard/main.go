@@ -2,7 +2,7 @@
 // stdin で hook payload を受け取り、ブロックするなら理由を stderr に出して exit 2 で
 // 終わる。
 //
-//	agent-guard banned         Claude Code の Bash と Monitor 用。Herdr 入力ガードと禁止コマンド
+//	agent-guard banned         Claude Code の Bash と Monitor 用。Herdr 入力ガードと禁止コマンド。gh api の書き込みは確認に回す
 //	agent-guard codex          Codex の Bash と apply_patch 用。Bash は Herdr 入力ガードと禁止コマンド、apply_patch は Home Manager の管理下を守る
 //	agent-guard pi             Pi の Bash 用。禁止コマンドと、remote を変える gh と git のコマンドを止める
 //	agent-guard managed-paths  Claude Code の Edit/Write 用。Home Manager の管理下を守る
@@ -39,16 +39,16 @@ func refuse(format string, args ...any) {
 }
 
 // codexSkipped は Codex では使わない判定。
-var codexSkipped = []verdict{"GH_WRITE", "GIT_PUSH"}
+var codexSkipped = []verdict{"GH_API_WRITE", "GH_WRITE", "GIT_PUSH"}
 
-// bannedSkipped は Claude Code では使わない判定。Claude Code の gh api の書き込みは
-// settings.json の permissions.ask が確認にする。GIT_OUTPUT は Codex のサンドボックスを
+// bannedSkipped は Claude Code では使わない判定。gh api の書き込みは止めずに
+// needsApproval が確認にする。GIT_OUTPUT は Codex のサンドボックスを
 // 守る判定で、Claude Code の書き込みは権限設定が見る。
-var bannedSkipped = []verdict{"GH_API_METHOD", "GH_API_GET", "GIT_OUTPUT", "GH_WRITE", "GIT_PUSH"}
+var bannedSkipped = []verdict{"GH_API_WRITE", "GH_API_METHOD", "GH_API_GET", "GIT_OUTPUT", "GH_WRITE", "GIT_PUSH"}
 
 // piSkipped は Pi では使わない判定。Pi の Bash はリダイレクトでも書き込み先を
 // 確かめずに書けるので、GIT_OUTPUT は守りにならない。
-var piSkipped = []verdict{"GIT_OUTPUT"}
+var piSkipped = []verdict{"GH_API_WRITE", "GIT_OUTPUT"}
 
 type toolCall struct {
 	name    string // 文字列の tool_name がなければ空
@@ -154,6 +154,24 @@ func checkCommand(command string, present bool, skip ...verdict) {
 	}
 }
 
+func needsApproval(command string) bool {
+	file := parseOrNil(command)
+	return file != nil && slices.Contains(analyze(file, false), "GH_API_WRITE")
+}
+
+func ask(reason string) {
+	err := json.NewEncoder(os.Stdout).Encode(map[string]any{
+		"hookSpecificOutput": map[string]string{
+			"hookEventName":            "PreToolUse",
+			"permissionDecision":       "ask",
+			"permissionDecisionReason": reason,
+		},
+	})
+	if err != nil {
+		refuse("could not ask for approval (%v)", err)
+	}
+}
+
 // 端末が stdin なら Claude Code からの呼び出しではない。読むとハングする。
 func stdinIsTerminal() bool {
 	info, err := os.Stdin.Stat()
@@ -206,6 +224,9 @@ func run(mode string) {
 			return
 		}
 		checkCommand(value, present, bannedSkipped...)
+		if needsApproval(value) {
+			ask(verdictMessages["GH_API_WRITE"])
+		}
 	case "pi":
 		checkCommand(value, present, piSkipped...)
 	}

@@ -27,17 +27,6 @@
     ],
     "ask": [
       "Artifact",
-      "Bash(gh api *DELETE*)",
-      "Bash(gh api *PATCH*)",
-      "Bash(gh api *POST*)",
-      "Bash(gh api *PUT*)",
-      "Bash(gh api -f*)",
-      "Bash(gh api * -f*)",
-      "Bash(gh api -F*)",
-      "Bash(gh api * -F*)",
-      "Bash(gh api *--field*)",
-      "Bash(gh api *--input*)",
-      "Bash(gh api *--raw-field*)",
       "mcp__claude_ai_Claude_Docs"
     ],
     "defaultMode": "auto"

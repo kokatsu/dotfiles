@@ -67,9 +67,13 @@ func bannedLabel(message string) string {
 func goldenFor(t *testing.T, command string) goldenVerdicts {
 	t.Helper()
 	ruleSet := loadRules(t)
+	banned := bannedLabel(checkBanned(command, ruleSet, bannedSkipped...))
+	if banned == "pass" && needsApproval(command) {
+		banned = "ask"
+	}
 	return goldenVerdicts{
 		Command: command,
-		Banned:  bannedLabel(checkBanned(command, ruleSet, bannedSkipped...)),
+		Banned:  banned,
 		Codex:   bannedLabel(checkBanned(command, ruleSet, codexSkipped...)),
 		Pi:      bannedLabel(checkBanned(command, ruleSet, piSkipped...)),
 	}

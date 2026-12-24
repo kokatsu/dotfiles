@@ -39,6 +39,7 @@ var verdictMessages = map[verdict]string{
 	"HERDR_INPUT":      herdrInputMessage,
 	"GH_API_METHOD":    "gh api: give exactly one literal HTTP method (-X GET for a read), double-quote each expansion, and start the endpoint with a literal path.",
 	"GH_API_GET":       "gh api -X GET runs without approval, so it must stay a read on github.com: drop --input, -F/--field and --hostname, and give an endpoint path instead of a full URL. For anything else, use another method so Codex asks for approval; Pi cannot ask, so ask the user to run it.",
+	"GH_API_WRITE":     "This gh api call may write to GitHub or send a local file: it has a method other than GET, fields without -X GET, a GraphQL query that is not a literal read, or arguments that cannot be read before it runs.",
 	"GH_WRITE":         "gh: Pi cannot request approval, so only common read-only commands run, with the subcommand directly after gh (gh pr view 1 -R o/r) and gh api as -X GET, without GH_HOST. Ask the user to run anything else.",
 	"FIND_DELETE":      "Refuse find -delete. Use find ... -exec gomi {} + instead, so the files stay recoverable.",
 	"NPM_BIOME":        "Refuse running the npm package named biome (npx, bunx, pnpm dlx, npm exec): it is an unrelated env-var manager, not the Biome formatter. Run biome from PATH (Nix) directly.",
@@ -584,7 +585,11 @@ func commandVerdict(words, scripts []string, infos []wordInfo, fed bool) []verdi
 		out = append(out, "GH_WRITE")
 	}
 	if len(args) > 1 && args[0] == "gh" && args[1] == "api" {
-		method, v := ghAPIVerdict(alignInfos(words, infos, args)[2:])
+		apiArgs := alignInfos(words, infos, args)[2:]
+		if ghAPINeedsApproval(apiArgs) {
+			out = append(out, "GH_API_WRITE")
+		}
+		method, v := ghAPIVerdict(apiArgs)
 		if v == "" && method != "GET" {
 			v = "GH_WRITE"
 		}

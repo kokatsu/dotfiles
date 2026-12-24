@@ -1,8 +1,12 @@
 package main
 
-// Codex と Pi の gh api の判定。config/codex/rules/managed.rules は `gh api -X GET` で
+// gh api の判定。
+//
+// ghAPIVerdict は Codex と Pi 用。config/codex/rules/managed.rules は `gh api -X GET` で
 // 始まる呼び出しを確認なしにサンドボックスの外で走らせるので、その後ろでメソッドや
 // 送信先を変えさせない。Pi には確認の仕組みがないので、GET 以外も止める。
+//
+// ghAPINeedsApproval は Claude Code 用。書き込みかファイルの送信になりうる呼び出しを確認に回す。
 
 import (
 	"regexp"
@@ -23,13 +27,26 @@ var ghAPILongValue = map[string]bool{
 type wordInfo struct {
 	literal    bool   // 展開もグロブも含まない
 	splittable bool   // 語分割かグロブで別の語を増やしうる
+	list       bool   // "$@" や "${a[@]}" のように、位置によらず複数の語になる展開を含む
 	prefix     string // 最初の展開かグロブより前の、bash が渡す字面
+	text       string // 展開を空文字にした全体 (scriptText)
 	unsure     bool   // env -S が展開を含む文字列を分割して作った語
 	subst      bool   // コマンド置換かプロセス置換を含む
 }
 
+func expandsToList(exp *syntax.ParamExp) bool {
+	if exp.Length {
+		return false
+	}
+	if index, ok := exp.Index.(*syntax.Word); ok {
+		lit := index.Lit()
+		return lit == "@" || lit == "*"
+	}
+	return exp.Param != nil && (exp.Param.Value == "@" || exp.Param.Value == "*")
+}
+
 func readWordInfo(word *syntax.Word) wordInfo {
-	info := wordInfo{literal: true}
+	info := wordInfo{literal: true, text: scriptText(word)}
 	add := func(s string) {
 		if info.literal {
 			info.prefix += s
@@ -62,6 +79,7 @@ func readWordInfo(word *syntax.Word) wordInfo {
 				case *syntax.Lit:
 					add(unescape(inner.Value, func(c byte) bool { return strings.IndexByte("$`\"\\", c) >= 0 }))
 				case *syntax.ParamExp:
+					info.list = info.list || expandsToList(inner)
 					// "$@" と添字つきは引用の中でも複数語に増える。
 					expand(inner.Param != nil && (inner.Param.Value == "@" || inner.Param.Value == "*") || inner.Index != nil)
 				case *syntax.CmdSubst:
@@ -71,6 +89,9 @@ func readWordInfo(word *syntax.Word) wordInfo {
 					expand(true)
 				}
 			}
+		case *syntax.ParamExp:
+			info.list = info.list || expandsToList(part)
+			expand(true)
 		case *syntax.CmdSubst, *syntax.ProcSubst:
 			info.subst = true
 			expand(true)
@@ -124,7 +145,7 @@ func alignInfos(words []string, infos []wordInfo, rest []string) []wordInfo {
 			out[i] = infos[k]
 			continue
 		}
-		out[i] = wordInfo{literal: true, prefix: arg, unsure: !allLiteral || strings.Contains(arg, "$")}
+		out[i] = wordInfo{literal: true, prefix: arg, text: arg, unsure: !allLiteral || strings.Contains(arg, "$")}
 	}
 	return out
 }
@@ -144,6 +165,26 @@ func parseGhAPIOption(text string) ghAPIOption {
 		return ghAPIOption{text[i : i+1], text[i+1:], i+1 < len(text)}
 	}
 	return ghAPIOption{}
+}
+
+// last は最後に読んだ語の位置、readable は展開がオプションの名前を隠していないか。
+func ghAPIOptionAt(args []wordInfo, i int) (name string, value wordInfo, last int, readable bool) {
+	arg := args[i]
+	opt := parseGhAPIOption(arg.prefix)
+	takesValue := len(opt.name) == 1 || ghAPILongValue[opt.name]
+	readable = arg.literal || takesValue && opt.glued
+	switch {
+	case !takesValue:
+		return opt.name, wordInfo{}, i, readable
+	case opt.glued:
+		value = arg
+		value.prefix = opt.value
+		value.text = strings.TrimPrefix(arg.text, strings.TrimSuffix(arg.prefix, opt.value))
+	case i+1 < len(args):
+		i++
+		value = args[i]
+	}
+	return opt.name, value, i, readable
 }
 
 // args は api の後ろの語。メソッドの値の読める指定がちょうど 1 つあり、それが GET なら
@@ -168,25 +209,17 @@ func ghAPIVerdict(args []wordInfo) (method string, v verdict) {
 			endOfOptions = true
 			continue
 		}
-		opt := parseGhAPIOption(arg.prefix)
-		takesValue := len(opt.name) == 1 || ghAPILongValue[opt.name]
-		if !arg.literal && !(takesValue && opt.glued) {
-			unreadable = true
-		}
-		value, literal := opt.value, arg.literal
-		if takesValue && !opt.glued && i+1 < len(args) {
-			i++
-			value, literal = args[i].prefix, args[i].literal
-			unreadable = unreadable || args[i].splittable || args[i].unsure
-		}
-		switch opt.name {
+		name, value, last, readable := ghAPIOptionAt(args, i)
+		i = last
+		unreadable = unreadable || !readable || value.splittable || value.unsure
+		switch name {
 		case "X", "method":
-			unreadable = unreadable || !literal || value == ""
-			methods = append(methods, strings.ToUpper(value))
+			unreadable = unreadable || !value.literal || value.prefix == ""
+			methods = append(methods, strings.ToUpper(value.prefix))
 		case "F", "field", "input":
 			widens = true
 		case "hostname":
-			widens = widens || !literal || value != "github.com"
+			widens = widens || !value.literal || value.prefix != "github.com"
 		}
 	}
 	switch {
@@ -196,4 +229,82 @@ func ghAPIVerdict(args []wordInfo) (method string, v verdict) {
 		return "GET", "GH_API_GET"
 	}
 	return methods[0], ""
+}
+
+var (
+	graphqlRead     = regexp.MustCompile(`^\s*(query\b|\{)`)
+	graphqlMutation = regexp.MustCompile(`\bmutation\b`)
+)
+
+// args は api の後ろの語。メソッドを省いた gh api は、フィールドがあれば POST になる。
+// GraphQL は読み取りも POST なので、メソッドではなくクエリを見る。
+//
+// "${a[@]}" のような列の展開を除き、展開は書かれた位置の役割どおりに読み、
+// 値が "@path" や別のオプションに化けることまでは疑わない。疑うと "$R/pulls/1" や
+// -F n="$n" のような普通の読み取りが確認になる。
+func ghAPINeedsApproval(args []wordInfo) bool {
+	method, endpoint := "", ""
+	hasFields, readQuery, unreadQuery, endOfOptions := false, false, false, false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg.unsure || arg.list {
+			return true
+		}
+		if endOfOptions || !strings.HasPrefix(arg.prefix, "-") {
+			// $ARGS はオプションの並びでありうる。/ を含む語はエンドポイントとみなす。
+			if arg.splittable && arg.prefix == "" && !strings.Contains(arg.text, "/") {
+				return true
+			}
+			endpoint = arg.text
+			continue
+		}
+		if arg.literal && arg.prefix == "--" {
+			endOfOptions = true
+			continue
+		}
+		name, value, last, readable := ghAPIOptionAt(args, i)
+		i = last
+		if !readable || value.unsure || value.list {
+			return true
+		}
+		// 短オプションの値は -X=GET とも書ける。
+		if len(name) == 1 {
+			value.prefix = strings.TrimPrefix(value.prefix, "=")
+			value.text = strings.TrimPrefix(value.text, "=")
+		}
+		switch name {
+		case "X", "method":
+			if !value.literal {
+				return true
+			}
+			method = strings.ToUpper(value.prefix)
+		case "input":
+			return true
+		case "f", "raw-field", "F", "field":
+			hasFields = true
+			key, content, keyReadable := strings.Cut(value.prefix, "=")
+			if typed := name == "F" || name == "field"; typed && (!keyReadable || strings.HasPrefix(content, "@")) {
+				return true
+			}
+			switch {
+			case !keyReadable && value.splittable:
+				return true
+			case !keyReadable:
+				unreadQuery = true
+			case key == "query":
+				if graphqlRead.MatchString(content) && !value.subst && !graphqlMutation.MatchString(value.text) {
+					readQuery = true
+				} else {
+					unreadQuery = true
+				}
+			}
+		}
+	}
+	switch {
+	case method == "GET" || method == "" && !hasFields:
+		return false
+	case endpoint == "graphql":
+		return unreadQuery || !readQuery
+	}
+	return true
 }
