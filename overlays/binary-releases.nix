@@ -22,7 +22,7 @@ in {
   # Renovate: datasource=github-releases depName=apple/pkl
   pkl = mkBinaryRelease rec {
     pname = "pkl";
-    version = "0.33.1";
+    version = "0.33.2";
     hashes = {
       "aarch64-darwin" = "sha256-b5Pd9lJKV3G9S2694RAQxt/ujjqJBv/rqo9S+KC6Frc=";
       "aarch64-linux" = "sha256-SnUgltqxPXQy4fCk8SGYM9+V4eNs4LjUJLDtss1UNvk=";
