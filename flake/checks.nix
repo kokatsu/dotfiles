@@ -13,7 +13,7 @@ in {
     system,
     ...
   }: let
-    inherit (config.legacyPackages.homes) ci ci-wsl devcontainer;
+    inherit (config.legacyPackages.homes) ci ci-wsl;
 
     neovimPkgs = import inputs.nixpkgs {
       inherit system;
@@ -45,7 +45,6 @@ in {
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         home-wsl = ci-wsl.activationPackage;
-        devcontainer-home = devcontainer.activationPackage;
         wsl-services = import ../tests/wsl-services.nix {
           inherit pkgs;
           inherit (ci-wsl) config;

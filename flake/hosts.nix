@@ -33,7 +33,6 @@ in {
     legacyPackages.homes = {
       ci = builders.mkCIConfig false system;
       ci-wsl = builders.mkCIConfig true system;
-      devcontainer = builders.mkDevcontainerHome system;
     };
   };
 }

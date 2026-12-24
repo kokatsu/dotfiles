@@ -37,23 +37,6 @@ in rec {
       ];
       extraSpecialArgs = {
         inherit inputs self username isCI isWSL dotfilesDir;
-        isDevcontainer = false;
-      };
-    };
-
-  # .devcontainer でエージェントの設定を配置する構成 (modules/devcontainer/home.nix)
-  mkDevcontainerHome = system:
-    home-manager.lib.homeManagerConfiguration {
-      pkgs = homePkgs system;
-      modules = [
-        ../modules/devcontainer/home.nix
-        catppuccin.homeModules.catppuccin
-      ];
-      extraSpecialArgs = {
-        inherit inputs;
-        # devcontainer.json の workspaceFolder
-        dotfilesDir = "/workspaces/dotfiles";
-        isDevcontainer = true;
       };
     };
 

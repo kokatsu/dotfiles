@@ -2,7 +2,6 @@
   pkgs,
   lib,
   config,
-  isDevcontainer,
   ...
 }: let
   flavor = config.catppuccin.flavor;
@@ -133,8 +132,7 @@
       themes = resourcePaths "themes";
     });
   # nono-agent は会話やログイン情報を分けるため、専用の PI_CODING_AGENT_DIR を使う
-  piDirs =
-    [hostPiDir] ++ lib.optionals (!isDevcontainer) [nonoPiDir];
+  piDirs = [hostPiDir nonoPiDir];
 in {
   home = {
     file = lib.mapAttrs' (name: lib.nameValuePair "${hostPiDir}/${name}") files;

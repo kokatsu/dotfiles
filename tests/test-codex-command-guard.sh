@@ -62,7 +62,7 @@ expect_status 2 'Bash without command' '{"tool_name":"Bash","tool_input":{}}'
 expect_status 2 'missing tool_name' '{"tool_input":{"command":"ls"}}'
 expect_status 2 'malformed payload' '{'
 
-# Home Manager が通常環境、nono-agent、devcontainer に配置する PreToolUse を評価する。
+# Home Manager が通常環境と nono-agent に配置する PreToolUse を評価する。
 # nono-agent は通常環境の hooks.json を写しているが、配置先が別なので個別に取り出す。
 # 生成されたコマンドのプロファイルのパスだけを上でビルドしたガードに差し替えて実行し、
 # 配置される入口から判定までをつなげて確かめる。
@@ -73,19 +73,14 @@ hooks=$(nix eval --json --no-update-lock-file "$repo_root#homes" --apply '
     in {
       host = pre c.home.file.".config/codex/hooks.json";
       nono-agent = pre c.xdg.dataFile."nono-agent/codex/hooks.json";
-      devcontainer = pre h.devcontainer.config.home.file.".config/codex/hooks.json";
-      notice = {
-        host = c.home.file.".config/codex/hooks.json".onChange;
-        devcontainer = h.devcontainer.config.home.file.".config/codex/hooks.json".onChange;
-      };
+      notice = c.home.file.".config/codex/hooks.json".onChange;
     }')
 
-# 承認は CODEX_HOME ごとなので、nono-agent を配置する環境でだけ nono-agent での承認を案内する
-jq -e '.notice | (.host | contains("nono-agent codex")) and (.devcontainer | contains("nono-agent") | not)' \
-  <<<"$hooks" >/dev/null || {
-    printf 'unexpected hooks.json change notices\n%s\n' "$(jq -r '.notice' <<<"$hooks")" >&2
-    exit 1
-  }
+# 承認は CODEX_HOME ごとなので、nono-agent での承認も案内する
+jq -e '.notice | contains("nono-agent codex")' <<<"$hooks" >/dev/null || {
+  printf 'unexpected hooks.json change notice\n%s\n' "$(jq -r '.notice' <<<"$hooks")" >&2
+  exit 1
+}
 
 hook_status() {
   local status
@@ -106,7 +101,7 @@ expect_hook_status() {
 }
 
 managed_patch=$(patch_payload $'*** Begin Patch\n*** Update File: '"$work"$'/storelink\n@@\n-a\n+b\n*** End Patch' /)
-for env in host nono-agent devcontainer; do
+for env in host nono-agent; do
   # 組ごとに 1 つのフックが、失敗時にツールを止める設定でガードを呼ぶ
   jq -e --arg env "$env" '.[$env] | map(.matcher) == ["^Bash$", "^apply_patch$"] and
     all(.[]; (.hooks | length) == 1 and .hooks[0].type == "command" and .hooks[0].onFailure == "block")' \

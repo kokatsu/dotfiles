@@ -2,7 +2,6 @@
   pkgs,
   lib,
   config,
-  isDevcontainer,
   ...
 }: let
   palette = config.catppuccinLib.palettes.${config.catppuccin.flavor};
@@ -111,11 +110,10 @@
   };
 
   # nono-agent は会話やログイン情報を分けるため、専用の CODEX_HOME を使う。
-  codexConfigs =
-    {"${config.xdg.configHome}/codex" = mkConfig settings;}
-    // lib.optionalAttrs (!isDevcontainer) {
-      "${config.xdg.dataHome}/nono-agent/codex" = mkConfig settings;
-    };
+  codexConfigs = {
+    "${config.xdg.configHome}/codex" = mkConfig settings;
+    "${config.xdg.dataHome}/nono-agent/codex" = mkConfig settings;
+  };
 in {
   home = {
     packages = [

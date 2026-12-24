@@ -3,17 +3,15 @@
   pkgs,
   lib,
   dotfilesDir,
-  isDevcontainer,
   ...
 }: let
-  # devcontainer には systemd が無い
-  useSlice = pkgs.stdenv.hostPlatform.isLinux && !isDevcontainer;
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
   # リポジトリの settings.json を宣言の元にし、Nix でしか決まらない値を足す
   settings = lib.recursiveUpdate (lib.importJSON ../../../config/claude/settings.json) {
     env.CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
   };
 in {
-  systemd.user.slices = lib.mkIf useSlice {
+  systemd.user.slices = lib.mkIf isLinux {
     claude = {
       Unit.Description = "Claude Code sessions";
       Slice.MemoryMax = "16G";
@@ -21,7 +19,7 @@ in {
   };
 
   xdg.dataFile = {
-    # mergeClaudeSettings、nono-agent、devcontainer が読む宣言
+    # mergeClaudeSettings と nono-agent が読む宣言
     "claude-settings/settings.json".text = builtins.toJSON settings;
   };
 
@@ -29,7 +27,7 @@ in {
     # swap=0 の WSL では子プロセス 1 つの暴走が VM ごと落とす。全セッションを 1 つの slice に
     # まとめて上限を掛け、超過時はカーネルが slice 内の最大プロセスだけを OOM kill する。
     # OOMPolicy の既定 (stop) だと scope ごと止まり claude 本体も巻き添えになる
-    packages = lib.optionals useSlice [
+    packages = lib.optionals isLinux [
       (lib.hiPrio (pkgs.writeShellScriptBin "claude" ''
         PATH=${pkgs.wl-clipboard}/bin:$PATH exec systemd-run --user --scope --quiet --collect --slice=claude.slice \
           -p OOMPolicy=continue -- ${pkgs.claude-code}/bin/claude "$@"
@@ -41,7 +39,7 @@ in {
     # 前回と今回の宣言の差をリポジトリの変更として扱う。
     # 宣言にある値は宣言に戻し、書き戻された値は捨てる前に警告に出す。宣言から消した値は、
     # 書き戻されていなければ実ファイルからも消す。宣言にない値は Claude Code のものとして残す
-    activation.mergeClaudeSettings = lib.mkIf (!isDevcontainer) (
+    activation.mergeClaudeSettings =
       lib.hm.dag.entryAfter ["linkGeneration"]
       # bash
       ''
@@ -100,8 +98,7 @@ in {
           "${config.xdg.dataHome}/claude-settings/settings.json"
           "${config.xdg.stateHome}/claude-settings/declared.json"
         ]}
-      ''
-    );
+      '';
 
     file = {
       # Claude Code が型定義と tsconfig.json を mod フォルダへ書き込むため、store ではなく作業ツリーを指す

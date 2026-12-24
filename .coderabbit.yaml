@@ -6,7 +6,6 @@ reviews:
     - "!**/*.lock"
     - "!**/lazy-lock.json"
     - "!**/package-lock.json"
-    - "!**/devcontainer-lock.json"
   tools:
     # Lua is linted by selene with per-directory configs; luacheck lacks them and flags vim/wezterm globals.
     luacheck:
