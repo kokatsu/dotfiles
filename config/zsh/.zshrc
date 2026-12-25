@@ -114,7 +114,7 @@ export ZENO_GIT_TREE="eza --tree"
 export ZENO_DISABLE_EXECUTE_CACHE_COMMAND=1
 
 # fzf key bindings (Ctrl+T, Alt+C) — zeno より先に読み込み、Tab/Ctrl+R は zeno が上書き
-zsh-defer -a +1 +2 -c 'source <(fzf --zsh)'
+zsh-defer -a +1 +2 _evalcache fzf --zsh
 
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/zeno.zsh/zeno.zsh
 zsh-defer -a +1 +2 -c '(( $+widgets[zeno-auto-snippet] )) && bindkey " " zeno-auto-snippet'
