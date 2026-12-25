@@ -625,6 +625,23 @@ for _, case in ipairs({ { 'lua', 'a' }, { 'markdown', 'a  ' } }) do
   end)
 end
 
+test('autocmds.lua keeps trailing whitespace where .editorconfig says so', function()
+  dofile(config_dir .. '/lua/config/autocmds.lua')
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, 'p')
+  vim.fn.writefile({ 'root = true', '[*]', 'trim_trailing_whitespace = false' }, dir .. '/.editorconfig')
+  local buf = vim.api.nvim_create_buf(true, false)
+  vim.api.nvim_buf_set_name(buf, dir .. '/a.lua')
+  vim.api.nvim_set_current_buf(buf)
+  vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'a  ' })
+  require('editorconfig').config(buf)
+  vim.api.nvim_exec_autocmds('BufWritePre', { group = 'trim_trailing_whitespace', buffer = buf })
+  local got = vim.api.nvim_buf_get_lines(buf, 0, -1, false)[1]
+  vim.api.nvim_buf_delete(buf, { force = true })
+  vim.fn.delete(dir, 'rf')
+  assert_true(got == 'a  ', vim.inspect(got))
+end)
+
 test('dashboard restores the current cwd session and ignores legacy names', function()
   local dir, cwd = vim.fn.tempname(), vim.fn.getcwd()
   local a, b = dir .. '/a_b/c', dir .. '/a/b_c'

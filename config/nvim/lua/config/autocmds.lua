@@ -200,7 +200,11 @@ vim.api.nvim_create_autocmd('QuitPre', {
 vim.api.nvim_create_autocmd('BufWritePre', {
   group = vim.api.nvim_create_augroup('trim_trailing_whitespace', { clear = true }),
   callback = function()
-    if vim.bo.buftype ~= '' or vim.tbl_contains({ 'diff', 'gitcommit', 'markdown' }, vim.bo.filetype) then
+    if
+      vim.bo.buftype ~= ''
+      or vim.tbl_contains({ 'diff', 'gitcommit', 'markdown' }, vim.bo.filetype)
+      or vim.tbl_get(vim.b, 'editorconfig', 'trim_trailing_whitespace') == 'false'
+    then
       return
     end
     local pos = vim.api.nvim_win_get_cursor(0)
