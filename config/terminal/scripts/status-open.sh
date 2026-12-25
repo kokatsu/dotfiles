@@ -25,6 +25,7 @@ services=(
 
 now=$(date +%s)
 opened=()
+failed=()
 healthy=()
 unknown=()
 
@@ -40,16 +41,20 @@ for entry in "${services[@]}"; do
     continue
   fi
 
-  if [[ $state != none ]]; then
-    open_url "$url"
+  if [[ $state == none ]]; then
+    healthy+=("$label")
+  elif open_url "$url"; then
     opened+=("$label")
   else
-    healthy+=("$label")
+    failed+=("$label")
   fi
 done
 
 unknown_body=${unknown[*]:+"確認できません: ${unknown[*]}"}
-if ((${#opened[@]} > 0)); then
+if ((${#failed[@]} > 0)); then
+  notify "Statuspage を開けませんでした: ${failed[*]}" "$unknown_body"
+  exit 1
+elif ((${#opened[@]} > 0)); then
   notify "Statuspage を開きました: ${opened[*]}" "$unknown_body"
 elif ((${#healthy[@]} == 0)); then
   notify "状態を確認できません: ${unknown[*]}"

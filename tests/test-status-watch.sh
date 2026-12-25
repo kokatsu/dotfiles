@@ -110,6 +110,7 @@ jq -cn --args '$ARGS.positional[2:] | if .[1] == "--body" then [.[0], .[2]] else
 MOCK
 cat >"$test_dir/bin/wsl-open" <<'MOCK'
 #!/usr/bin/env bash
+[[ $1 != "${TEST_UNOPENABLE_URL:-}" ]] || exit 1
 printf 'open %s\n' "$@" >>"$TEST_LOG"
 MOCK
 cat >"$test_dir/bin/uname" <<'MOCK'
@@ -126,13 +127,14 @@ respond() {
 }
 
 # expect_views <確認名> <現在時刻> <Claude OpenAI GitHub の色> <通知の JSON 配列> [開く URL...]
+# status-open.sh が失敗で終わるときは、通知の次の行に "exit <終了コード>" を続ける
 expect_views() {
   local label=$1 now=$2 want_colors=$3 want_notice=$4 colors views
   shift 4
   colors=$(HOME="$test_dir/home" nvim --headless --clean -l "$repo_root/tests/wezterm-service-status.lua" \
     "$repo_root/config/wezterm/format.lua" "$now" 2>&1 | awk '{ print $2 }' | paste -sd' ' -)
   : >"$TEST_LOG"
-  TEST_NOW=$now bash "$repo_root/config/terminal/scripts/status-open.sh"
+  TEST_NOW=$now bash "$repo_root/config/terminal/scripts/status-open.sh" || echo "exit $?" >>"$TEST_LOG"
   views=$(cat "$TEST_LOG")
   if [[ $colors == "$want_colors" ]]; then
     pass "$label: WezTerm colors"
@@ -161,6 +163,8 @@ respond github '{"status":{"indicator":"none"},"components":[{"status":"operatio
 check 3000 || fail 'multiple outages: check failed'
 expect_views 'multiple outages' 3000 'yellow red peach' '["Statuspage を開きました: Claude OpenAI GitHub"]' \
   "$claude" "$openai" "$github"
+TEST_UNOPENABLE_URL=$claude expect_views 'first page fails to open' 3000 'yellow red peach' \
+  $'["Statuspage を開けませんでした: Claude"]\nexit 1' "$openai" "$github"
 
 # メンテナンスの色を保ち、知らない値は minor として扱う
 respond status '{"status":{"indicator":"none"},"components":[{"status":"under_maintenance"}]}'
@@ -212,6 +216,8 @@ check 8000 || fail 'mixed: check failed'
 respond github '{'
 if check 8901; then fail 'mixed: check should fail'; fi
 expect_views mixed 8901 'peach green overlay1' '["Statuspage を開きました: Claude","確認できません: GitHub"]' "$claude"
+TEST_UNOPENABLE_URL=$claude expect_views 'only page fails to open' 8901 'peach green overlay1' \
+  $'["Statuspage を開けませんでした: Claude","確認できません: GitHub"]\nexit 1'
 
 # 欠損と読み取り失敗は確認不能とし、異常なしと断定しない
 respond_all none
