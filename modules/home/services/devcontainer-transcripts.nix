@@ -31,25 +31,28 @@
       # 写したものをホストのユーザーの所有に変える
       docker run --rm --network none --env OWNER="$owner" \
         --volume "$volume:/src:ro" --volume "$projects:/projects" --volume "$unlogged:/unlogged" \
-        alpine:3.20 sh -euc '
+        alpine:3.20 sh -euo pipefail -c '
+          # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短いので、大きさも比べる
+          list() {
+            find . -type f "$@" -exec stat -c "%Y %s %n" {} + | sort
+          }
           copy() {
             src=$1 dst=$2
             shift 2
             [ -d "$src" ] || return 0
+            # 1 件ずつ比べると、数千件では stat の起動だけで数秒かかる
+            (cd "$dst" && list "$@") >/tmp/copied
             cd "$src"
-            find . -type f "$@" | while IFS= read -r f; do
+            list "$@" | comm -23 - /tmp/copied | cut -d " " -f 3- | while IFS= read -r f; do
               d="$dst/$f"
-              # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短い。
-              if [ ! -e "$d" ] || [ "$f" -nt "$d" ] ||
-                { [ ! "$d" -nt "$f" ] && [ "$(stat -c %s "$f")" != "$(stat -c %s "$d")" ]; }; then
-                mkdir -p "$(dirname "$d")"
-                # cc-statusline は *.jsonl を読み、statusline-unlogged の古い *.tmp を消すので、
-                # どちらでもない名前で書いてから置き換える
-                cp "$f" "$d.part"
-                chown "$OWNER" "$d.part"
-                touch -r "$f" "$d.part"
-                mv "$d.part" "$d"
-              fi
+              [ ! "$d" -nt "$f" ] || continue
+              mkdir -p "$(dirname "$d")"
+              # cc-statusline は *.jsonl を読み、statusline-unlogged の古い *.tmp を消すので、
+              # どちらでもない名前で書いてから置き換える
+              cp "$f" "$d.part"
+              chown "$OWNER" "$d.part"
+              touch -r "$f" "$d.part"
+              mv "$d.part" "$d"
             done
             find "$dst" -type d ! -user "''${OWNER%:*}" -exec chown "$OWNER" {} +
           }
