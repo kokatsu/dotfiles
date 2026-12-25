@@ -635,6 +635,29 @@ test('session autosave skips one-off edits such as git commit', function()
   assert(ok, err)
 end)
 
+test('autocmds.lua restores the cursor except in files that Git rewrites', function()
+  dofile(config_dir .. '/lua/config/autocmds.lua')
+  for path, want in pairs({
+    ['/repo.git/a.diff'] = 3,
+    ['/repo/.git/config'] = 3,
+    ['/repo/.git/COMMIT_EDITMSG'] = 1,
+    ['/repo/.git/EDIT_DESCRIPTION'] = 1,
+    ['/repo/.git/rebase-merge/git-rebase-todo'] = 1,
+    ['/repo/.git/addp-hunk-edit.diff'] = 1,
+  }) do
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, path)
+    vim.api.nvim_set_current_buf(buf)
+    vim.bo[buf].filetype = vim.filetype.match({ buf = buf })
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { '1', '2', '3' })
+    vim.api.nvim_buf_set_mark(buf, '"', 3, 0, {})
+    vim.api.nvim_exec_autocmds('BufReadPost', { group = 'restore_cursor', buffer = buf })
+    local got = vim.api.nvim_win_get_cursor(0)[1]
+    vim.api.nvim_buf_delete(buf, { force = true })
+    assert_true(got == want, path .. ': ' .. got)
+  end
+end)
+
 for _, case in ipairs({ { 'lua', 'a' }, { 'markdown', 'a  ' } }) do
   test(string.format('autocmds.lua trims trailing whitespace on save for %s', case[1]), function()
     dofile(config_dir .. '/lua/config/autocmds.lua')

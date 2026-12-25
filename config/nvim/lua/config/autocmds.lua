@@ -30,6 +30,13 @@ vim.api.nvim_create_autocmd('FocusGained', {
 vim.api.nvim_create_autocmd('BufReadPost', {
   group = vim.api.nvim_create_augroup('restore_cursor', { clear = true }),
   callback = function()
+    -- Git はコミットメッセージなどを毎回同じ名前で書き直すため、前回の位置に意味がない
+    if
+      vim.tbl_contains({ 'gitcommit', 'gitrebase' }, vim.bo.filetype)
+      or vim.fn.expand('%:t') == 'addp-hunk-edit.diff'
+    then
+      return
+    end
     local mark = vim.api.nvim_buf_get_mark(0, '"')
     if mark[1] > 0 and mark[1] <= vim.api.nvim_buf_line_count(0) then
       vim.api.nvim_win_set_cursor(0, mark)
