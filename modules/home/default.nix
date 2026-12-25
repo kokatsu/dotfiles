@@ -111,6 +111,12 @@ in {
 
   programs.home-manager.enable = true;
 
+  # 既定ではすべての言語の分 (約 220 MiB) が入る。Linux だけで使われる。
+  i18n.glibcLocales = pkgs.glibcLocales.override {
+    allLocales = false;
+    locales = ["en_US.UTF-8/UTF-8" "ja_JP.UTF-8/UTF-8"];
+  };
+
   # オフライン man (home-configuration.nix) の doc ビルドを無効化。
   # HM の scrubDerivations が context なしの nixpkgs source パスを options.json
   # に焼き込み "without a proper context" 警告を出すのを止める。Web マニュアルは無影響。
