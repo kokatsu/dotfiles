@@ -29,6 +29,10 @@ end
 vim.opt.whichwrap = 'b,s,h,l,<,>,[,],~'
 
 vim.opt.expandtab = true
+-- tabstop=8 のまま shiftwidth=2 にすると、go.mod の行頭で Tab が空白を挿入する
+vim.opt.tabstop = 2
+vim.opt.softtabstop = -1
+vim.opt.shiftwidth = 0
 
 -- https://zenn.dev/vim_jp/articles/511d7982a64967
 vim.opt.cursorline = true
