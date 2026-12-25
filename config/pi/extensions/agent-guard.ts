@@ -61,11 +61,19 @@ export function targetPath(input: string, cwd: string): string {
   return path.resolve(cwd, p);
 }
 
-// Tools that only read, plus subagent, whose child `pi` loads this extension
-// and checks its own tool calls. Any other tool, such as powershell or one a
-// project enables with a `+name` defaultTools entry, may run commands this
-// guard never sees.
-const passThroughTools = new Set(['read', 'grep', 'find', 'ls', 'subagent']);
+// Tools that only read (ffgrep and fffind come from pi-fff), plus subagent,
+// whose child `pi` loads this extension and checks its own tool calls. Any
+// other tool, such as powershell or one a project enables with a `+name`
+// defaultTools entry, may run commands this guard never sees.
+const passThroughTools = new Set([
+  'read',
+  'grep',
+  'find',
+  'ls',
+  'ffgrep',
+  'fffind',
+  'subagent',
+]);
 
 export default function (pi: ExtensionAPI) {
   pi.on('tool_call', async (event, ctx) => {
