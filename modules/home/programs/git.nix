@@ -1,4 +1,5 @@
 {
+  config,
   lib,
   pkgs,
   ...
@@ -34,23 +35,24 @@
         lf = "log --pretty=fuller";
         # Conventional Commit の種類ごとに背景色とアイコンを付ける。
         # https://www.nerdfonts.com/cheat-sheet
-        # https://catppuccin.com/palette/
         lg = let
+          p = config.catppuccinLib.palettes.${config.catppuccin.flavor};
+          rgb = color: "${toString color.rgb.r};${toString color.rgb.g};${toString color.rgb.b}";
           # 件名は %C(reset) が出す ESC[m の直後に始まる。途中の語には合わせない
-          badge = type: rgb: icon: ''-e 's/(\x1b\[m)(${type}(\([^)]*\))?!?:)/\1\x1b[48;2;${rgb}m\x1b[30m ${icon} \2 \x1b[0m/' '';
+          badge = type: color: icon: ''-e 's/(\x1b\[m)(${type}(\([^)]*\))?!?:)/\1\x1b[48;2;${rgb color};38;2;${rgb p.base}m ${icon} \2 \x1b[0m/' '';
         in
           lib.concatStrings [
             "!f() { git log --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' -n 30 --color=always \"$@\" | sed -E "
-            (badge "feat" "137;220;235" "󱕅") # nf-md-shimmer
-            (badge "fix" "243;139;168" "󰃤") # nf-md-bug
-            (badge "chore" "203;166;247" "󰃢") # nf-md-broom
-            (badge "docs" "148;226;213" "󰈙") # nf-md-file_document
-            (badge "style" "250;179;135" "󰏘") # nf-md-palette
-            (badge "test" "180;190;254" "󰙨") # nf-md-test_tube
-            (badge "refactor" "166;227;161" "") # nf-fa-recycle
-            (badge "ci" "137;180;250" "󱓞") # nf-md-rocket_launch
-            (badge "build" "245;194;231" "󰡢") # nf-md-crane
-            (badge "perf" "249;226;175" "") # nf-fa-bolt
+            (badge "feat" p.sky "󱕅") # nf-md-shimmer
+            (badge "fix" p.red "󰃤") # nf-md-bug
+            (badge "chore" p.mauve "󰃢") # nf-md-broom
+            (badge "docs" p.teal "󰈙") # nf-md-file_document
+            (badge "style" p.peach "󰏘") # nf-md-palette
+            (badge "test" p.lavender "󰙨") # nf-md-test_tube
+            (badge "refactor" p.green "") # nf-fa-recycle
+            (badge "ci" p.blue "󱓞") # nf-md-rocket_launch
+            (badge "build" p.pink "󰡢") # nf-md-crane
+            (badge "perf" p.yellow "") # nf-fa-bolt
             "; }; f"
           ];
         lh = "log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%H %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' --graph";
