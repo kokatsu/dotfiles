@@ -50,8 +50,8 @@ local linters = new Mapping<String, Step> {
     glob = "tests/*.lua"
     check = "selene --config config/nvim/selene.toml {{files}}"
   }
-  ["lua-lint-yazi"] {
-    glob = "config/yazi/*.lua"
+  ["lua-lint-rex-yazi"] {
+    glob = List("config/rex/*.lua", "config/yazi/*.lua")
     check = "selene {{files}}"
   }
   ["lua-format"] {
