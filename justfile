@@ -193,6 +193,11 @@ typos-fix:
 zeno-restart-test:
     zsh tests/test-zeno-restart.zsh "${ZENO_ROOT:-$HOME/.config/zsh/plugins/zeno.zsh}"
 
+# The results depend on timing, so it is not in test_recipes
+# Verify keys typed while Zsh starts take effect, and measure the delays
+zsh-startup-test *args:
+    zsh scripts/check-zsh-startup.zsh {{ args }}
+
 # Test Neovim custom plugins (smoke test)
 nvim-test:
     nvim --headless --clean -l tests/test-nvim-config.lua
