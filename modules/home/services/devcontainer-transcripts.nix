@@ -17,9 +17,10 @@
   sync = pkgs.writeShellScript "devcontainer-transcripts-sync" ''
     set -euo pipefail
     export PATH="${lib.makeBinPath [pkgs.docker-client pkgs.coreutils]}"
-    owner="$(id -u):$(id -g)"
     unlogged="${configDir}/statusline-unlogged"
-    docker volume ls --quiet | while IFS= read -r volume; do
+    volumes=$(docker volume ls --quiet)
+    mounts=()
+    while IFS= read -r volume; do
       case $volume in
         *-claude | claude-code-config-*) ;;
         *) continue ;;
@@ -27,40 +28,45 @@
       projects="${configDir}/projects/devcontainer-$volume"
       # 先に作らないと docker が root の所有で作る
       mkdir -p "$projects" "$unlogged"
-      # volume の projects はコンテナのユーザーだけが読める (700) ので root で読み、
-      # 写したものをホストのユーザーの所有に変える
-      docker run --rm --network none --env OWNER="$owner" \
-        --volume "$volume:/src:ro" --volume "$projects:/projects" --volume "$unlogged:/unlogged" \
-        alpine:3.25 sh -euo pipefail -c '
-          # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短いので、大きさも比べる
-          list() {
-            find . -type f "$@" -exec stat -c "%Y %s %n" {} + | sort
-          }
-          copy() {
-            src=$1 dst=$2
-            shift 2
-            [ -d "$src" ] || return 0
-            # 1 件ずつ比べると、数千件では stat の起動だけで数秒かかる
-            (cd "$dst" && list "$@") >/tmp/copied
-            cd "$src"
-            list "$@" | comm -23 - /tmp/copied | cut -d " " -f 3- | while IFS= read -r f; do
-              d="$dst/$f"
-              [ ! "$d" -nt "$f" ] || continue
-              mkdir -p "$(dirname "$d")"
-              # cc-statusline は *.jsonl を読み、statusline-unlogged の古い *.tmp を消すので、
-              # どちらでもない名前で書いてから置き換える
-              cp "$f" "$d.part"
-              chown "$OWNER" "$d.part"
-              touch -r "$f" "$d.part"
-              mv "$d.part" "$d"
-            done
-            find "$dst" -type d ! -user "''${OWNER%:*}" -exec chown "$OWNER" {} +
-          }
-          copy /src/projects /projects -name "*.jsonl"
+      mounts+=(--volume "$volume:/claude/$volume:ro" --volume "$projects:/projects/$volume")
+    done <<<"$volumes"
+    [ ''${#mounts[@]} -gt 0 ] || exit 0
+    # 比較よりコンテナの起動のほうが重いので、全部の volume を 1 つのコンテナで写す。
+    # volume の projects はコンテナのユーザーだけが読める (700) ので root で読み、
+    # 写したものをホストのユーザーの所有に変える
+    docker run --rm --network none --env OWNER="$(id -u):$(id -g)" \
+      "''${mounts[@]}" --volume "$unlogged:/unlogged" \
+      alpine:3.25 sh -euo pipefail -c '
+        # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短いので、大きさも比べる
+        list() {
+          find . -type f "$@" -exec stat -c "%Y %s %n" {} + | sort
+        }
+        copy() {
+          src=$1 dst=$2
+          shift 2
+          [ -d "$src" ] || return 0
+          # 1 件ずつ比べると、数千件では stat の起動だけで数秒かかる
+          (cd "$dst" && list "$@") >/tmp/copied
+          cd "$src"
+          list "$@" | comm -23 - /tmp/copied | cut -d " " -f 3- | while IFS= read -r f; do
+            d="$dst/$f"
+            [ ! "$d" -nt "$f" ] || continue
+            mkdir -p "$(dirname "$d")"
+            # cc-statusline は *.jsonl を読み、statusline-unlogged の古い *.tmp を消すので、
+            # どちらでもない名前で書いてから置き換える
+            cp "$f" "$d.part"
+            chown "$OWNER" "$d.part"
+            touch -r "$f" "$d.part"
+            mv "$d.part" "$d"
+          done
+          find "$dst" -type d ! -user "''${OWNER%:*}" -exec chown "$OWNER" {} +
+        }
+        for volume in /claude/*; do
+          copy "$volume/projects" "/projects/''${volume##*/}" -name "*.jsonl"
           # cc-statusline は 25 時間更新のない *.bin を消す。それより古いものを写すと、消すたびに写し直す
-          copy /src/statusline-unlogged /unlogged -name "*.bin" -mmin -1500
-        '
-    done
+          copy "$volume/statusline-unlogged" /unlogged -name "*.bin" -mmin -1500
+        done
+      '
   '';
 in
   lib.mkMerge [
