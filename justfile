@@ -267,12 +267,14 @@ report-agent-session-test:
     bash tests/test-report-agent-session.sh
 
 # A deleted mod leaves its ignored .claude-plugin/types behind, so skip mods with no other file.
-# Run every Claude Code mod's tests
+# `validate` reports type errors as warnings, which only --strict turns into failures.
+# Type-check and test every Claude Code mod
 mods-test:
     @for dir in config/claude/mods/*/; do \
       file=$(find "$dir" -path "${dir}.claude-plugin/types" -prune -o -type f -print -quit) || exit $?; \
       [ -n "$file" ] || continue; \
-      echo "claude plugin test: $dir"; \
+      echo "claude plugin validate and test: $dir"; \
+      report=$(claude plugin validate --strict "$dir") || { echo "$report"; exit 1; }; \
       claude plugin test "$dir" || exit $?; \
     done
 

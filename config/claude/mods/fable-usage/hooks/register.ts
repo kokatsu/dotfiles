@@ -160,7 +160,7 @@ export const register: Register = (on) => {
     const slotsDir = `${cacheBase}.slots`;
     const theme = (await $.process.run(THEME_ARGV)).stdout;
     const known = Object.hasOwn(PALETTES, theme);
-    const palette = known ? PALETTES[theme] : ANSI;
+    const palette = (known && PALETTES[theme]) || ANSI;
     // Sessions share the reading but not the theme, so each theme renders to
     // its own file: statusline.sh picks the same name.
     const lineFile = `${cacheBase}.${known ? theme : 'default'}`;
