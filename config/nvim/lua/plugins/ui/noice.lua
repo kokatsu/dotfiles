@@ -51,6 +51,16 @@ return {
         },
         view = 'split',
       },
+      -- noice の既定の経路は :! の出力と終了コードを拾わず、どこにも表示しない
+      -- https://github.com/folke/noice.nvim/pull/1098
+      {
+        filter = {
+          event = 'msg_show',
+          kind = { 'shell_out', 'shell_err', 'shell_ret' },
+        },
+        view = 'notify',
+        opts = { merge = true, title = 'Shell' },
+      },
     },
   },
 }
