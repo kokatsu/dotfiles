@@ -205,5 +205,16 @@ export default defineConfig(() => {
     });
   }
 
-  return { snippets };
+  return {
+    snippets,
+    history: {
+      // 履歴の行は ID や時刻も持つので、fzf.nix の Ctrl+Y (行全体) の代わりにコマンドの列を写す。
+      // zeno は列の中のタブと改行を U+001F と U+001E に置き換えている
+      fzfOptions: isWSL
+        ? [
+          `--bind='ctrl-y:execute-silent(printf %s {s7} | tr "\\037\\036" "\\t\\n" | xsel -ib)'`,
+        ]
+        : [],
+    },
+  };
 });

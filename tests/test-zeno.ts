@@ -4,7 +4,7 @@ const temporary = await Deno.makeTempDir({ prefix: 'zeno-test-' });
 await Deno.mkdir(`${temporary}/config/zeno`, { recursive: true });
 await Deno.writeTextFile(
   `${temporary}/config/zeno/config.ts`,
-  'import { defineConfig } from "jsr:@yuki-yano/zeno@^0.4.1";\nexport default defineConfig(() => ({ snippets: [{ name: "Nix", keyword: "np", snippet: "nix-preview" }] }));\n',
+  'import { defineConfig } from "jsr:@yuki-yano/zeno@^0.4.1";\nexport default defineConfig(() => ({ snippets: [{ name: "Nix", keyword: "np", snippet: "nix-preview" }], history: { fzfOptions: ["--prompt=\'two words\'"] } }));\n',
 );
 const socketPath = `${temporary}/zeno.sock`;
 const env = {
@@ -81,7 +81,10 @@ try {
       `fpath=($ZENO_ROOT/shells/zsh/{functions,widgets} $fpath)
       autoload -Uz zeno zeno-enable-sock zeno-call-client-and-fallback zeno-smart-history-selection
       zle() { : }
-      fzf() { zeno-history-client history query --format smart-lines | tail -n 1 }
+      fzf() {
+        [[ $1 == '--prompt=two words' ]] || { print -ru2 "fzf got $1"; return 2 }
+        zeno-history-client history query --format smart-lines | tail -n 1
+      }
       zeno-call-client-and-fallback history log --cmd "$1" >&2
       zeno-smart-history-selection
       print -rn -- "$BUFFER"
