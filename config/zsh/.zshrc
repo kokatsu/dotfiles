@@ -190,7 +190,11 @@ typeset +x SAVEHIST=50000
 # 既定の ~/.bash_history をホーム直下に作らせないため、既定のままなら bash の履歴保存を止める
 export PROMPT_COMMAND='[[ ${HISTFILE-} == ~/.bash_history ]] && unset HISTFILE'
 setopt hist_ignore_all_dups
-setopt hist_reduce_blanks
+# hist_reduce_blanks は、補完が残す末尾の空白などをまとめて重複を減らす。複数行のコマンドでは
+# \ で続けた行をつなげ、コメントも消してしまうので、1 行のときだけ使う
+zshaddhistory() {
+  [[ $1 == *$'\n'?* ]] && unsetopt hist_reduce_blanks || setopt hist_reduce_blanks
+}
 # zsh は終了時に履歴ファイルを書き直す。share_history だけだと、そのとき全件の実行時刻が消える
 setopt extended_history
 setopt hist_save_no_dups
