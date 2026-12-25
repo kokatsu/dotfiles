@@ -47,7 +47,7 @@ in {
         added_style = "bold fg:green bg:surface1";
         deleted_style = "bold fg:blue  bg:surface1";
         # nf-md-slash_forward nf-md-plus_minus
-        format = "[ 󰿟  ](fg:sky bg:surface1)[+$added]($added_style)[-$deleted]($deleted_style)";
+        format = "([ 󰿟  ](fg:sky bg:surface1)([+$added]($added_style))([-$deleted]($deleted_style)))";
       };
       git_status = {
         conflicted = "󰞇 "; # nf-md-sword_cross
@@ -62,7 +62,7 @@ in {
         deleted = "󰮘 ×\${count} "; # nf-md-file_remove
         style = "bold fg:maroon bg:surface1";
         # nf-md-slash_forward nf-fa-file_arrow_up
-        format = "[ 󰿟  ](fg:sky bg:surface1)[$all_status$ahead_behind]($style)[](fg:surface1)";
+        format = "([ 󰿟  ](fg:sky bg:surface1)[$all_status$ahead_behind]($style))[](fg:surface1)";
       };
       fill = {
         symbol = " ";
