@@ -191,7 +191,7 @@ typeset +x SAVEHIST=50000
 export PROMPT_COMMAND='[[ ${HISTFILE-} == ~/.bash_history ]] && unset HISTFILE'
 setopt hist_ignore_all_dups
 setopt hist_reduce_blanks
-# 履歴に実行時刻と所要時間を記録する (fc -li で参照可能)
+# zsh は終了時に履歴ファイルを書き直す。share_history だけだと、そのとき全件の実行時刻が消える
 setopt extended_history
 setopt hist_save_no_dups
 # history / fc コマンド自体は履歴に残さない
