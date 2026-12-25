@@ -53,25 +53,25 @@ vim.keymap.set('n', '<leader>yP', function()
 end, { desc = 'Copy current directory path to clipboard (relative to cwd)' })
 
 vim.keymap.set('n', '<leader>yd', function()
-  local diagnostics = vim.diagnostic.get(0)
-  local cursor_line = vim.fn.line('.')
+  local lnum = vim.fn.line('.') - 1
+  -- 行の先頭で終わる範囲は前の行の改行までを指すため、open_float と同じく除く
+  local diagnostics = vim.tbl_filter(function(diagnostic)
+    return diagnostic.lnum == lnum or diagnostic.end_lnum ~= lnum or diagnostic.end_col ~= 0
+  end, vim.diagnostic.get(0, { lnum = lnum }))
+  if #diagnostics == 0 then
+    vim.notify('カーソル行に診断メッセージがありません', vim.log.levels.WARN)
+    return
+  end
 
-  local current_diagnostic = nil
+  local messages = {}
   for _, diagnostic in ipairs(diagnostics) do
-    if diagnostic.lnum == cursor_line - 1 then
-      current_diagnostic = diagnostic
-      break
-    end
+    table.insert(messages, diagnostic.message)
   end
 
-  if current_diagnostic then
-    local message = current_diagnostic.message
-    vim.fn.setreg('+', message)
-    vim.notify('診断メッセージをコピーしました: ' .. message, vim.log.levels.INFO)
-  else
-    vim.notify('カーソル位置に診断メッセージがありません', vim.log.levels.WARN)
-  end
-end, { desc = 'Copy diagnostic at cursor' })
+  local all_messages = table.concat(messages, '\n')
+  vim.fn.setreg('+', all_messages)
+  vim.notify('診断メッセージをコピーしました: ' .. all_messages, vim.log.levels.INFO)
+end, { desc = 'Copy diagnostics on cursor line' })
 
 vim.keymap.set('n', '<leader>yD', function()
   local diagnostics = vim.diagnostic.get(0)

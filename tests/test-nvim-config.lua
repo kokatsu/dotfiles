@@ -353,6 +353,30 @@ test('SQL helper rejects Markdown prose', function()
   end)
 end)
 
+test('<leader>yd copies every diagnostic on the cursor line', function()
+  require('config.keymaps.tools')
+  local copy = vim.fn.maparg('<leader>yd', 'n', false, true).callback
+  with_buffer('lua', { 'one', 'two', 'three', 'four' }, 2, function()
+    vim.diagnostic.set(vim.api.nvim_create_namespace('test-types'), 0, {
+      { lnum = 1, col = 0, message = 'type error' },
+      { lnum = 3, col = 0, message = 'other line' },
+    })
+    vim.diagnostic.set(vim.api.nvim_create_namespace('test-lint'), 0, {
+      { lnum = 0, col = 0, end_lnum = 2, end_col = 1, message = 'lint warning' },
+      { lnum = 0, col = 0, end_lnum = 1, end_col = 0, message = 'previous line' },
+    })
+    copy()
+    local copied = vim.fn.getreg('+', 1, true)
+    table.sort(copied)
+    assert_true(vim.deep_equal(copied, { 'lint warning', 'type error' }), vim.inspect(copied))
+
+    vim.diagnostic.reset(nil, 0)
+    vim.fn.setreg('+', 'sentinel')
+    copy()
+    assert_true(vim.fn.getreg('+') == 'sentinel', 'clipboard changed without diagnostics')
+  end)
+end)
+
 test('code block helper yanks contents without fences or language restriction', function()
   with_buffer('markdown', { '~~~lua', 'local value = 1', 'print(value)', '~~~' }, 2, function()
     codeblock.yank_current()
