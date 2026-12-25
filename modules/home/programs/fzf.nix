@@ -19,6 +19,7 @@
         "--info=inline-right"
         "--cycle"
         "--bind=ctrl-/:toggle-preview"
+        "--bind=ctrl-left:backward-word,ctrl-right:forward-word"
       ]
       ++ lib.optionals isWSL [
         # WSLg が X と Windows のクリップボードを同期する。fzf はこの引用を解釈する。

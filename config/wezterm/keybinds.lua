@@ -104,12 +104,6 @@ local unified_keys = {
       window:set_position(screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) / 2)
     end),
   },
-  -- `Ctrl + 左矢印` で前の単語に移動 (Esc+b)
-  -- selene: allow(bad_string_escape)
-  { key = 'LeftArrow', mods = 'CTRL', action = act.SendString('\x1bb') },
-  -- `Ctrl + 右矢印` で次の単語に移動 (Esc+f)
-  -- selene: allow(bad_string_escape)
-  { key = 'RightArrow', mods = 'CTRL', action = act.SendString('\x1bf') },
   { key = 'L', mods = 'CTRL', action = act.ShowDebugOverlay },
   { key = ';', mods = 'CTRL', action = act.IncreaseFontSize },
   { key = '-', mods = 'CTRL', action = act.DecreaseFontSize },
