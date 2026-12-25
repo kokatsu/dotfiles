@@ -13,8 +13,9 @@ if [[ ${1:-} == --resume ]]; then
   # config/wezterm/keybinds.lua の Ctrl+Shift+R と同じ形
   pattern='(?:(?:nono|dc)-agent(?: [^ ]+)*? )?(?:claude --resume|codex resume) [0-9a-f-]{36}'
 else
-  # URL は ASCII に限り、続く日本語の文を含めない
-  pattern='https?://[\x21\x23-\x26\x28\x2a-\x3b\x3d\x3f-\x5c\x5e\x5f\x61-\x7e]+'
+  # URL は ASCII に限り、続く日本語の文を含めない。かっこは対になっているときだけ含める
+  url_chars='\x21\x23-\x26\x2a-\x3b\x3d\x3f-\x5a\x5c\x5e\x5f\x61-\x7e'
+  pattern="https?://(?:[$url_chars]|\([$url_chars]*\)|\[[$url_chars]*\])+"
   pattern+='|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b'
   # 先頭が /、./、../、~/ のパスと、src/main.rs のように / を含む相対パス
   pattern+='|(?<![\w/.~-])(?:(?:~|\.{1,2})?/[\w.@%+~-]+|[\w.@%+~-]+/[\w.@%+~-]+)(?:/[\w.@%+~-]+)*(?::\d+(?::\d+)?)?'

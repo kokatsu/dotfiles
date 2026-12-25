@@ -1080,6 +1080,12 @@ expect_candidates resume --resume <<EOF
 codex resume $uuid
 nono-agent --allow . claude --resume $uuid
 EOF
+REX_TEST_SCREEN='[Rex](https://example.org/Rex_(dinosaur)), (http://[::1]:8000/a), see https://example.org/b(参照)' \
+  expect_candidates 'brackets in URLs' <<EOF
+https://example.org/b
+http://[::1]:8000/a
+https://example.org/Rex_(dinosaur)
+EOF
 REX_TEST_SCREEN='nothing here' expect_candidates none --resume </dev/null
 
 printf 'herdr script tests passed\n'
