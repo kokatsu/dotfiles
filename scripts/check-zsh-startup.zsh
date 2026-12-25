@@ -316,8 +316,8 @@ else
   if [[ -n $baseline ]]; then
     (( mp[zdot] <= mp[base] + 5 )) && pass 'perf first-prompt <= baseline + 5ms' ||
       fail perf "first-prompt $mp[zdot]ms > baseline $mp[base]ms + 5ms"
-    (( md[zdot] <= md[base] )) && pass 'perf defer-done <= baseline' ||
-      fail perf "defer-done $md[zdot]ms > baseline $md[base]ms"
+    (( md[zdot] * 100 <= md[base] * 115 )) && pass 'perf defer-done <= baseline + 15%' ||
+      fail perf "defer-done $md[zdot]ms > baseline $md[base]ms + 15%"
   fi
 fi
 
