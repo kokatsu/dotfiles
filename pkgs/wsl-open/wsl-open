@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
-# Open a URL in the Windows default browser from WSL.
-# wslview fails under PowerShell's Constrained Language Mode, cmd.exe would
-# parse the URL's | > ^ % as shell syntax, and explorer.exe opens File
-# Explorer instead of the browser for URLs with a query string.
+# Open URLs, files or directories with their default Windows applications from WSL.
+# PowerShell is slow to start and runs $(...) in file names, cmd.exe would parse the
+# URL's | > ^ % as shell syntax, and explorer.exe opens File Explorer instead of the
+# browser for URLs with a query string.
 set -euo pipefail
 
 [ -n "${1:-}" ] || exit 1
-exec rundll32.exe url.dll,FileProtocolHandler "$1"
+status=0
+for target; do
+  handler=url.dll,FileProtocolHandler
+  if [ -e "$target" ]; then
+    # url.dll has no Unicode entry point, so it cannot open every file name
+    handler=shell32.dll,ShellExec_RunDLL
+    target=$(wslpath -w -- "$target") || {
+      status=$?
+      continue
+    }
+  fi
+  rundll32.exe "$handler" "$target" || status=$?
+done
+exit "$status"

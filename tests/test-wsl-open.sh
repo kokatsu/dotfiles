@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# wsl-open が URL を cmd.exe の構文解析に通さず、DLL 指定と別の 1 引数のまま
+# wsl-open が URL とファイル名をシェルの構文解析に通さず、DLL 指定と別の 1 引数のまま
 # rundll32.exe へ渡すことと、WSL 用に生成した LazyGit の openLink が URL を 1 引数のまま
 # wsl-open へ渡すことを確かめる。Windows 側の実行ファイルはすべて偽物に差し替える。
 
@@ -42,6 +42,46 @@ for url in \
     fail "$url: $(<"$TEST_LOG")"
   fi
 done
+
+# wslpath は WSL にしかない
+cat >"$test_dir/bin/wslpath" <<'MOCK'
+#!/usr/bin/env bash
+[[ $# == 3 && $1 == -w && $2 == -- && $3 != unmapped ]] && printf 'C:\%s\n' "$3"
+MOCK
+chmod +x "$test_dir/bin/wslpath"
+cd "$test_dir"
+mkdir 'a dir'
+# shellcheck disable=SC2016 # 展開されずに届くことを確かめる
+files=('a dir' 'a b&c,d.html' '☃$(id)%PATH%.html' -x.html)
+touch -- "${files[@]:1}"
+for file in "${files[@]}"; do
+  : >"$TEST_LOG"
+  if "$repo_root/pkgs/wsl-open/wsl-open" "$file" &&
+    [[ $(<"$TEST_LOG") == "rundll32.exe 2"$'\n'"shell32.dll,ShellExec_RunDLL"$'\n'"C:\\$file" ]]; then
+    pass "file: $file"
+  else
+    fail "file: $file: $(<"$TEST_LOG")"
+  fi
+done
+
+: >"$TEST_LOG"
+rc=0
+TEST_RC=1 "$repo_root/pkgs/wsl-open/wsl-open" 'a dir' https://example.com/ || rc=$?
+if [[ $rc == 1 && $(grep -c '^rundll32.exe' "$TEST_LOG") == 2 ]]; then
+  pass 'opens the rest after a failure and reports it'
+else
+  fail "several arguments: exit $rc: $(<"$TEST_LOG")"
+fi
+
+touch unmapped
+: >"$TEST_LOG"
+rc=0
+"$repo_root/pkgs/wsl-open/wsl-open" unmapped 'a dir' || rc=$?
+if [[ $rc == 1 && $(grep -c '^rundll32.exe' "$TEST_LOG") == 1 ]]; then
+  pass 'opens the rest after wslpath fails and reports it'
+else
+  fail "wslpath failure: exit $rc: $(<"$TEST_LOG")"
+fi
 
 rc=0
 TEST_RC=1 "$repo_root/pkgs/wsl-open/wsl-open" https://example.com/ || rc=$?
