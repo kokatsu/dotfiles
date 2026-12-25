@@ -35,31 +35,24 @@
         # Conventional Commit の種類ごとに背景色とアイコンを付ける。
         # https://www.nerdfonts.com/cheat-sheet
         # https://catppuccin.com/palette/
-        # feat: nf-md-shimmer rgb(137, 220, 235)
-        # fix: nf-md-bug rgb(243, 139, 168)
-        # chore: nf-md-broom rgb(203, 166, 247)
-        # docs: nf-md-file_document rgb(148, 226, 213)
-        # style: nf-md-palette rgb(250, 179, 135)
-        # test: nf-md-test_tube rgb(180, 190, 254)
-        # refactor: nf-fa-recycle rgb(166, 227, 161)
-        # ci: nf-md-rocket_launch rgb(137, 180, 250)
-        # build: nf-md-crane rgb(245, 194, 231)
-        # perf: nf-fa-bolt rgb(249, 226, 175)
-        lg = lib.concatStrings [
-          "!f() { "
-          "        git log --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' -n 30 --color=always \"$@\" | "
-          "        sed -E     "
-          "        -e 's/(feat)(\\(.*\\))?:/\\x1b[48;2;137;220;235m\\x1b[30m 󱕅 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(fix)(\\(.*\\))?:/\\x1b[48;2;243;139;168m\\x1b[30m 󰃤 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(chore)(\\(.*\\))?:/\\x1b[48;2;203;166;247m\\x1b[30m 󰃢 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(docs)(\\(.*\\))?:/\\x1b[48;2;148;226;213m\\x1b[30m 󰈙 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(style)(\\(.*\\))?:/\\x1b[48;2;250;179;135m\\x1b[30m 󰏘 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(test)(\\(.*\\))?:/\\x1b[48;2;180;190;254m\\x1b[30m 󰙨 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(refactor)(\\(.*\\))?:/\\x1b[48;2;166;227;161m\\x1b[30m  \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(ci)(\\(.*\\))?:/\\x1b[48;2;137;180;250m\\x1b[30m 󱓞 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(build)(\\(.*\\))?:/\\x1b[48;2;245;194;231m\\x1b[30m 󰡢 \\1\\2: \\x1b[0m/'     "
-          "        -e 's/(perf)(\\(.*\\))?:/\\x1b[48;2;249;226;175m\\x1b[30m  \\1\\2: \\x1b[0m/' ;     }; f"
-        ];
+        lg = let
+          # 件名は %C(reset) が出す ESC[m の直後に始まる。途中の語には合わせない
+          badge = type: rgb: icon: ''-e 's/(\x1b\[m)(${type}(\([^)]*\))?!?:)/\1\x1b[48;2;${rgb}m\x1b[30m ${icon} \2 \x1b[0m/' '';
+        in
+          lib.concatStrings [
+            "!f() { git log --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' -n 30 --color=always \"$@\" | sed -E "
+            (badge "feat" "137;220;235" "󱕅") # nf-md-shimmer
+            (badge "fix" "243;139;168" "󰃤") # nf-md-bug
+            (badge "chore" "203;166;247" "󰃢") # nf-md-broom
+            (badge "docs" "148;226;213" "󰈙") # nf-md-file_document
+            (badge "style" "250;179;135" "󰏘") # nf-md-palette
+            (badge "test" "180;190;254" "󰙨") # nf-md-test_tube
+            (badge "refactor" "166;227;161" "") # nf-fa-recycle
+            (badge "ci" "137;180;250" "󱓞") # nf-md-rocket_launch
+            (badge "build" "245;194;231" "󰡢") # nf-md-crane
+            (badge "perf" "249;226;175" "") # nf-fa-bolt
+            "; }; f"
+          ];
         lh = "log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%H %C(bold blue)(%ad)%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' --graph";
         lm = "!f() { author=$(git config user.name); git log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%h %C(bold blue)(%ad)%C(auto)%d %C(reset)%s' --author=\"$author\" --graph; }; f";
         ls = "log --date=format-local:'%Y/%m/%d %a %H:%M' --pretty=format:'%C(yellow)%h %C(bold blue)(%ad) %C(reset)%C(brightblack)[%cd]%C(auto)%d %C(reset)%s %C(bold magenta)<%an>' --graph";
