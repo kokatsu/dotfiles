@@ -73,6 +73,39 @@ try {
   if (!response.includes('nix-preview')) {
     throw new Error('Zeno socket snippet failed');
   }
+  // fzf shows and returns single lines, so line breaks and tabs have to survive the trip.
+  const command = 'for word in one two; do\n\techo "$word"\ndone';
+  const history = await new Deno.Command('zsh', {
+    args: [
+      '-dfc',
+      `fpath=($ZENO_ROOT/shells/zsh/{functions,widgets} $fpath)
+      autoload -Uz zeno zeno-enable-sock zeno-call-client-and-fallback zeno-smart-history-selection
+      zle() { : }
+      fzf() { zeno-history-client history query --format smart-lines | tail -n 1 }
+      zeno-call-client-and-fallback history log --cmd "$1" >&2
+      zeno-smart-history-selection
+      print -rn -- "$BUFFER"
+      # The hook would stop the server of this test.
+      zshexit_functions=()`,
+      'zsh',
+      command,
+    ],
+    env: {
+      ...env,
+      ZENO_CLIENT_TIMEOUT_SECONDS: '30',
+      LC_ALL: Deno.build.os === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8',
+    },
+    stdout: 'piped',
+    stderr: 'piped',
+  }).output();
+  const restored = new TextDecoder().decode(history.stdout);
+  if (restored !== command) {
+    throw new Error(
+      `Zeno history returned ${JSON.stringify(restored)}: ${
+        new TextDecoder().decode(history.stderr)
+      }`,
+    );
+  }
   const database = await new Deno.Command(Deno.execPath(), {
     args: [
       'eval',
@@ -96,7 +129,7 @@ try {
     throw new Error(new TextDecoder().decode(database.stderr));
   }
   console.log(
-    'Zeno offline runtime: TypeScript config, CLI, socket and SQLite passed',
+    'Zeno offline runtime: TypeScript config, CLI, socket, history and SQLite passed',
   );
 } finally {
   if (server && !exited) server.kill('SIGTERM');

@@ -13,6 +13,8 @@
       pname = "zeno.zsh";
       version = builtins.substring 0 12 inputs.zeno-zsh.rev;
       src = inputs.zeno-zsh;
+      # Upstream loses commands with a tab, and its history screen splits commands at line breaks.
+      patches = [./patches/zeno-multiline-history.patch];
       nativeBuildInputs = [prev.jq prev.zsh prev.deno];
       doInstallCheck = true;
       installCheckPhase = ''

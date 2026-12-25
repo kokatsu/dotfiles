@@ -1,0 +1,37 @@
+--- a/shells/zsh/functions/zeno-enable-sock
++++ b/shells/zsh/functions/zeno-enable-sock
+@@ -51,6 +51,7 @@
+   # send as JSON
+   args=( "${@//\\/\\\\}" )         # escape backslash
+   args=( "${(@)args//$'\n'/\\n}" ) # escape new-line
++  args=( "${(@)args//$'\t'/\\t}" ) # escape tab
+   args=( "${(@)args//\"/\\\"}" )   # escape quote
+   args=( "\"${(@)^args}\"" )       # quote
+   printf '{"args":[%s]}' "${(j:,:)args}" >&$fd || {
+--- a/shells/zsh/widgets/zeno-smart-history-selection
++++ b/shells/zsh/widgets/zeno-smart-history-selection
+@@ -237,6 +237,7 @@
+ 
+ if [[ -n $raw_command ]]; then
+   raw_command=${raw_command//$'\x1f'/$'\t'}
++  raw_command=${raw_command//$'\x1e'/$'\n'}
+ fi
+ 
+ if [[ $selected_id == __empty__ ]]; then
+--- a/src/history/query-command.ts
++++ b/src/history/query-command.ts
+@@ -84,10 +84,12 @@
+ const SMART_HISTORY_DELIMITER = "\u00a0";
+ 
+ const sanitizeDisplayField = (value: string): string =>
+-  value.replaceAll("\t", "    ").replaceAll(SMART_HISTORY_DELIMITER, " ");
++  value.replaceAll("\t", "    ").replaceAll("\n", "↵")
++    .replaceAll(SMART_HISTORY_DELIMITER, " ");
+ 
+ const sanitizeRawCommand = (value: string): string =>
+-  value.replaceAll("\t", "\u001f").replaceAll(SMART_HISTORY_DELIMITER, " ");
++  value.replaceAll("\t", "\u001f").replaceAll("\n", "\u001e")
++    .replaceAll(SMART_HISTORY_DELIMITER, " ");
+ 
+ const formatPath = (pwd: string | null): string => {
+   if (!pwd) {
