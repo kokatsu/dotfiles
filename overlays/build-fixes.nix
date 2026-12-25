@@ -22,6 +22,35 @@ in {
     );
   };
 
+  # nixpkgs の pkl-lsp は JDK 全体を実行時依存に含めるため、使うモジュールだけの JRE で動かす。
+  pkl-lsp-jre = _final: prev: let
+    inherit (prev) pkl-lsp;
+    jdk = prev.jdk25_headless;
+    jre = prev.jre25_minimal.override {
+      inherit jdk;
+      jdkOnBuild = jdk;
+      # jdeps --multi-release 25 --ignore-missing-deps --print-module-deps の結果に jdk.zipfs を足したもの。
+      # jdk.zipfs は jar や zip の中にある標準ライブラリとパッケージを読むのに要る。
+      # 実行時に探されるので jdeps の結果には出ず、欠けても --version は成功する。
+      modules = ["java.base" "java.desktop" "java.management" "java.naming" "java.sql" "jdk.zipfs"];
+    };
+  in {
+    pkl-lsp = guardVersion "pkl-lsp" "0.9.0" pkl-lsp (prev.stdenv.mkDerivation {
+      # gradle.fetchDeps が差し替え後の pname を見る。名前が変わると、元の pkl-lsp が
+      # cache.nixos.org にあるものと別になり、ソースからビルドされる。
+      inherit (pkl-lsp) pname version meta;
+      nativeBuildInputs = [prev.makeBinaryWrapper];
+      dontUnpack = true;
+      installPhase = ''
+        install -Dm644 ${pkl-lsp}/lib/pkl-lsp/pkl-lsp.jar -t $out/lib/pkl-lsp
+        makeWrapper ${jre}/bin/java $out/bin/pkl-lsp --add-flags "-jar $out/lib/pkl-lsp/pkl-lsp.jar"
+      '';
+      doInstallCheck = true;
+      nativeInstallCheckInputs = [prev.versionCheckHook];
+      disallowedRequisites = [jdk];
+    });
+  };
+
   # vulnix は派生名を NVD の製品名と照合するため、別名のパッケージは黙って検出から漏れる。
   vulnix-product-names = _final: prev: {
     vulnix = prev.vulnix.overrideAttrs (old: {
