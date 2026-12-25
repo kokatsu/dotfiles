@@ -251,60 +251,18 @@ local darwin_specific_keys = {
   { key = 'raw:93', mods = 'ALT', action = act.SendString('\\') },
 }
 
-local copy_mode = {
-  { key = 'h', mods = 'NONE', action = act.CopyMode('MoveLeft') },
-  { key = 'j', mods = 'NONE', action = act.CopyMode('MoveDown') },
-  { key = 'k', mods = 'NONE', action = act.CopyMode('MoveUp') },
-  { key = 'l', mods = 'NONE', action = act.CopyMode('MoveRight') },
-  { key = '^', mods = 'NONE', action = act.CopyMode('MoveToStartOfLineContent') },
-  { key = '$', mods = 'NONE', action = act.CopyMode('MoveToEndOfLineContent') },
-  { key = '0', mods = 'NONE', action = act.CopyMode('MoveToStartOfLine') },
-  { key = 'o', mods = 'NONE', action = act.CopyMode('MoveToSelectionOtherEnd') },
-  { key = 'O', mods = 'NONE', action = act.CopyMode('MoveToSelectionOtherEndHoriz') },
-  ---@diagnostic disable-next-line: param-type-mismatch
-  { key = ';', mods = 'NONE', action = act.CopyMode('JumpAgain') },
-  { key = 'w', mods = 'NONE', action = act.CopyMode('MoveForwardWord') },
-  { key = 'b', mods = 'NONE', action = act.CopyMode('MoveBackwardWord') },
-  { key = 'e', mods = 'NONE', action = act.CopyMode('MoveForwardWordEnd') },
-  { key = 't', mods = 'NONE', action = act.CopyMode({ JumpForward = { prev_char = true } }) },
-  { key = 'f', mods = 'NONE', action = act.CopyMode({ JumpForward = { prev_char = false } }) },
-  { key = 'T', mods = 'NONE', action = act.CopyMode({ JumpBackward = { prev_char = true } }) },
-  { key = 'F', mods = 'NONE', action = act.CopyMode({ JumpBackward = { prev_char = false } }) },
-  { key = 'G', mods = 'NONE', action = act.CopyMode('MoveToScrollbackBottom') },
-  { key = 'g', mods = 'NONE', action = act.CopyMode('MoveToScrollbackTop') },
-  { key = 'H', mods = 'NONE', action = act.CopyMode('MoveToViewportTop') },
-  { key = 'L', mods = 'NONE', action = act.CopyMode('MoveToViewportBottom') },
-  { key = 'M', mods = 'NONE', action = act.CopyMode('MoveToViewportMiddle') },
-  { key = 'b', mods = 'CTRL', action = act.CopyMode('PageUp') },
-  { key = 'f', mods = 'CTRL', action = act.CopyMode('PageDown') },
-  { key = 'd', mods = 'CTRL', action = act.CopyMode({ MoveByPage = 0.5 }) },
-  { key = 'u', mods = 'CTRL', action = act.CopyMode({ MoveByPage = -0.5 }) },
-  { key = 'v', mods = 'NONE', action = act.CopyMode({ SetSelectionMode = 'Cell' }) },
-  { key = 'v', mods = 'CTRL', action = act.CopyMode({ SetSelectionMode = 'Block' }) },
-  { key = 'V', mods = 'NONE', action = act.CopyMode({ SetSelectionMode = 'Line' }) },
+-- 既定の copy_mode に足す。同じキーは後の定義が勝つ
+local copy_mode_additions = {
   { key = 'y', mods = 'NONE', action = act.CopyTo('Clipboard') },
   { key = '/', mods = 'NONE', action = act.Search({ CaseSensitiveString = '' }) },
-  { key = '?', mods = 'NONE', action = act.Search({ CaseSensitiveString = '' }) },
   { key = 'n', mods = 'NONE', action = act.CopyMode('NextMatch') },
   { key = 'N', mods = 'NONE', action = act.CopyMode('PriorMatch') },
   {
     key = 'Enter',
     mods = 'NONE',
-    ---@diagnostic disable-next-line: missing-fields
-    action = act.Multiple({ { CopyTo = 'ClipboardAndPrimarySelection' }, { CopyMode = 'Close' } }),
+    -- Close だけではスクロールした位置に残る
+    action = act.Multiple({ act.CopyTo('ClipboardAndPrimarySelection'), act.ScrollToBottom, act.CopyMode('Close') }),
   },
-  { key = 'Escape', mods = 'NONE', action = act.CopyMode('Close') },
-  { key = 'c', mods = 'CTRL', action = act.CopyMode('Close') },
-  { key = 'q', mods = 'NONE', action = act.CopyMode('Close') },
-}
-
-local search_mode = {
-  { key = 'Enter', mods = 'NONE', action = act.CopyMode('PriorMatch') },
-  { key = 'Escape', mods = 'NONE', action = act.CopyMode('Close') },
-  { key = 'n', mods = 'CTRL', action = act.CopyMode('NextMatch') },
-  { key = 'p', mods = 'CTRL', action = act.CopyMode('PriorMatch') },
-  { key = 'r', mods = 'CTRL', action = act.CopyMode('CycleMatchType') },
-  { key = 'u', mods = 'CTRL', action = act.CopyMode('ClearPattern') },
 }
 
 return {
@@ -313,7 +271,7 @@ return {
   -- キーが届かなくなるため、単語移動は Ctrl+矢印 に一本化している
   darwin_keys = merge_keys(unified_keys, darwin_specific_keys),
   key_tables = {
-    copy_mode = copy_mode,
-    search_mode = search_mode,
+    -- mux サーバーも同じ設定を読むが、wezterm.gui は GUI のプロセスにしかない
+    copy_mode = wezterm.gui and merge_keys(wezterm.gui.default_key_tables().copy_mode, copy_mode_additions),
   },
 }
