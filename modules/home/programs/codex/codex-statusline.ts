@@ -129,9 +129,22 @@ const gitInfo = cachedLookup(
         removed += Number(deletions);
       }
     }
+    if (added || removed) return { branch, changes: { added, removed } };
+
+    // The diff leaves out untracked files and staged changes undone in the work tree.
+    const status = await gitOutput(
+      '--no-optional-locks',
+      'status',
+      '--porcelain',
+    );
+    if (status === undefined) return { branch };
+    if (!status) return { branch, changes: 'No uncommitted changes' };
+    const untrackedOnly = status
+      .split('\n')
+      .every((entry) => entry.startsWith('??'));
     return {
       branch,
-      changes: { added, removed, hasEntries: stats !== '' },
+      changes: untrackedOnly ? 'Untracked files only' : 'No line changes',
     };
   },
 );
@@ -320,8 +333,7 @@ function render(state: Record<string, unknown>) {
     cwd && info?.branch && showPr ? openPr(cwd, info.branch) : undefined;
   const changes = info?.changes;
   const changeLabel =
-    changes &&
-    (changes.added || changes.removed
+    typeof changes === 'object'
       ? ({
           type: 'text',
           children: [
@@ -330,9 +342,7 @@ function render(state: Record<string, unknown>) {
             coloredText(`-${changes.removed}`, 'branch-deletions', 'red'),
           ],
         } satisfies TextNode)
-      : changes.hasEntries
-        ? 'No line changes'
-        : 'No uncommitted changes');
+      : changes;
   const inputTokens = number(total.total_input_tokens);
   const outputTokens = number(total.output_tokens);
   const tokens = (inputTokens ?? 0) + (outputTokens ?? 0);
