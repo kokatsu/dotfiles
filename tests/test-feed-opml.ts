@@ -113,10 +113,10 @@ test('watch update counts new entries and preserves failed fetch progress', () =
     'feed',
     'page',
     'New category',
-    'a2\na1',
+    JSON.stringify({ feed: { entry: [{ id: 'a2' }, { id: 'a1' }] } }),
     '',
   ].join('\0');
-  const result = run(execPath, [helperPath, 'apply-check-results'], payload);
+  const result = run(execPath, [helperPath], payload);
   equal(result.code, 0);
   equal(JSON.parse(result.stdout).feeds, {
     'A & B': {

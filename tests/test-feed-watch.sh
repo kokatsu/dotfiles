@@ -42,11 +42,16 @@ MOCK
 cat >"$test_dir/bin/gh" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
-key=$(printf '%s' "$2" | tr -c 'A-Za-z0-9' '_')
+key=$(printf '%s' "$4" | tr -c 'A-Za-z0-9' '_')
 [[ -f "$FEED_TEST_DIR/gh/$key" ]] || exit 1
 cat "$FEED_TEST_DIR/gh/$key"
 MOCK
-chmod +x "$test_dir/bin/curl" "$test_dir/bin/gh"
+cat >"$test_dir/bin/node" <<MOCK
+#!/usr/bin/env bash
+printf 'run\n' >>"$test_dir/node-runs"
+exec "$(command -v node)" "\$@"
+MOCK
+chmod +x "$test_dir/bin/curl" "$test_dir/bin/gh" "$test_dir/bin/node"
 
 fixture_key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
 put_http() { cat >"$test_dir/http/$(fixture_key "$1")"; }
@@ -115,6 +120,8 @@ put_http "$only" <<'XML'
 XML
 
 check
+# node は起動だけで重い。4 件のフィードごとには起動しない。
+[[ $(wc -l <"$test_dir/node-runs") -lt 4 ]]
 assert '.feeds["Alpha & Beta"] == {"last_seen_id":"a3","unread_count":0,"type":"feed","url":"https://example.com/alpha","category":"Cat A"}'
 # htmlUrl の無い outline は xmlUrl を URL に使う。
 assert '.feeds.NoHtml.url == "'"$nohtml"'"'
@@ -281,6 +288,24 @@ printf '<opml><body><outline' >"$FEED_WATCH_OPML_DIR/feeds-extra.opml"
 if check; then exit 1; fi
 cmp "$status_file" "$test_dir/before-opml-failure"
 cp "$test_dir/extra.opml" "$FEED_WATCH_OPML_DIR/feeds-extra.opml"
+
+# XML として読めてもフィードでなければ取得の失敗とみなし、ほかのフィードだけ進める。
+put_http "$alpha" <<<'<html><body>maintenance</body></html>'
+put_http "$nohtml" <<'XML'
+<feed><entry><id>n2</id></entry><entry><id>n1</id></entry></feed>
+XML
+check 2>"$test_dir/not-a-feed"
+grep -Fxq 'Failed to fetch feed: Alpha & Beta' "$test_dir/not-a-feed"
+assert '.feeds["Alpha & Beta"] | .last_seen_id == "a2" and .unread_count == 0'
+assert '.feeds["Pipes | Tabs\tHere"] | .last_seen_id == "n2" and .unread_count == 1'
+
+# 1 件も読めなければ、last_updated も含めて書き換えない。
+cp "$status_file" "$test_dir/before-no-feed"
+put_http "$nohtml" <<<'<html><body>maintenance</body></html>'
+put_http "$extra" <<<'<html><body>maintenance</body></html>'
+if check 2>"$test_dir/no-feed"; then exit 1; fi
+grep -Fq 'All feed fetches failed' "$test_dir/no-feed"
+cmp "$status_file" "$test_dir/before-no-feed"
 
 # The URL must be decoded even when attributes span lines.
 write_opml feeds.opml <<'XML'

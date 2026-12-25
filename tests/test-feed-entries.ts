@@ -1,13 +1,7 @@
-import { deepStrictEqual as equal } from 'node:assert/strict';
-import { execPath } from 'node:process';
+import { deepStrictEqual as equal, throws } from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { feedIds } from '../pkgs/feed-watch/feed-entries.ts';
 import { run } from './test-feed-lib.ts';
-
-const helperPath = fileURLToPath(
-  new URL('../pkgs/feed-watch/feed-watch-helper.ts', import.meta.url),
-);
 
 const fixtures: [string, string, string[]][] = [
   [
@@ -53,9 +47,6 @@ for (const [name, xml, expected] of fixtures) {
     );
     equal(parsed.code, 0);
     equal(feedIds(parsed.stdout), expected);
-    const result = run(execPath, [helperPath, 'feed-ids'], parsed.stdout);
-    equal(result.code, 0);
-    equal(result.stdout, expected.map((id) => `${id}\n`).join(''));
   });
 }
 
@@ -88,7 +79,7 @@ test('lenient XML is accepted by the parser', () => {
   }
 });
 
-test('empty or unrelated documents fail the watch CLI', () => {
+test('empty or unrelated documents are rejected', () => {
   for (const json of [
     '',
     'null',
@@ -96,8 +87,6 @@ test('empty or unrelated documents fail the watch CLI', () => {
     '{"html":{}}',
     '{"feed":{},"rss":{}}',
   ]) {
-    const result = run(execPath, [helperPath, 'feed-ids'], json);
-    equal(result.code, 1);
-    equal(result.stdout, '');
+    throws(() => feedIds(json));
   }
 });

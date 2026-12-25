@@ -40,7 +40,7 @@ feed_opml_entries() {
     feed_run node "$script_dir/feed-opml.ts"
 }
 
-fetch_feed_ids() {
+fetch_feed() {
   local url="$1"
   local content
   # CDN にキャッシュがないと応答が遅くなりうるため、長めに待つ
@@ -49,8 +49,7 @@ fetch_feed_ids() {
   # strict mode は &nbsp; のような未定義実体で失敗するので使わない。代わりに
   # 終了タグの不一致も通るが、--xml-raw-token=false なら途中で切れた応答は失敗する
   printf '%s' "$content" |
-    feed_run yq -p=xml -o=json --xml-raw-token=false '.' |
-    feed_run node "$HELPER" feed-ids
+    feed_run yq -p=xml -o=json --xml-raw-token=false '.'
 }
 
 cmd_check() (
@@ -80,39 +79,26 @@ cmd_check() (
   updates=$(mktemp "${TMPDIR:-/tmp}/feed-watch.XXXXXX") || exit 1
   trap 'rm -f "$updates"' EXIT
 
-  local fetched=0
-
-  local entry category name xml_url html_url
-  while IFS= read -r entry; do
-    category=$(printf '%s' "$entry" | jq -r '.category')
-    name=$(printf '%s' "$entry" | jq -r '.name')
-    xml_url=$(printf '%s' "$entry" | jq -r '.xmlUrl')
-    html_url=$(printf '%s' "$entry" | jq -r '.htmlUrl')
-    local ids type
-
+  local name xml_url html_url category type content
+  while IFS= read -r -d '' name && IFS= read -r -d '' xml_url &&
+    IFS= read -r -d '' html_url && IFS= read -r -d '' category; do
     if [[ "$xml_url" =~ ^https://github\.com/([^/]+/[^/]+)/commits\.atom$ ]]; then
       local repo="${BASH_REMATCH[1]}"
-      ids=$(feed_run gh api "repos/$repo/commits?per_page=100" --jq '.[].sha' 2>/dev/null) || {
+      content=$(feed_run gh api -X GET "repos/$repo/commits?per_page=100" --jq '.[].sha' 2>/dev/null) || {
         echo "Failed to fetch commits for $repo" >&2
         continue
       }
       type=github
     else
-      ids=$(fetch_feed_ids "$xml_url" 2>/dev/null) || {
+      content=$(fetch_feed "$xml_url" 2>/dev/null) || {
         echo "Failed to fetch feed: $name" >&2
         continue
       }
       type=feed
     fi
-    printf '%s\0%s\0%s\0%s\0%s\0' \
-      "$name" "$type" "$html_url" "$category" "$ids" >>"$updates"
-    fetched=$((fetched + 1))
-  done < <(printf '%s' "$entries" | jq -c '.[]')
-
-  if [[ $fetched -eq 0 ]]; then
-    echo "All feed fetches failed; keeping the previous status" >&2
-    exit 1
-  fi
+    printf '%s\0' "$name" "$type" "$html_url" "$category" "$content" >>"$updates"
+  done < <(printf '%s' "$entries" |
+    jq --raw-output0 '.[] | .name, .xmlUrl, .htmlUrl, .category')
 
   feed_status_update apply_check_results "$updates" "$entries"
 )
@@ -123,7 +109,7 @@ apply_check_results() {
     printf '%s\0%s\0' "$status" "$entries"
     cat "$updates"
   } |
-    feed_run node "$HELPER" apply-check-results
+    feed_run node "$HELPER"
 }
 
 cmd_read() {

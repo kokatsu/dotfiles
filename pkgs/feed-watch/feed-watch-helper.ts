@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// feed-watch-helper.ts — feed-watch のデータ変換
+// feed-watch-helper.ts — 取得したフィードを status JSON に反映する
 //
-//   feed-ids             stdin: yq が出力したフィードの JSON
-//                        stdout: エントリの ID (新しい順、1 行 1 件)
-//   apply-check-results  stdin: NUL 区切りで status JSON、OPML の JSON 配列、
-//                        続けて 1 フィードあたり name/type/url/category/ids
-//                        stdout: 更新後の status JSON
+// node は起動だけで重いので、フィードごとには起動せず、全件を 1 回で処理する。
 //
-// ids は改行を含むので区切りは NUL になる。シェル変数は NUL を保持できないため、
+//   stdin:  NUL 区切りで status JSON、OPML の JSON 配列、
+//           続けて 1 フィードあたり name/type/url/category/content
+//   stdout: 更新後の status JSON
+//
+// content は、type が github なら 1 行 1 件の SHA、feed なら yq が出力した JSON。
+// 改行を含むので区切りは NUL になる。シェル変数は NUL を保持できないため、
 // 呼び出し側は一時ファイルへ書き足してから渡す。
 
 import process from 'node:process';
@@ -33,7 +34,7 @@ interface Update {
   type: string;
   url: string;
   category: string;
-  ids: string;
+  content: string;
 }
 
 const UPDATE_FIELDS = 5;
@@ -45,16 +46,22 @@ function str(value: unknown): string {
     : String(value);
 }
 
-function updateFeed(status: Status, update: Update): void {
+// エントリの ID を新しい順に返す。
+function readIds(update: Update): string[] {
+  return update.type === 'github'
+    ? update.content.split('\n').filter(Boolean)
+    : feedIds(update.content);
+}
+
+function updateFeed(status: Status, update: Update, ids: string[]): void {
   const existing = status.feeds[update.name];
 
-  if (update.ids === '') {
+  if (ids.length === 0) {
     // ID が 1 つも取れなかったフィードは、既存エントリの category だけ追随させる
     if (existing) existing.category = update.category;
     return;
   }
 
-  const ids = update.ids.split('\n');
   const latestId = ids[0];
   const prevId = str(existing?.last_seen_id);
 
@@ -109,9 +116,25 @@ function applyCheckResults(input: string): string {
   const entries = JSON.parse(fields[1]) as OpmlFeed[];
   const names = new Set(entries.map((entry) => entry.name));
 
+  let applied = 0;
   for (let i = 2; i + UPDATE_FIELDS <= fields.length - 1; i += UPDATE_FIELDS) {
-    const [name, type, url, category, ids] = fields.slice(i, i + UPDATE_FIELDS);
-    updateFeed(status, { name, type, url, category, ids });
+    const [name, type, url, category, content] = fields.slice(
+      i,
+      i + UPDATE_FIELDS,
+    );
+    const update = { name, type, url, category, content };
+    let ids: string[];
+    try {
+      ids = readIds(update);
+    } catch {
+      console.error(`Failed to fetch feed: ${name}`);
+      continue;
+    }
+    updateFeed(status, update, ids);
+    applied += 1;
+  }
+  if (applied === 0) {
+    throw new Error('All feed fetches failed; keeping the previous status');
   }
 
   // OPML から消えたフィードのエントリを落とす。残しておくと、未読を抱えたまま
@@ -124,28 +147,10 @@ function applyCheckResults(input: string): string {
   return JSON.stringify(status, null, 2);
 }
 
-async function main(): Promise<number> {
-  const action = process.argv[2] ?? '';
-  const input = await text(process.stdin);
-
-  try {
-    switch (action) {
-      case 'feed-ids':
-        for (const id of feedIds(input)) console.log(id);
-        return 0;
-      case 'apply-check-results':
-        console.log(applyCheckResults(input));
-        return 0;
-      default:
-        console.error(`unknown action: ${action}`);
-        return 2;
-    }
-  } catch (error) {
-    // 壊れた入力でスタックトレースを吐かない。呼び出し元には非ゼロ終了で足りる。
-    const reason = error instanceof Error ? error.message : String(error);
-    console.error(`${action}: ${reason}`);
-    return 1;
-  }
+try {
+  console.log(applyCheckResults(await text(process.stdin)));
+} catch (error) {
+  // 壊れた入力でスタックトレースを吐かない。呼び出し元には非ゼロ終了で足りる。
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
 }
-
-process.exitCode = await main();
