@@ -22,11 +22,11 @@ in {
   # Renovate: datasource=github-releases depName=apple/pkl
   pkl = mkBinaryRelease rec {
     pname = "pkl";
-    version = "0.33.1";
+    version = "0.33.2";
     hashes = {
-      "aarch64-darwin" = "sha256-b5Pd9lJKV3G9S2694RAQxt/ujjqJBv/rqo9S+KC6Frc=";
-      "aarch64-linux" = "sha256-SnUgltqxPXQy4fCk8SGYM9+V4eNs4LjUJLDtss1UNvk=";
-      "x86_64-linux" = "sha256-rLypu08xE50J4pXQPJ+yX3ft9adK9OdytWsy3G3BfEQ=";
+      "aarch64-darwin" = "sha256-f5hWkz1QCHB/eE95nJywbNK3yfFUtTNUsbikOijc9jY=";
+      "aarch64-linux" = "sha256-xAlFBz/gcdCFvRdVmh19XsEF7y3//07Q+T0uOqNlqTI=";
+      "x86_64-linux" = "sha256-u+1SrneKG0A6kZ5oWHhiFJvdS2tru4ad9Mkqowv7Lc4=";
     };
     platformMap = {
       "aarch64-darwin" = "macos-aarch64";
