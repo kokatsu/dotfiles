@@ -31,7 +31,7 @@
       # 写したものをホストのユーザーの所有に変える
       docker run --rm --network none --env OWNER="$owner" \
         --volume "$volume:/src:ro" --volume "$projects:/projects" --volume "$unlogged:/unlogged" \
-        alpine:3.20 sh -euo pipefail -c '
+        alpine:3.25 sh -euo pipefail -c '
           # cp と touch の間に追記されると、同じ更新時刻でもコピー先が短いので、大きさも比べる
           list() {
             find . -type f "$@" -exec stat -c "%Y %s %n" {} + | sort
