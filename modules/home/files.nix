@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  dotfilesDir,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isDarwin;
@@ -99,6 +100,8 @@ in {
     };
 
   xdg.configFile = {
+    # 背景画像とロゴは Git で管理しないため、作業ツリーを直接リンクする
+    assets.source = config.lib.file.mkOutOfStoreSymlink "${dotfilesDir}/config/assets";
     "dffy/config".text = ''
       render = md:markdown
       tree-width = 28
