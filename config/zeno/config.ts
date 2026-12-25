@@ -11,6 +11,14 @@ export default defineConfig(() => {
     // Tools
     // -------------------------------------------------------------------------
     { name: 'bat', keyword: 'bag', snippet: 'bat --style grid' },
+    {
+      // Codex は CODEX_HOME に 1 つのディレクトリしか受け付けないので、devcontainer から写した
+      // Codex の記録 (devcontainer-transcripts.nix) は ccusage にだけ渡す
+      name: 'ccusage (with devcontainers)',
+      keyword: 'ccu',
+      snippet:
+        'CODEX_HOME="$CODEX_HOME,$XDG_DATA_HOME/ccusage/codex" bunx ccusage@latest',
+    },
     { name: 'codex --no-daemon', keyword: 'ca', snippet: 'codex --no-daemon' },
     { name: 'fd', keyword: 'fd', snippet: 'fd --hidden' },
     { name: 'eza', keyword: 'e', snippet: 'eza --icons --git' },

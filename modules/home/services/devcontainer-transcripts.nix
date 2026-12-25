@@ -10,9 +10,11 @@
 
   # devcontainer の Claude の設定 volume にある jsonl と、jsonl に残らないコストを持つ
   # cc-statusline の statusline-unlogged/*.bin を、ホストの cc-statusline が読む場所へ写す。
-  # `*-claude` は compose で付けた名前、`claude-code-config-*` は Anthropic の devcontainer の
-  # 例に倣った名前。jsonl の写し先に `devcontainer-` を付けるのは、ホストと同じパスにマウントした
-  # コンテナのセッションがホストの /resume の一覧に混ざらないため。
+  # Codex の jsonl は、ccusage だけが読む場所へ写す (zeno のスニペット)。ホストの Codex の
+  # sessions に入れると、索引に載って記憶の材料になりうる。
+  # `*-claude` と `*-codex` は compose で付けた名前、`claude-code-config-*` と `codex-config-*` は
+  # Anthropic の devcontainer の例に倣った名前。Claude の写し先に `devcontainer-` を付けるのは、
+  # ホストと同じパスにマウントしたコンテナのセッションがホストの /resume の一覧に混ざらないため。
   # docker CLI を Nix から渡すのは、WSL の docker が apt 由来でスケジューラの PATH に無いため
   sync = pkgs.writeShellScript "devcontainer-transcripts-sync" ''
     set -euo pipefail
@@ -22,13 +24,18 @@
     mounts=()
     while IFS= read -r volume; do
       case $volume in
-        *-claude | claude-code-config-*) ;;
+        *-claude | claude-code-config-*)
+          copies="${configDir}/projects/devcontainer-$volume"
+          mounts+=(--volume "$volume:/claude/$volume:ro" --volume "$copies:/projects/$volume")
+          ;;
+        *-codex | codex-config-*)
+          copies="${config.xdg.dataHome}/ccusage/codex/sessions/$volume"
+          mounts+=(--volume "$volume:/codex/$volume:ro" --volume "$copies:/sessions/$volume")
+          ;;
         *) continue ;;
       esac
-      projects="${configDir}/projects/devcontainer-$volume"
       # 先に作らないと docker が root の所有で作る
-      mkdir -p "$projects" "$unlogged"
-      mounts+=(--volume "$volume:/claude/$volume:ro" --volume "$projects:/projects/$volume")
+      mkdir -p "$copies" "$unlogged"
     done <<<"$volumes"
     [ ''${#mounts[@]} -gt 0 ] || exit 0
     # 比較よりコンテナの起動のほうが重いので、全部の volume を 1 つのコンテナで写す。
@@ -66,13 +73,16 @@
           # cc-statusline は 25 時間更新のない *.bin を消す。それより古いものを写すと、消すたびに写し直す
           copy "$volume/statusline-unlogged" /unlogged -name "*.bin" -mmin -1500
         done
+        for volume in /codex/*; do
+          copy "$volume/sessions" "/sessions/''${volume##*/}" -name "*.jsonl"
+        done
       '
   '';
 in
   lib.mkMerge [
     (lib.mkIf isWSL {
       systemd.user.services.devcontainer-transcripts = {
-        Unit.Description = "Copy devcontainer Claude transcripts for cc-statusline";
+        Unit.Description = "Copy devcontainer transcripts for cc-statusline and ccusage";
         Service = {
           Type = "oneshot";
           ExecStart = toString sync;
@@ -80,7 +90,7 @@ in
       };
 
       systemd.user.timers.devcontainer-transcripts = {
-        Unit.Description = "Copy devcontainer Claude transcripts every minute";
+        Unit.Description = "Copy devcontainer transcripts every minute";
         Timer.OnCalendar = "minutely";
         Install.WantedBy = ["timers.target"];
       };
