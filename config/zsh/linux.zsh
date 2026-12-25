@@ -27,7 +27,6 @@ if (( _IS_WSL )); then
   # (プロンプトごとに実行) がそれぞれ 100ms 前後かかるため、使うものだけ残す。
   # PowerShell は起動が遅く、PATH にあると Claude Code の /copy がそれを使うため足さない
   path=(${path:#/mnt/c/*} /mnt/c/Windows/System32 /mnt/c/Windows "/mnt/c/Program Files/WezTerm")
-  export USERPROFILE="/mnt/c/Users/$USERNAME"
   export WEZTERM_HOSTNAME="$(< /proc/sys/kernel/hostname)"
 fi
 
