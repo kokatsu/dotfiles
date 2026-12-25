@@ -45,6 +45,8 @@
   scriptsDir = "${config.xdg.configHome}/herdr/scripts";
   # Rex と共有するスクリプト (terminal-scripts.nix)
   sharedScriptsDir = "${config.xdg.configHome}/terminal/scripts";
+  # inputs.herdr-src の中を直接リンク先にすると、ソース全体が closure に残る
+  integrationAsset = file: builtins.path {path = "${inputs.herdr-src}/src/integration/assets/${file}";};
   # rows_by_agent は既定の行構成を丸ごと置き換えるため、表示したい行をすべて指定する。
   # OSC タイトルは Claude Code のセッション要約と Codex のスレッド名を表示する。
   # herdr-collapse-idle-agents.patch は idle のエージェントを 1 行目だけに畳むため、
@@ -357,13 +359,13 @@ in {
         source = ../../../config/herdr/hooks/report-agent-session.sh;
         executable = true;
       };
-      ".config/herdr/hooks/herdr-agent-state-claude.sh".source = "${inputs.herdr-src}/src/integration/assets/claude/herdr-agent-state.sh";
-      ".config/herdr/hooks/herdr-agent-state-codex.sh".source = "${inputs.herdr-src}/src/integration/assets/codex/herdr-agent-state.sh";
+      ".config/herdr/hooks/herdr-agent-state-claude.sh".source = integrationAsset "claude/herdr-agent-state.sh";
+      ".config/herdr/hooks/herdr-agent-state-codex.sh".source = integrationAsset "codex/herdr-agent-state.sh";
 
       # Pi の状態とセッションを herdr に報告する拡張。`herdr integration install pi` が
       # 書き出すものと同じファイルを、herdr をビルドしたソースから直接置くので
       # herdr の更新に追従する。置き場所は PI_CODING_AGENT_DIR (default.nix) の extensions
-      ".config/pi/extensions/herdr-agent-state.ts".source = "${inputs.herdr-src}/src/integration/assets/pi/herdr-agent-state.ts";
+      ".config/pi/extensions/herdr-agent-state.ts".source = integrationAsset "pi/herdr-agent-state.ts";
 
       # ローカルの config/herdr/plugins は home.file で配置しない:
       # plugin link が symlink を解決して plugin_root が /nix/store になり、
