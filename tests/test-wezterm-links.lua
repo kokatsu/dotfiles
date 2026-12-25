@@ -1,7 +1,7 @@
 -- Run: nvim --headless --clean -l tests/test-wezterm-links.lua
 local handlers = {}
 local actions = {}
-local background_commands = {}
+local opened = {}
 local wezterm_dir = vim.fn.getcwd() .. '/config/wezterm'
 
 package.loaded.wezterm = {
@@ -33,8 +33,8 @@ package.loaded.wezterm = {
       return { spawn = value }
     end,
   },
-  background_child_process = function(args)
-    table.insert(background_commands, args)
+  open_with = function(target)
+    table.insert(opened, target)
   end,
 }
 package.loaded.platform = {
@@ -114,17 +114,21 @@ handlers['open-uri'](window, pane, 'file:///tmp/cancel.rb')
 actions[1].selector.action(window, pane, nil)
 assert(#actions == 1, 'cancel opened a tab')
 handlers['open-uri'](window, pane, 'file:///tmp/report.html')
-assert(vim.deep_equal(background_commands[1], { 'open', '/tmp/report.html' }), 'HTML opener changed')
+assert(vim.deep_equal(opened, { '/tmp/report.html' }), 'HTML was not opened')
 handlers['open-uri'](window, pane, 'file:///tmp/report.html:12:3')
-assert(vim.deep_equal(background_commands[2], { 'open', '/tmp/report.html' }), 'HTML line and column changed opener')
+assert(opened[2] == '/tmp/report.html', 'HTML line and column changed the target')
 assert(handlers['open-uri'](window, pane, 'https://example.com') == nil, 'ordinary URL was intercepted')
 
 local probe_commands = {}
 local errors = {}
 local resolve_ok = true
 local resolve_output = '/work/日本語 project/report.html\n'
+local wslpath_ok = true
 package.loaded.wezterm.run_child_process = function(args)
   table.insert(probe_commands, args)
+  if args[5] == 'wslpath' then
+    return wslpath_ok, '\\\\wsl.localhost\\Ubuntu' .. args[8]:gsub('/', '\\') .. '\n', 'conversion failed'
+  end
   return resolve_ok, resolve_ok and resolve_output or '', 'resolution failed'
 end
 package.loaded.wezterm.log_error = function(message)
@@ -133,25 +137,25 @@ end
 pane.get_user_vars = function()
   return { HERDR_CLIENT = '1' }
 end
-background_commands = {}
+opened = {}
 actions = {}
 handlers['open-uri'](window, pane, 'editor://$PWD/report.html:12:3')
 assert(#probe_commands == 1, 'Herdr HTML path was not resolved')
 assert(vim.deep_equal(vim.list_slice(probe_commands[1], 6), { '--resolve-only', 'report.html' }))
-assert(vim.deep_equal(background_commands[1], { 'open', '/work/日本語 project/report.html' }))
+assert(vim.deep_equal(opened, { '/work/日本語 project/report.html' }))
 assert(#actions == 0, 'HTML opened the editor selector')
 
 resolve_ok = false
 handlers['open-uri'](window, pane, 'editor://$PWD/report.html')
-assert(#background_commands == 1 and #errors == 1, 'failed resolution opened a browser or was not reported')
+assert(#opened == 1 and #errors == 1, 'failed resolution opened a browser or was not reported')
 handlers['open-uri'](window, pane, 'file:///tmp/report.html')
 assert(#probe_commands == 2, 'absolute HTML path unnecessarily queried Herdr')
-assert(vim.deep_equal(background_commands[2], { 'open', '/tmp/report.html' }))
+assert(opened[2] == '/tmp/report.html', 'absolute HTML path was changed')
 
 resolve_ok = true
 resolve_output = 'report.html\n'
 handlers['open-uri'](window, pane, 'editor://$PWD/report.html')
-assert(#background_commands == 2 and #errors == 2, 'relative resolver output opened a browser')
+assert(#opened == 2 and #errors == 2, 'relative resolver output opened a browser')
 
 package.loaded.wezterm.target_triple = 'x86_64-pc-windows-msvc'
 local wsl_platform = dofile(wezterm_dir .. '/platform.lua')
@@ -162,15 +166,23 @@ pane.get_domain_name = function()
 end
 resolve_output = '/work/日本語 project/report.html\n'
 handlers['open-uri'](window, pane, 'editor://$PWD/report.html')
-local probe = probe_commands[#probe_commands]
+local probe = probe_commands[#probe_commands - 1]
 assert(vim.deep_equal(vim.list_slice(probe, 1, 5), { 'wsl.exe', '-d', 'Ubuntu', '-e', '/bin/zsh' }))
 assert(vim.deep_equal(vim.list_slice(probe, 10), { '--resolve-only', 'report.html' }))
 assert(
   vim.deep_equal(
-    background_commands[3],
-    { 'wsl.exe', '-d', 'Ubuntu', '-e', 'wslview', '/work/日本語 project/report.html' }
+    probe_commands[#probe_commands],
+    { 'wsl.exe', '-d', 'Ubuntu', '-e', 'wslpath', '-w', '--', '/work/日本語 project/report.html' }
   )
 )
+assert(
+  opened[3] == '\\\\wsl.localhost\\Ubuntu\\work\\日本語 project\\report.html',
+  'WSL path was not opened as a Windows path'
+)
+
+wslpath_ok = false
+handlers['open-uri'](window, pane, 'editor://$PWD/report.html')
+assert(#opened == 3 and #errors == 3, 'failed conversion opened a browser or was not reported')
 
 -- WSL のディストリビューションが 1 つも無い Windows でも設定を読み込める
 package.loaded.wezterm.default_wsl_domains = function()

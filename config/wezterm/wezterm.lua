@@ -127,21 +127,16 @@ wezterm.on('open-uri', function(window, pane, uri)
         end
         file = stdout:gsub('\n$', '')
       end
-      local opener
       if platform.is_wsl_domain(pane) then
-        -- WezTerm が Windows ホスト + WSL ペイン
-        opener = platform.wsl_args(pane, { 'wslview', file })
-      elseif platform.is_wsl_host then
-        -- WezTerm 自身が WSL 内で動作（wslview が cmd.exe 経由で Windows 既定ブラウザを開く）
-        opener = { 'wslview', file }
-      elseif is_mac then
-        opener = { 'open', file }
-      elseif is_windows then
-        opener = { 'explorer.exe', file }
-      else
-        opener = { 'xdg-open', file }
+        -- Windows は WSL のシンボリックリンクをたどれない。wslpath は実体のパスを返す
+        local ok, stdout, stderr = wezterm.run_child_process(platform.wsl_args(pane, { 'wslpath', '-w', '--', file }))
+        if not ok then
+          wezterm.log_error('wslpath: ' .. stderr)
+          return false
+        end
+        file = stdout:gsub('\n$', '')
       end
-      wezterm.background_child_process(opener)
+      wezterm.open_with(file)
       return false
     end
 
