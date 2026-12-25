@@ -82,6 +82,11 @@ in {
     });
   };
 
+  # devcontainer が呼び出すのは docker コマンドだけなので、エンジン (dockerd と containerd) は含めない。
+  devcontainer-docker-client = _final: prev: {
+    devcontainer = prev.devcontainer.override {docker = prev.docker-client;};
+  };
+
   # devcontainer exec の PTY 入力では、UTF-8 の途中で Node.js の data イベントが分かれる。
   devcontainer-pty = _final: prev: {
     devcontainer = guardedOverride "devcontainer" "0.92.0" prev.devcontainer (old: {
