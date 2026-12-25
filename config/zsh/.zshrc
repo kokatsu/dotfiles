@@ -173,14 +173,13 @@ done
 # mise (https://github.com/jdx/mise)
 # ------------------------------------------------------------------------------
 
-# _evalcache はキャッシュ済みでも md5sum 計算で fork するため、直接 source する
-zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-mise-*.sh(Nom[1])); [[ -n $f ]] && source $f || { command -v mise &>/dev/null && _evalcache mise activate zsh; }; }'
+zsh-defer -a +1 +2 _evalcache mise activate zsh
 
 # ------------------------------------------------------------------------------
 # direnv (https://github.com/direnv/direnv)
 # ------------------------------------------------------------------------------
 
-zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-direnv-*.sh(Nom[1])); [[ -n $f ]] && source $f || _evalcache direnv hook zsh; }'
+zsh-defer -a +1 +2 _evalcache direnv hook zsh
 
 # HISTFILE を引き継いだ bash は、自分の履歴を同じファイルに書き込み、上限を超えた古い行も削る。
 # 代入だけでは親プロセスから引き継いだ export が残るため、+x で外す
@@ -254,7 +253,7 @@ alias tdf='TERM_PROGRAM= tdf'
 # WezTerm (https://github.com/wezterm/wezterm)
 # ------------------------------------------------------------------------------
 
-zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-wezterm-*.sh(Nom[1])); [[ -n $f ]] && source $f || { command -v wezterm &>/dev/null && _evalcache wezterm shell-completion --shell zsh; }; }'
+zsh-defer -a +1 +2 _evalcache wezterm shell-completion --shell zsh
 [[ -n "${WEZTERM_PANE}" ]] && . $ZDOTDIR/wezterm-integration.sh
 
 # ------------------------------------------------------------------------------
@@ -262,7 +261,7 @@ zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-wezterm-*.sh(Nom[1]
 # ------------------------------------------------------------------------------
 
 export _ZO_FZF_OPTS="--no-sort --height 75% --reverse --margin=0,1 --exit-0 --select-1 --prompt=\"❯ \" --preview \"([[ -e {2..}/README.md ]] && bat --color=always --style=numbers --line-range=:50 {2..}/README.md) || eza --color=always --group-directories-first --oneline {2..}\""
-zsh-defer -a +1 +2 -c '() { local f=($ZSH_EVALCACHE_DIR/init-zoxide-*.sh(Nom[1])); [[ -n $f ]] && source $f || _evalcache zoxide init zsh; }'
+zsh-defer -a +1 +2 _evalcache zoxide init zsh
 
 zsh-defer -a +1 +2 -c 'zle -K main'
 
