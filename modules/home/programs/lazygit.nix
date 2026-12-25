@@ -97,9 +97,9 @@ in {
           # lazygit は copyToClipboardCmd の有無で貼り付け側も分岐する。
           # 未設定だと空コマンドを実行してしまうため対で必要
           readFromClipboardCmd = "xsel -ob";
-          # lazygit の WSL 既定値は powershell.exe を使うが PATH 上に無いため置き換える。
-          # wsl-open は Linux のパスを Windows のパスに変換しないので、ファイルは wslview で開く
-          open = "wslview {{filename}} >/dev/null";
+          # lazygit の WSL 既定値は powershell.exe を使う。起動が遅く、ファイル名の $(...) も
+          # 実行するため置き換える
+          open = "wsl-open {{filename}} >/dev/null";
           openLink = "wsl-open {{link}} >/dev/null";
         };
       # Nix 管理のため自己更新は不可能

@@ -2,8 +2,8 @@
 
 local M = {}
 
---- vim.ui.open を wsl-open 経由にする。既定は wslview を先に選ぶが、
---- wslview は PowerShell の Constrained Language Mode で失敗する
+--- vim.ui.open を wsl-open 経由にする。既定では xdg-open、wslview、explorer.exe のうち
+--- 入っているものを使うため、環境によって開き方が変わる
 ---@param open fun(path: string, opt?: vim.ui.open.Opts): vim.SystemObj?, string?
 function M.open_with_wsl_open(open)
   return function(path, opt)

@@ -25,7 +25,7 @@ if (( _IS_WSL )); then
 
   # /mnt/c は 9p 経由で遅く、PATH に並ぶと zsh のコマンドハッシュと mise hook-env
   # (プロンプトごとに実行) がそれぞれ 100ms 前後かかるため、使うものだけ残す。
-  # PowerShell は Constrained Language Mode で Claude Code の /copy が初回失敗するため足さない
+  # PowerShell は起動が遅く、PATH にあると Claude Code の /copy がそれを使うため足さない
   path=(${path:#/mnt/c/*} /mnt/c/Windows/System32 /mnt/c/Windows "/mnt/c/Program Files/WezTerm")
   export USERPROFILE="/mnt/c/Users/$USERNAME"
   export WEZTERM_HOSTNAME="$(< /proc/sys/kernel/hostname)"

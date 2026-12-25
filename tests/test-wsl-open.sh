@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # wsl-open が URL とファイル名をシェルの構文解析に通さず、DLL 指定と別の 1 引数のまま
-# rundll32.exe へ渡すことと、WSL 用に生成した LazyGit の openLink が URL を 1 引数のまま
+# rundll32.exe へ渡すことと、WSL 用に生成した LazyGit の open と openLink が 1 引数のまま
 # wsl-open へ渡すことを確かめる。Windows 側の実行ファイルはすべて偽物に差し替える。
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -97,10 +97,10 @@ else
   pass 'no argument fails'
 fi
 
-# LazyGit は {{link}} を二重引用符で囲み \ " $ ` をエスケープしてから $SHELL -c に渡す
+# LazyGit は {{filename}} と {{link}} を二重引用符で囲み \ " $ ` をエスケープしてから $SHELL -c に渡す
 # (pkg/commands/oscommands/cmd_obj_builder.go の Quote)
-open_link=$(nix eval --raw --no-update-lock-file \
-  "$repo_root#homes.ci-wsl.config.programs.lazygit.settings.os.openLink")
+lazygit_os=$(nix eval --json --no-update-lock-file \
+  "$repo_root#homes.ci-wsl.config.programs.lazygit.settings.os")
 cat >"$test_dir/bin/wsl-open" <<'MOCK'
 #!/usr/bin/env bash
 {
@@ -109,19 +109,24 @@ cat >"$test_dir/bin/wsl-open" <<'MOCK'
 } >>"$TEST_LOG"
 MOCK
 chmod +x "$test_dir/bin/wsl-open"
-# shellcheck disable=SC2016 # 展開されずに届くことを確かめる
-for url in 'https://example.com/?a=1&b=2' 'https://example.com/$HOME`id`"x\y;z'; do
-  quoted=${url//\\/\\\\}
-  quoted=${quoted//\"/\\\"}
-  quoted=${quoted//\$/\\\$}
-  quoted=${quoted//\`/\\\`}
-  : >"$TEST_LOG"
-  if bash -c "${open_link%%'{{link}}'*}\"$quoted\"${open_link#*'{{link}}'}" &&
-    [[ $(<"$TEST_LOG") == "wsl-open 1"$'\n'"$url" ]]; then
-    pass "LazyGit openLink: $url"
-  else
-    fail "LazyGit openLink $url: $open_link: $(<"$TEST_LOG")"
-  fi
+# PATH を偽物だけにして、設定が別のコマンドに変わっても本物を起動させない
+ln -s "$BASH" "$test_dir/bin/bash"
+for key in open openLink; do
+  command=$(jq -r ".$key" <<<"$lazygit_os")
+  # shellcheck disable=SC2016 # 展開されずに届くことを確かめる
+  for value in 'https://example.com/?a=1&b=2' '/tmp/$HOME`id`"x\y;z'; do
+    quoted=${value//\\/\\\\}
+    quoted=${quoted//\"/\\\"}
+    quoted=${quoted//\$/\\\$}
+    quoted=${quoted//\`/\\\`}
+    : >"$TEST_LOG"
+    if PATH=$test_dir/bin bash -c "${command%%'{{'*}\"$quoted\"${command#*'}}'}" &&
+      [[ $(<"$TEST_LOG") == "wsl-open 1"$'\n'"$value" ]]; then
+      pass "LazyGit $key: $value"
+    else
+      fail "LazyGit $key $value: $command: $(<"$TEST_LOG")"
+    fi
+  done
 done
 
 exit $((failures > 0))

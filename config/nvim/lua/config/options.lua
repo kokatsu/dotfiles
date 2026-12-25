@@ -18,11 +18,9 @@ end
 
 if is_wsl then
   vim.ui.open = require('utils.windows').open_with_wsl_open(vim.ui.open)
-  if vim.fn.executable('wslview') == 1 then
-    vim.keymap.set('n', 'gX', function()
-      vim.fn.jobstart({ 'wslview', vim.fn.expand('%:p') }, { detach = true })
-    end, { desc = 'Open current file in Windows browser' })
-  end
+  vim.keymap.set('n', 'gX', function()
+    vim.fn.jobstart({ 'wsl-open', vim.fn.expand('%:p') }, { detach = true })
+  end, { desc = 'Open current file in Windows browser' })
 end
 
 -- 行頭行末の左右移動で行をまたぐ

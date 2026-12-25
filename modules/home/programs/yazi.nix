@@ -3,6 +3,7 @@
   lib,
   pkgs,
   inputs,
+  isWSL,
   ...
 }: let
   # Latte はライトなので、暗い背景では Mocha を使う
@@ -10,8 +11,10 @@
     if config.catppuccin.flavor == "latte"
     then "catppuccin-mocha"
     else "catppuccin-${config.catppuccin.flavor}";
-  # opener の `for` は WSL と素の Linux を区別できないため、実行時に判定する
-  openWithDefaultApp = arg: "if command -v wslview >/dev/null 2>&1; then wslview ${arg}; elif [ \"$(uname)\" = \"Darwin\" ]; then open ${arg}; else xdg-open ${arg}; fi";
+  openCommand =
+    if isWSL
+    then "wsl-open"
+    else "open";
 in {
   # ya pkg は使用しない。シェルの yi 関数は既存の functions.zsh が管理する。
   programs.yazi = {
@@ -36,7 +39,7 @@ in {
       opener = {
         open = [
           {
-            run = openWithDefaultApp "%s1";
+            run = "${openCommand} %s1";
             desc = "Open";
             orphan = true;
             for = "unix";
@@ -143,7 +146,7 @@ in {
           }
           {
             on = "b";
-            run = "shell '${openWithDefaultApp "%s"}' --orphan";
+            run = "shell '${openCommand} %s' --orphan";
             desc = "Open with default app";
           }
           {

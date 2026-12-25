@@ -146,8 +146,7 @@ agent_prompt() {
   "$herdr_bin" agent prompt "$1" "$2"
 }
 
-# ホストは macOS と WSL だけ。wsl-open は PowerShell の Constrained Language Mode を
-# 避けるため wslview を置き換えたもので、macOS にも入るので uname で分ける
+# ホストは macOS と WSL だけ。wsl-open は macOS にも入るので uname で分ける
 open_url() {
   if [[ $(uname -s) == Darwin ]]; then
     /usr/bin/open "$1"
