@@ -22,6 +22,7 @@
     assert lib.length service.Service.ExecStart == 1;
     assert command == "${executable} check"; ''
       grep -Fx 'Type=oneshot' ${unit}
+      grep '^TimeoutStartSec=[1-9]' ${unit}
       grep -Fx 'ExecStart=${command}' ${unit}
       grep -Fx 'OnCalendar=${OnCalendar}' ${timer}
       grep -Fx 'Persistent=true' ${timer}

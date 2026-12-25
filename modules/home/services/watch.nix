@@ -14,7 +14,7 @@
     feed-watch = {
       subject = "Check Atom and RSS feeds";
       purpose = "for the WezTerm status bar";
-      service.TimeoutStartSec = "10min";
+      timeout = "10min";
     };
     status-watch = {
       subject = "Check Claude, OpenAI, and GitHub status";
@@ -31,12 +31,12 @@ in
       systemd.user.services =
         lib.mapAttrs (name: w: {
           Unit.Description = "${w.subject} ${w.purpose}";
-          Service =
-            {
-              Type = "oneshot";
-              ExecStart = "${checkCommand name} check";
-            }
-            // w.service or {};
+          Service = {
+            Type = "oneshot";
+            # oneshot の既定は無制限で、1 回が固まると timer は次を始めない
+            TimeoutStartSec = w.timeout or "2min";
+            ExecStart = "${checkCommand name} check";
+          };
         })
         watches;
 
