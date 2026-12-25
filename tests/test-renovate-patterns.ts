@@ -7,7 +7,8 @@
 //   1. # Renovate: コメントを含む各ファイルが、いずれかの manager の
 //      managerFilePatterns にマッチすること
 //   2. その manager の matchStrings のいずれかがコメント位置にマッチすること
-//   3. マッチから currentValue が抽出できること
+//   3. マッチから datasource、depName、currentValue が抽出できること
+//      (Renovate は、どれかが欠けた依存を黙って捨てる)
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -173,26 +174,19 @@ for (const filepath of targetFiles) {
   }
   pass(`matched by ${owners.length} manager(s)`);
 
-  // Test 2: 各コメントがその manager の matchStrings にマッチする
-  for (const comment of comments) {
-    let matched = false;
-    for (const owner of owners) {
-      for (const pattern of owner.matchStrings) {
-        const re = new RegExp(pattern, 'g');
-        for (const m of content.matchAll(re)) {
-          if (m.index === comment.pos) {
-            pass(`${comment.depName}: version=${m.groups?.currentValue}`);
-            matched = true;
-            break;
-          }
-        }
-        if (matched) break;
-      }
-      if (matched) break;
-    }
-    if (!matched) {
-      fail(`${comment.depName}: no pattern matched (line ${comment.line})`);
-    }
+  // Test 2, 3: 各コメントに matchStrings がマッチし、必要な値を抽出できる
+  const matches = owners
+    .flatMap((owner) => owner.matchStrings)
+    .flatMap((pattern) => [...content.matchAll(new RegExp(pattern, 'g'))]);
+  for (const { depName, pos, line } of comments) {
+    const match = matches.find((m) => m.index === pos);
+    const missing = ['datasource', 'depName', 'currentValue'].filter(
+      (name) => !match?.groups?.[name]?.trim(),
+    );
+    if (!match) fail(`${depName}: no pattern matched (line ${line})`);
+    else if (missing.length > 0)
+      fail(`${depName}: ${missing.join(', ')} not captured (line ${line})`);
+    else pass(`${depName}: version=${match.groups?.currentValue}`);
   }
   console.log();
 }
