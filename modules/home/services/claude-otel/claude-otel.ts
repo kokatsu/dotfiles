@@ -149,6 +149,14 @@ export function createReceiver(directory: string) {
     requests.set(req.socket, req);
     if (req.method !== 'POST')
       return reply(res, 501, { message: 'Unsupported method' });
+    // Any web page can submit a form or plain text here. For JSON the browser
+    // sends a preflight request first, which the check above refuses.
+    const mediaType = req.headers['content-type']
+      ?.split(';', 1)[0]
+      .trim()
+      .toLowerCase();
+    if (mediaType !== 'application/json')
+      return reply(res, 415, { message: 'Unsupported media type' });
     const length = Number(req.headers['content-length']);
     if (!length)
       return reply(res, 400, { message: 'Invalid OTLP log request' });

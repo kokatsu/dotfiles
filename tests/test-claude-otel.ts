@@ -106,8 +106,12 @@ async function startReceiver(t: TestContext) {
   });
   const address = server.address();
   assert.ok(address && typeof address === 'object');
-  const post = (body: string) =>
-    fetch(`http://127.0.0.1:${address.port}/v1/logs`, { method: 'POST', body });
+  const post = (body: string, type = 'application/json') =>
+    fetch(`http://127.0.0.1:${address.port}/v1/logs`, {
+      method: 'POST',
+      headers: { 'Content-Type': type },
+      body,
+    });
   return { directory, server, port: address.port, post };
 }
 
@@ -160,6 +164,33 @@ test('the OTLP receiver appends allowed fields and rejects only malformed record
   assert.equal((await readFile(file, 'utf8')).trimEnd().split('\n').length, 3);
 });
 
+test('only JSON requests are accepted', async (t) => {
+  const { directory, port, post } = await startReceiver(t);
+  const body = payload([
+    {
+      attributes: [{ key: 'event.name', value: { stringValue: 'api_error' } }],
+    },
+  ]);
+  for (const type of [
+    'text/plain;charset=UTF-8',
+    'application/x-www-form-urlencoded',
+    'multipart/form-data; boundary=x',
+    'application/jsonp',
+  ]) {
+    assert.equal((await post(body, type)).status, 415, type);
+  }
+  const url = `http://127.0.0.1:${port}/v1/logs`;
+  const untyped = await fetch(url, { method: 'POST', body: new Blob([body]) });
+  assert.equal(untyped.status, 415);
+  const preflight = await fetch(url, { method: 'OPTIONS' });
+  assert.equal(preflight.status, 501);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), null);
+  assert.deepEqual(await readdir(directory), []);
+
+  const json = await post(body, 'Application/JSON; charset=utf-8');
+  assert.equal(json.status, 200);
+});
+
 test('a failed append allows the exporter to resend the batch', async (t) => {
   const { directory, post } = await startReceiver(t);
   const file = join(directory, 'api_error.jsonl');
@@ -186,7 +217,8 @@ test('only an unfinished request logs a timeout', async (t) => {
   const idle = connect(port, '127.0.0.1');
   await once(idle, 'close', { signal });
   assert.deepEqual(messages, []);
-  const headers = 'POST /v1/logs HTTP/1.1\r\nHost: localhost\r\n';
+  const headers =
+    'POST /v1/logs HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n';
   for (const partial of [headers, `${headers}Content-Length: 2\r\n\r\n{`]) {
     messages.length = 0;
     const stalled = connect(port, '127.0.0.1');
