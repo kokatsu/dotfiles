@@ -173,7 +173,9 @@ done
 # mise (https://github.com/jdx/mise)
 # ------------------------------------------------------------------------------
 
-zsh-defer -a +1 +2 _evalcache mise activate zsh
+# mise activate は、実行したシェルの PATH と有効化の状態に応じた処理を先頭に出力する。
+# キャッシュすると後から開くシェルの PATH が変わるため、共通の部分だけを残す
+zsh-defer -a +1 +2 _evalcache sh -c 'mise activate zsh | sed -n "/^export MISE_SHELL=/,\$p"'
 
 # ------------------------------------------------------------------------------
 # direnv (https://github.com/direnv/direnv)

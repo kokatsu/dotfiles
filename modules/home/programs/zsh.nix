@@ -40,8 +40,8 @@
 in {
   home = {
     activation = {
-      # evalcache は初期化コマンドの文字列だけをキーにするため、mise activate 等が
-      # 出力に焼き込む store パス入りの PATH は世代が変わっても更新されない。
+      # evalcache は初期化コマンドの文字列だけをキーにするため、direnv hook が
+      # 出力に書く store パスは世代が変わっても更新されない。
       # 世代切り替え時に消して次のシェルで再生成させる。
       # brew shellenv は store パスを含まず、同期実行のため再生成メッセージが
       # 毎回見えるので対象から外す。

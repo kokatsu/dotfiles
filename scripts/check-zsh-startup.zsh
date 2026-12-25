@@ -70,8 +70,8 @@ build_zdot() { # <flake ref> <dir>
   for f in $src/*(DN); do
     [[ ${f:t} == .zsh(rc|env) ]] || ln -s ${f:A} $2/${f:t}
   done
-  # 世代の .zshenv が ZDOTDIR を ~/.config/zsh に戻すため、一時ディレクトリを指し直す
-  print -r -- "_zst_dir=\$ZDOTDIR; source ${(q)src}/.zshenv; ZDOTDIR=\$_zst_dir" >$2/.zshenv
+  # 世代の .zshenv が ZDOTDIR と evalcache の場所を普段のものに戻すため、一時ディレクトリを指し直す
+  print -r -- "_zst_dir=\$ZDOTDIR; source ${(q)src}/.zshenv; ZDOTDIR=\$_zst_dir ZSH_EVALCACHE_DIR=\$_zst_dir/evalcache" >$2/.zshenv
   print -r -- "source ${(q)src}/.zshrc; source ${(q)T}/probes.zsh" >$2/.zshrc
 }
 
@@ -212,6 +212,14 @@ case_ctrlc_flush() {
     send $' zst_enter\r' && expect_out ENTER:0:1:ok || return
   [[ $ZST_OUT != *NEVER-RAN* ]] || { reason='interrupted command ran'; return 1 }
 }
+# キャッシュを作ったシェルの PATH が、次に開くシェルに移らないことを確かめる
+case_cached_path() {
+  wait_defer_done || return
+  stop_shell
+  [[ -n $T/zdot/evalcache/init-*(#qN) ]] || { reason='no cache was made'; return 1 }
+  start_shell $T/zdot cached_path
+  wait_defer_done && send $'print -r -- PATH:${path[(r)/zst_marker]:-clean}:\r' && expect_out PATH:clean:
+}
 case_task_failure() { case_enter }
 case_idle_redraw() {
   wait_defer_done || return
@@ -228,9 +236,11 @@ case_idle_redraw() {
 
 run_cases() { # <zdotdir>
   local c env
-  for c in ${=ZST_CASES:-enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
+  for c in ${=ZST_CASES:-cached_path enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
     env=()
     [[ $c == task_failure ]] && env=(ZST_INJECT_FAIL=1)
+    # mise が PATH の値を出力する条件 (有効化済みを示す __MISE_DIFF と、shims を含む PATH) をそろえる
+    [[ $c == cached_path ]] && env=(PATH=/zst_marker:$HOME/.local/share/mise/shims:$PATH __MISE_DIFF=) && rm -rf -- $1/evalcache
     reason=
     start_shell $1 $c $env
     if wait_out $'\e[?2004h' && case_$c; then
