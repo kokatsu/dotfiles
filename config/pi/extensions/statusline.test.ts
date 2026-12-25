@@ -3,6 +3,7 @@ import { registerHooks } from 'node:module';
 import process from 'node:process';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 // Pi resolves this specifier through a jiti alias; outside Pi it has to point
 // at the installed copy, which also serves as the width oracle because Pi
@@ -26,6 +27,7 @@ async function setup(opts: {
   sessionName?: string;
   branch?: string;
   statuses?: Map<string, string>;
+  level?: string;
 }) {
   // biome-ignore lint/suspicious/noExplicitAny: Pi supplies event-specific handlers and footer arguments.
   const handlers: Record<string, (event: any, ctx: any) => void> = {};
@@ -63,7 +65,7 @@ async function setup(opts: {
     on: (event: string, handler: any) => {
       handlers[event] = handler;
     },
-    getThinkingLevel: () => 'medium',
+    getThinkingLevel: () => opts.level ?? 'medium',
   });
   handlers.session_start({}, ctx);
   handlers.provider_stream_event(
@@ -124,6 +126,23 @@ test('themed status keeps its escape sequences whole', async () => {
   assert.match(line.replace(/\x1b\[[0-9;]*m/g, ''), /\| Ready /);
   // biome-ignore lint/suspicious/noControlCharactersInRegex: Match terminal escape sequences.
   assert.doesNotMatch(line, /(?<!\x1b)\[[0-9;]*m/);
+});
+
+test('every thinking level except off stands out from the dim text', async () => {
+  const draw = async (level: string) => {
+    const render = await setup({ cwd: '/tmp/project', level });
+    const [before, after] = render(120)[0].split('⚡');
+    return {
+      color: before.slice(before.lastIndexOf('\x1b')),
+      text: stripVTControlCharacters(after),
+    };
+  };
+  const off = await draw('off');
+  for (const level of ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
+    const { color, text } = await draw(level);
+    assert.ok(text.startsWith(level), text);
+    assert.notEqual(color, off.color, level);
+  }
 });
 
 test('footer has one column of padding on both sides', async () => {

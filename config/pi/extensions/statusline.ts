@@ -274,7 +274,11 @@ export default async function (pi: ExtensionAPI) {
               level === 'minimal'
                 ? p.low
                 : (p[level as 'low' | 'medium' | 'high' | 'xhigh'] ?? p.dim);
-            who += ` ${paint(color, `⚡${level}`)}`;
+            // cc-statusline gives "max" one color per character
+            who +=
+              level === 'max'
+                ? ` ${paint(p.red, '⚡')}${paint(p.yellow, 'm')}${paint(p.green, 'a')}${paint(p.model, 'x')}`
+                : ` ${paint(color, `⚡${level}`)}`;
           }
 
           const usage = ctx.getContextUsage();
