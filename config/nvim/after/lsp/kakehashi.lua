@@ -35,7 +35,7 @@ return {
       postgres_lsp = {
         cmd = { 'postgres-language-server', 'lsp-proxy' },
         languages = { 'sql' },
-        workspaceMarkers = { { 'postgres-language-server.toml', 'package.json' }, '.git' },
+        workspaceMarkers = { { 'postgres-language-server.jsonc', 'package.json' }, '.git' },
       },
       vue_ls = {
         cmd = { 'vue-language-server', '--stdio' },
