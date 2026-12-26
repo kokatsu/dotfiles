@@ -31,8 +31,10 @@ var verdictMessages = map[verdict]string{
 	"NO_VERIFY":        "Refuse git --no-verify: the hooks are the repository's checks. If a hook fails, fix the cause, or ask the user.",
 	"FORCE_PUSH":       "Refuse force pushes, including --force-with-lease. Keep the published commits: add a commit or merge the base branch, or ask the user.",
 	"GIT_PUSH":         "Pi cannot request approval for git commands that send data or read credentials (push, send-pack, subtree, send-email, credential). Ask the user to run it.",
-	"GIT_CLEAN":        "Refuse git clean -fd/-fx (destructive). Inspect untracked files first.",
-	"GIT_RESET_HARD":   "Refuse git reset --hard to anything but HEAD. Confirm intent and run manually.",
+	"GIT_CLEAN":        "Refuse git clean -f: Git cannot bring untracked files back. List them with git clean -n -d, then trash the ones you made with gomi.",
+	"GIT_RESET_HARD":   "Refuse git reset --hard: it throws away uncommitted changes. Set them aside with git stash push, or move the branch with git reset --keep, which stops if changes would be lost.",
+	"GIT_DISCARD":      "Refuse throwing away all uncommitted changes at once (git checkout or restore of the whole tree, checkout -f, switch --discard-changes). Set them aside with git stash push, or name the files to restore.",
+	"GIT_STASH_DROP":   "Refuse git stash drop and clear: the stashed work may not be yours. Leave it in the stash, restore it with git stash apply if you need it, or ask the user to delete it.",
 	"SHALLOW":          "Refuse shallow git fetch/pull (--depth/--shallow-*) because it makes the existing repository shallow. Use a temporary shallow clone (git clone --depth), or fetch normally. --deepen/--unshallow remain allowed.",
 	"GIT_OUTPUT":       "Refuse git diff/log/show --output: Codex runs these Git commands outside the sandbox without asking, so the file write would escape it. Print to stdout instead.",
 	"GIT_IDENTITY":     "Don't set or override Git identity. ~/.config/git/config.local resolves it per directory via includeIf, and user.useConfigOnly makes Git fail loudly where no entry matches. Ask the user instead of choosing a value.",
@@ -273,6 +275,8 @@ var globalIdentity = regexp.MustCompile(`(?i)^(-c|--config-env=)?user\.(email|na
 
 func valueOptsFor(sub string) ([]string, string) {
 	switch sub {
+	case "checkout":
+		return nil, "bB"
 	case "clean":
 		return []string{"-e", "--exclude"}, "e"
 	case "fetch", "pull":
@@ -298,6 +302,8 @@ func valueOptsFor(sub string) ([]string, string) {
 		}, "mFCct"
 	case "merge":
 		return []string{"-m", "--message", "-F", "--file", "-s", "--strategy", "-X", "--strategy-option", "--cleanup", "--into-name"}, "mFsX"
+	case "switch":
+		return nil, "cC"
 	default:
 		return nil, ""
 	}
@@ -335,18 +341,28 @@ func gitVerdict(args []string) verdict {
 		return "NO_VERIFY"
 	}
 
-	if sub == "clean" && hasShortFlag(opts, "dx", valChars) &&
-		(hasShortFlag(opts, "f", valChars) || hasOpt(opts, "--force")) {
+	force := hasOpt(opts, "--force") || hasShortFlag(opts, "f", valChars)
+	// git は --no-dry-run を --no-dry のようにも略せる。--no- で始まる指定があれば、
+	// 順番によらず -n を当てにしない。
+	dryRun := (hasOpt(opts, "--dry-run") || hasShortFlag(opts, "n", valChars)) &&
+		!slices.ContainsFunc(opts, func(a string) bool { return strings.HasPrefix(a, "--no-") })
+	// 名前を挙げたファイルを戻すのは普段の作業なので、作業ツリー全体を指す形だけを見る。
+	wholeTree := slices.ContainsFunc(slices.Concat(opts, tail), func(a string) bool {
+		return slices.Contains([]string{".", "./", ":/", "*"}, a)
+	})
+	stagedOnly := (hasOpt(opts, "--staged") || hasShortFlag(opts, "S", valChars)) &&
+		!hasOpt(opts, "--worktree") && !hasShortFlag(opts, "W", valChars)
+	switch {
+	case sub == "clean" && force && !dryRun:
 		return "GIT_CLEAN"
-	}
-
-	// 名前で過去や remote を指す形は列挙しきれない (@~1、FETCH_HEAD、ハッシュ) ので、
-	// 現在の HEAD を指す形だけを通す。
-	if sub == "reset" && hasOpt(opts, "--hard") &&
-		slices.ContainsFunc(opts, func(a string) bool {
-			return !strings.HasPrefix(a, "-") && a != "HEAD" && a != "@"
-		}) {
+	case sub == "reset" && hasOpt(opts, "--hard"):
 		return "GIT_RESET_HARD"
+	case sub == "checkout" && (force || wholeTree),
+		sub == "restore" && wholeTree && !stagedOnly,
+		sub == "switch" && (force || hasOpt(opts, "--discard-changes")):
+		return "GIT_DISCARD"
+	case sub == "stash" && len(rest) > 1 && (rest[1] == "drop" || rest[1] == "clear"):
+		return "GIT_STASH_DROP"
 	}
 
 	if (sub == "fetch" || sub == "pull") &&

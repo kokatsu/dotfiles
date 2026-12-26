@@ -363,20 +363,36 @@
 {"command":"git -C /repo fetch --depth 1","banned":"SHALLOW","codex":"SHALLOW","pi":"SHALLOW"}
 {"command":"git -C repo -c user.name=x commit","banned":"GIT_IDENTITY","codex":"GIT_IDENTITY","pi":"GIT_IDENTITY"}
 {"command":"git -C repo commit --no-verify -m x","banned":"NO_VERIFY","codex":"NO_VERIFY","pi":"NO_VERIFY"}
+{"command":"git -C repo stash drop stash@{1}","banned":"GIT_STASH_DROP","codex":"GIT_STASH_DROP","pi":"GIT_STASH_DROP"}
 {"command":"git -C ~/pull clone --shallow-since=2020-01-01 https://example.com/x.git","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git -c user.email=foo@example.com commit -m x","banned":"GIT_IDENTITY","codex":"GIT_IDENTITY","pi":"GIT_IDENTITY"}
+{"command":"git checkout -- .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout -- ./","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout -- :/","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout -- README.md","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git checkout --force main","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout -bfix/login","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git checkout -f","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout HEAD -- '*'","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git checkout main -- docs/ README.md","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git clean --dry-run --force -d","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git clean --exclude -- -fd","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean --force -x","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -e -- -fd","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -efd","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git clean -f","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -f -d","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
+{"command":"git clean -fX","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -fd","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -fd; git fetch --depth 1","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -fde pattern","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -fdefoo-bar","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
-{"command":"git clean -fed pattern","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git clean -n","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git clean -n -d -- --force","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git clean -nfd","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git clean -nfd --no-dry","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
+{"command":"git clean -nfd --no-dry-run","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clean -qe -- -fd","banned":"GIT_CLEAN","codex":"GIT_CLEAN","pi":"GIT_CLEAN"}
 {"command":"git clone --depth 1 https://example.com/repo.git","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git clone https://github.com/foo/fetch.git --depth=1","banned":"pass","codex":"pass","pi":"pass"}
@@ -492,21 +508,32 @@
 {"command":"git rebase --no-verify main","banned":"NO_VERIFY","codex":"NO_VERIFY","pi":"NO_VERIFY"}
 {"command":"git rebase --root --exec 'git commit --amend --author=\"foo <foo@example.com>\"'","banned":"GIT_IDENTITY","codex":"GIT_IDENTITY","pi":"GIT_IDENTITY"}
 {"command":"git reset -- --hard origin/main","banned":"pass","codex":"pass","pi":"pass"}
-{"command":"git reset --hard","banned":"pass","codex":"pass","pi":"pass"}
-{"command":"git reset --hard @","banned":"pass","codex":"pass","pi":"pass"}
-{"command":"git reset --hard @~1","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
-{"command":"git reset --hard FETCH_HEAD","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
-{"command":"git reset --hard HEAD","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git reset --hard","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
+{"command":"git reset --hard HEAD","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
 {"command":"git reset --hard HEAD~1","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
-{"command":"git reset --hard abc1234","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
-{"command":"git reset --hard main~3","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
 {"command":"git reset --hard origin/main","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
-{"command":"git reset --hard refs/remotes/origin/main","banned":"GIT_RESET_HARD","codex":"GIT_RESET_HARD","pi":"GIT_RESET_HARD"}
+{"command":"git reset --keep HEAD~1","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git reset --soft HEAD~1","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git reset HEAD~1","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git restore --source HEAD~1 .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git restore --staged --worktree .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git restore --staged .","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git restore -S .","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git restore -SW .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git restore .","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git restore ./","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git restore README.md","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git show --output=x HEAD","banned":"pass","codex":"GIT_OUTPUT","pi":"pass"}
 {"command":"git show HEAD","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git stash","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git stash clear","banned":"GIT_STASH_DROP","codex":"GIT_STASH_DROP","pi":"GIT_STASH_DROP"}
+{"command":"git stash pop","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git stash push -- drop","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"git submodule update --init --depth 1","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git switch --discard-changes main","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
+{"command":"git switch --force-create topic","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git switch -cfix/login","banned":"pass","codex":"pass","pi":"pass"}
+{"command":"git switch -f main","banned":"GIT_DISCARD","codex":"GIT_DISCARD","pi":"GIT_DISCARD"}
 {"command":"go -C dir install example.com/foo@latest","banned":"GLOBAL_INSTALL","codex":"GLOBAL_INSTALL","pi":"GLOBAL_INSTALL"}
 {"command":"go build ./...","banned":"pass","codex":"pass","pi":"pass"}
 {"command":"go install example.com/foo@latest","banned":"GLOBAL_INSTALL","codex":"GLOBAL_INSTALL","pi":"GLOBAL_INSTALL"}
