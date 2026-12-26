@@ -216,9 +216,12 @@ setopt no_beep
 # ------------------------------------------------------------------------------
 
 # マルチシェル補完。Zim の completion モジュール (compinit) より後に初期化するため
-# zsh-defer キュー末尾に追加。CARAPACE_BRIDGES は補完実行時に参照されるので export
-export CARAPACE_BRIDGES="zsh,bash"
-zsh-defer -a +1 +2 -c '_evalcache carapace _carapace zsh'
+# zsh-defer キュー末尾に追加。
+# CARAPACE_BRIDGES に値があると、zsh が自分で補完できるコマンドまで登録され、Tab のたびに
+# zsh や bash が起動する。環境の値がキャッシュに残らないよう、空にして渡す。
+# sudo のように別のコマンドを引数に取るものは zsh の補完に任せる。carapace の補完は、
+# 自分が知らないコマンドの引数を補完できない
+zsh-defer -a +1 +2 _evalcache CARAPACE_BRIDGES= CARAPACE_EXCLUDES=env,nice,nohup,sudo,timeout,watch,xargs carapace _carapace zsh
 
 # ------------------------------------------------------------------------------
 # Claude Code (https://docs.anthropic.com/ja/docs/claude-code/overview)

@@ -212,13 +212,14 @@ case_ctrlc_flush() {
     send $' zst_enter\r' && expect_out ENTER:0:1:ok || return
   [[ $ZST_OUT != *NEVER-RAN* ]] || { reason='interrupted command ran'; return 1 }
 }
-# キャッシュを作ったシェルの PATH が、次に開くシェルに移らないことを確かめる
-case_cached_path() {
+# キャッシュを作ったシェルの PATH と環境変数が、次に開くシェルに移らないことを確かめる。
+# zcalc は zsh 付属の関数で、carapace が登録するのは CARAPACE_BRIDGES が効いたときだけである
+case_cached_env() {
   wait_defer_done || return
   stop_shell
   [[ -n $T/zdot/evalcache/init-*(#qN) ]] || { reason='no cache was made'; return 1 }
-  start_shell $T/zdot cached_path
-  wait_defer_done && send $'print -r -- PATH:${path[(r)/zst_marker]:-clean}:\r' && expect_out PATH:clean:
+  start_shell $T/zdot cached_env
+  wait_defer_done && send $'print -r -- CACHED:${path[(r)/zst_marker]:-clean}:$_comps[zcalc]:\r' && expect_out CACHED:clean:_zcalc:
 }
 # 標準の fpath だけで作った一覧が $ZDOTDIR/.zcompdump にあっても、プラグインの補完が残ることを確かめる
 case_completion_dump() {
@@ -244,11 +245,11 @@ case_idle_redraw() {
 
 run_cases() { # <zdotdir>
   local c env
-  for c in ${=ZST_CASES:-cached_path completion_dump enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
+  for c in ${=ZST_CASES:-cached_env completion_dump enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
     env=()
     [[ $c == task_failure ]] && env=(ZST_INJECT_FAIL=1)
     # mise が PATH の値を出力する条件 (有効化済みを示す __MISE_DIFF と、shims を含む PATH) をそろえる
-    [[ $c == cached_path ]] && env=(PATH=/zst_marker:$HOME/.local/share/mise/shims:$PATH __MISE_DIFF=) && rm -rf -- $1/evalcache
+    [[ $c == cached_env ]] && env=(PATH=/zst_marker:$HOME/.local/share/mise/shims:$PATH __MISE_DIFF= CARAPACE_BRIDGES=zsh) && rm -rf -- $1/evalcache
     reason=
     start_shell $1 $c $env
     if wait_out $'\e[?2004h' && case_$c; then
