@@ -23,10 +23,11 @@ alias sg='ast-grep'
 if (( _IS_WSL )); then
   export BROWSER="wsl-open"
 
-  # /mnt/c は 9p 経由で遅く、PATH に並ぶと zsh のコマンドハッシュと mise hook-env
-  # (プロンプトごとに実行) がそれぞれ 100ms 前後かかるため、使うものだけ残す。
-  # PowerShell は起動が遅く、PATH にあると Claude Code の /copy がそれを使うため足さない
-  path=(${path:#/mnt/c/*} /mnt/c/Windows/System32 /mnt/c/Windows "/mnt/c/Program Files/WezTerm")
+  # /mnt/c は 9p 経由で遅い。PATH に並ぶと zsh のコマンドハッシュと mise hook-env
+  # (プロンプトごとに実行) が遅れ、コマンド名の補完には DLL なども並ぶ。
+  # PowerShell は起動が遅いが、PATH にあると Claude Code の /copy がそれを使う
+  path=(${path:#/mnt/c/*})
+  alias clip.exe=/mnt/c/Windows/System32/clip.exe explorer.exe=/mnt/c/Windows/explorer.exe
   # alias だと補完が効かず、PATH に置くと wezterm-integration.sh がプロンプトのたびに起動する
   function wezterm() { '/mnt/c/Program Files/WezTerm/wezterm.exe' "$@" }
   export WEZTERM_HOSTNAME="$(< /proc/sys/kernel/hostname)"
