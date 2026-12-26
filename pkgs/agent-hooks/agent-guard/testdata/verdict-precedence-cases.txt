@@ -4,7 +4,7 @@
 # どちらが勝ったか分からない。ここは stderr のメッセージで採用された判定を見る。
 #
 # 現行実装での並びは 3 段になっている。1 段目は AST を辿る途中で出る判定で、
-# Assign ノードの GIT_AUTHOR_*/GIT_COMMITTER_* 変数名である。2 段目は CallExpr の
+# Assign ノードの GIT_AUTHOR_*/GIT_COMMITTER_* 変数名とリダイレクトである。2 段目は CallExpr の
 # 引数に現れる同名の代入、3 段目がコマンドごとの判定である。1 段目と 2 段目はコマンド中の位置に関係なく 3 段目より
 # 先に出る。1 段目の中と 3 段目の中は AST の文書順で決まる。
 #
@@ -14,6 +14,8 @@
 GIT_IDENTITY	rm x && GIT_AUTHOR_NAME=y git commit
 GIT_IDENTITY	GIT_AUTHOR_NAME=y git commit && rm x
 GIT_IDENTITY	env GIT_COMMITTER_EMAIL=a@b git commit && shred f
+# リダイレクトの判定も 1 段目
+TRUNCATE	rm x; : > /etc/motd
 # 3 段目どうしは文書順で決まる
 EVAL	eval x; rm y
 RM	rm y; eval x

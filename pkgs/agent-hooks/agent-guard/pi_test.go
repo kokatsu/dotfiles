@@ -3,7 +3,6 @@ package main
 import "testing"
 
 func TestPi(t *testing.T) {
-	ruleSet := loadRules(t)
 	for want, commands := range map[string][]string{
 		"block": {
 			"gh pr create --fill",
@@ -76,7 +75,7 @@ func TestPi(t *testing.T) {
 		},
 	} {
 		for _, command := range commands {
-			message := checkBanned(command, ruleSet, piSkipped...)
+			message := checkBanned(command, piSkipped...)
 			if (message != "") != (want == "block") {
 				t.Errorf("%q: want %s, got %q", command, want, message)
 			}

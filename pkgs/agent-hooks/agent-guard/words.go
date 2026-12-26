@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
-
-	"agent-hooks/agent-guard/rules"
 )
 
 // jsDot は ECMAScript の `.` と同じ集合で、改行類 (\n \r U+2028 U+2029) に一致
@@ -141,9 +139,9 @@ func unescape(value string, escapes func(byte) bool) string {
 // 接着するのを防ぐ。展開結果は env のオプションとして読み直す。
 var (
 	sSplitToken = regexp.MustCompile(
-		`\\_|[` + rules.JQSpaceClass + `]+|(?:[^` + rules.JQSpaceClass + `"'\\]|\\[^_]|"(?:[^"\\]|\\(?s:.))*"|'[^']*')+`,
+		`\\_|[[:space:]]+|(?:[^[:space:]"'\\]|\\[^_]|"(?:[^"\\]|\\(?s:.))*"|'[^']*')+`,
 	)
-	sSplitSeparator = regexp.MustCompile(`^(?:\\_|[` + rules.JQSpaceClass + `]+)$`)
+	sSplitSeparator = regexp.MustCompile(`^(?:\\_|[[:space:]]+)$`)
 	sSplitDouble    = regexp.MustCompile(`"((?:[^"\\]|\\(?s:.))*)"`)
 	sSplitSingle    = regexp.MustCompile(`'([^']*)'`)
 	sSplitEscape    = regexp.MustCompile(`\\((?s:.))`)

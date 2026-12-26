@@ -23,8 +23,6 @@ import (
 
 	"mvdan.cc/sh/v3/fileutil"
 	"mvdan.cc/sh/v3/syntax"
-
-	"agent-hooks/agent-guard/rules"
 )
 
 const parseFailure = "banned-commands hook could not parse this command as bash (syntax error); refusing to run it unchecked. Fix the command and retry."
@@ -106,8 +104,8 @@ func parseAs(command string, lang syntax.LangVariant) (*syntax.File, error) {
 
 // checkBanned はブロックするならその理由を、通すなら "" を返す。skip に挙げた
 // 判定は飛ばし、残りの先頭を使う。
-func checkBanned(command string, ruleSet []rules.Rule, skip ...verdict) string {
-	return bannedMessage(command, parseOrNil(command), ruleSet, skip)
+func checkBanned(command string, skip ...verdict) string {
+	return bannedMessage(command, parseOrNil(command), skip)
 }
 
 func parseOrNil(command string) *syntax.File {
@@ -119,16 +117,13 @@ func parseOrNil(command string) *syntax.File {
 }
 
 // bannedMessage は解析に失敗した command を file == nil で受ける。
-func bannedMessage(command string, file *syntax.File, ruleSet []rules.Rule, skip []verdict) string {
+func bannedMessage(command string, file *syntax.File, skip []verdict) string {
 	var verdicts []verdict
 	if file != nil {
 		verdicts = analyze(file)
 	}
 	if herdrInputCommand(command, verdicts) {
 		return herdrInputMessage
-	}
-	if message, ok := rules.Match(command, ruleSet); ok {
-		return message
 	}
 	if file == nil {
 		return parseFailure
@@ -145,11 +140,7 @@ func checkCommand(command string, present bool, skip ...verdict) {
 	if !present {
 		refuse("received no tool_input.command string")
 	}
-	ruleSet, err := rules.Load()
-	if err != nil {
-		refuse("cannot load its rules (%v)", err)
-	}
-	if message := checkBanned(command, ruleSet, skip...); message != "" {
+	if message := checkBanned(command, skip...); message != "" {
 		block(message)
 	}
 }

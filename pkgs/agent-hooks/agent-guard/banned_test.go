@@ -14,8 +14,6 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 	"mvdan.cc/sh/v3/syntax/typedjson"
-
-	"agent-hooks/agent-guard/rules"
 )
 
 type bannedCase struct {
@@ -42,15 +40,6 @@ func loadCaseFile(t *testing.T, name string) []bannedCase {
 	return cases
 }
 
-func loadRules(t *testing.T) []rules.Rule {
-	t.Helper()
-	ruleSet, err := rules.Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return ruleSet
-}
-
 func TestBannedCases(t *testing.T) {
 	testCommandCases(t, "banned")
 }
@@ -61,7 +50,6 @@ func TestCodexCases(t *testing.T) {
 
 func testCommandCases(t *testing.T, mode string) {
 	t.Helper()
-	ruleSet := loadRules(t)
 	skippedByBanned := map[string]bool{}
 	for _, v := range bannedSkipped {
 		skippedByBanned[verdictMessages[v]] = true
@@ -73,8 +61,8 @@ func testCommandCases(t *testing.T, mode string) {
 			name = c.Command
 		}
 		t.Run(c.Want+": "+name, func(t *testing.T) {
-			banned := checkBanned(c.Command, ruleSet, bannedSkipped...)
-			codex := checkBanned(c.Command, ruleSet, codexSkipped...)
+			banned := checkBanned(c.Command, bannedSkipped...)
+			codex := checkBanned(c.Command, codexSkipped...)
 			message := banned
 			if mode == "codex" {
 				message = codex
@@ -100,7 +88,6 @@ func testCommandCases(t *testing.T, mode string) {
 
 // フックは触れた判定のうち先頭だけを使う。1 行 = 判定コード<TAB>コマンド。
 func TestVerdictPrecedence(t *testing.T) {
-	ruleSet := loadRules(t)
 	data, err := os.ReadFile("testdata/verdict-precedence-cases.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +102,7 @@ func TestVerdictPrecedence(t *testing.T) {
 			if !ok {
 				t.Fatalf("unknown verdict %s", want)
 			}
-			if got := checkBanned(command, ruleSet, bannedSkipped...); got != message {
+			if got := checkBanned(command, bannedSkipped...); got != message {
 				t.Errorf("expected verdict %s, got: %s", want, got)
 			}
 		})
@@ -176,7 +163,6 @@ func TestReadCommand(t *testing.T) {
 }
 
 func TestCodexVerdictPrecedence(t *testing.T) {
-	ruleSet := loadRules(t)
 	cases := map[string]string{
 		"rm x && gh api r":       verdictMessages["RM"],
 		"gh api r && rm x":       verdictMessages["GH_API_METHOD"],
@@ -185,7 +171,7 @@ func TestCodexVerdictPrecedence(t *testing.T) {
 		"sh -c 'git push; rm y'": verdictMessages["RM"],
 	}
 	for command, want := range cases {
-		if got := checkBanned(command, ruleSet, codexSkipped...); got != want {
+		if got := checkBanned(command, codexSkipped...); got != want {
 			t.Errorf("%q: want %q, got %q", command, want, got)
 		}
 	}
@@ -222,12 +208,12 @@ func TestHerdrInput(t *testing.T) {
 		`printf '%s\n' 'herdr pane send-text w1:p1 test'`,
 	}
 	for _, command := range blocked {
-		if checkBanned(command, loadRules(t)) != herdrInputMessage {
+		if checkBanned(command) != herdrInputMessage {
 			t.Errorf("should be blocked: %q", command)
 		}
 	}
 	for _, command := range allowed {
-		if checkBanned(command, loadRules(t)) == herdrInputMessage {
+		if checkBanned(command) == herdrInputMessage {
 			t.Errorf("should be allowed: %q", command)
 		}
 	}

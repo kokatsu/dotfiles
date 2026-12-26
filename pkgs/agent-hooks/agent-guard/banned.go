@@ -4,8 +4,8 @@ package main
 // では改行・then/do・ラッパー・バッククォートを覆えないためである。
 //
 // 採用するのは最初の判定 1 つだけで、その順序は testdata/verdict-precedence-cases.txt
-// が固定している。GIT_AUTHOR_*/GIT_COMMITTER_* 由来の 2 系統はコマンド中の位置に
-// 関係なく先行し、コマンドごとの判定だけが AST の文書順で決まる。
+// が固定している。GIT_AUTHOR_*/GIT_COMMITTER_* 由来の 2 系統とリダイレクトの判定は
+// コマンド中の位置に関係なく先行し、コマンドごとの判定だけが AST の文書順で決まる。
 
 import (
 	"regexp"
@@ -45,6 +45,8 @@ var verdictMessages = map[verdict]string{
 	"GH_WRITE":         "gh: Pi cannot request approval, so only common read-only commands run, with the subcommand directly after gh (gh pr view 1 -R o/r) and gh api as -X GET, without GH_HOST. Ask the user to run anything else.",
 	"FIND_DELETE":      "Refuse find -delete. Use find ... -exec gomi {} + instead, so the files stay recoverable.",
 	"NPM_BIOME":        "Refuse running the npm package named biome (npx, bunx, pnpm dlx, npm exec): it is an unrelated env-var manager, not the Biome formatter. Run biome from PATH (Nix) directly.",
+	"TRUNCATE":         "Refuse truncate-to-absolute-path pattern (: > /...). Scope the path.",
+	"ENDLESS_INPUT":    "Refuse an endless /dev/zero or /dev/urandom stream as input: a pty wrapper like script buffers it without bound. Use </dev/null, or bound it with head -c N.",
 	"SHELL_UNCHECKED":  "Refuse a shell whose script cannot be checked: read from a pipe or a file redirect, or built from a command or process substitution. Run the commands directly, pass them in a quoted heredoc, or run a script file by path.",
 	"SHELL_C_UNPARSED": "Refuse sh -c with a command string that does not parse as shell: it cannot be checked, and the shell runs the lines before the error. Run the commands directly instead.",
 	"GLOBAL_INSTALL":   "Refuse installing tools outside Nix (npm/bun/deno/mise -g, brew install, pip, pipx, uv tool, cargo/go/gem install, nix profile add, nix-env -i). Add the package to home.packages in modules/home/packages.nix of the dotfiles flake and run `home-manager switch`, or use `nix shell nixpkgs#foo` / `nix run` for a one-off. For a project's virtualenv, ask the user to run the install.",
@@ -340,7 +342,7 @@ func shellVariant(shell string) (syntax.LangVariant, bool) {
 // シェルの引数から、-c に渡した文字列かスクリプトのファイルの位置を探す。無ければ
 // -1。そこから先はスクリプトの引数なので見ない。-o/-O は値を取り、束
 // ("-eo pipefail") の末尾にあっても次の語を食べる。fromStdin は、シェルが
-// スクリプトを標準入力から読むか (-c もファイルも無い、-s、`-`)。
+// スクリプトを標準入力から読むか (-c もファイルも無い、-s、`-`、/dev/stdin)。
 func shellScript(args []string) (index int, hasC, fromStdin bool) {
 	stdinFlag := false
 	for i := 0; i < len(args); i++ {
@@ -352,7 +354,7 @@ func shellScript(args []string) (index int, hasC, fromStdin bool) {
 			return -1, false, true
 		case a == "--" || a == "-":
 			if i+1 < len(args) {
-				return i + 1, hasC, stdinFlag && !hasC
+				return i + 1, hasC, !hasC && (stdinFlag || isStdin(args[i+1]))
 			}
 			return -1, hasC, !hasC
 		case a == "--rcfile" || a == "--init-file":
@@ -367,10 +369,14 @@ func shellScript(args []string) (index int, hasC, fromStdin bool) {
 				i++
 			}
 		default:
-			return i, hasC, stdinFlag && !hasC
+			return i, hasC, !hasC && (stdinFlag || isStdin(a))
 		}
 	}
 	return -1, hasC, !hasC
+}
+
+func isStdin(path string) bool {
+	return path == "/dev/stdin" || path == "/dev/fd/0" || path == "/proc/self/fd/0"
 }
 
 // ラッパーを剥がした後の引数は元の語の末尾と並びが揃うので、末尾から数えて
@@ -570,7 +576,7 @@ func callVerdicts(words, scripts []string, infos []wordInfo) []verdict {
 		}
 		return nil
 	}
-	if (cmd == "source" || cmd == ".") && len(rest) > 0 && restInfos[0].subst {
+	if (cmd == "source" || cmd == ".") && len(rest) > 0 && (restInfos[0].subst || isStdin(rest[0])) {
 		return []verdict{"SHELL_UNCHECKED"}
 	}
 	// nix-shell の --run と --command は、値の文字列を bash で実行する。
@@ -646,6 +652,8 @@ func singleVerdict(cmd string, rest []string) verdict {
 			return "CHMOD_777_ROOT"
 		}
 		return ""
+	case cmd == "cat" && slices.ContainsFunc(rest, isEndless):
+		return "ENDLESS_INPUT"
 	case cmd == "git":
 		return gitVerdict(rest)
 	case runsNpmBiome(cmd, rest):
@@ -796,6 +804,13 @@ func analyze(file *syntax.File) []verdict {
 				if word := stdinDocument(node); word != nil {
 					stdinWords[call] = word
 				}
+				if len(call.Args) > 0 && wordText(call.Args[0]) == ":" && truncatesAbsolute(node.Redirs) {
+					verdicts = append(verdicts, "TRUNCATE")
+				}
+			}
+		case *syntax.Redirect:
+			if node.Op == syntax.RdrIn && isEndless(wordText(node.Word)) {
+				verdicts = append(verdicts, "ENDLESS_INPUT")
 			}
 		case *syntax.CallExpr:
 			c := call{node, make([]string, len(node.Args)), make([]string, len(node.Args)), readWordInfos(node.Args)}
@@ -832,6 +847,16 @@ func analyze(file *syntax.File) []verdict {
 	}
 
 	return verdicts
+}
+
+func truncatesAbsolute(redirs []*syntax.Redirect) bool {
+	return slices.ContainsFunc(redirs, func(r *syntax.Redirect) bool {
+		return r.N == nil && r.Op == syntax.RdrOut && strings.HasPrefix(readWordInfo(r.Word).prefix, "/")
+	})
+}
+
+func isEndless(path string) bool {
+	return path == "/dev/zero" || path == "/dev/random" || path == "/dev/urandom"
 }
 
 // 標準入力へつないだヒアドキュメントかヒアストリングの語。無ければ nil。
