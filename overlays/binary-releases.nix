@@ -138,11 +138,11 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy = mkBinaryRelease rec {
     pname = "dffy";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
-      "aarch64-darwin" = "sha256-ixUOHHzXPMEKRX/3fK0q/EZGUXuyXGmE7bd1kMSzVpc=";
-      "aarch64-linux" = "sha256-ymGTtmKGx26IKREE6uIpL7ooi4LF0Sb6vkRMdVpVkIQ=";
-      "x86_64-linux" = "sha256-yNJnmQbfGBnDIP7hCesltejRW6WaI2lQfbvXvg7jVys=";
+      "aarch64-darwin" = "sha256-QNbiThj6JQKGVw64X7t8VVW9ALpfMZOWY3IJOYEjwjg=";
+      "aarch64-linux" = "sha256-IGtgwSSEfNX4Wie5dH4VaslF6nj0uCOZTJ7ORpkSmTk=";
+      "x86_64-linux" = "sha256-86lCMJuVeho/mpLaOYNy/ZHm+Jpj1/JEv0dvJqzRmWg=";
     };
     platformMap = dffyPlatformMap;
     url = dffyUrl pname version;
@@ -176,11 +176,11 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy-render-markdown = mkBinaryRelease rec {
     pname = "dffy-render-markdown";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
-      "aarch64-darwin" = "sha256-hwCS5pYDEvWWATAIAMFfH2vLEXY+iVMR0yxryA/pc4U=";
-      "aarch64-linux" = "sha256-xAvCm4FLTW3AwOAJpqvJ9smIlKAHoHjQexk5eZ3tCzc=";
-      "x86_64-linux" = "sha256-yhaFkG+tndbSIURIILd0yulgflmv05N+Duk+htPnvUo=";
+      "aarch64-darwin" = "sha256-JnKICpNq0olQ2RvArKYL0+4BJFepgyZ/VDr92d8PNCM=";
+      "aarch64-linux" = "sha256-W2lNr/ioMXJG10ZylY46U8pMlGR/KNPdQ3ryafGdkVA=";
+      "x86_64-linux" = "sha256-jA6ogMToWbE7oPb14CQ/YlCpC0GUFsT2C3Ci81rG3bE=";
     };
     platformMap = dffyPlatformMap;
     url = dffyUrl pname version;
@@ -196,11 +196,11 @@ in {
   # Renovate: datasource=github-releases depName=amalucelli/dffy
   dffy-review-github = mkBinaryRelease rec {
     pname = "dffy-review-github";
-    version = "0.7.0";
+    version = "0.8.0";
     hashes = {
-      "aarch64-darwin" = "sha256-spQWHthdtg+AfCuVgXF4tV6LuyRd6YkWwEmVQL4iNyc=";
-      "aarch64-linux" = "sha256-NCn+MNsVKeB9GpT6Ii9SWvMuQNYKSsjtH7u21sprPew=";
-      "x86_64-linux" = "sha256-q8H1+K1zu8bARl/JGjYw0r6LyTKVh2tXK2X95NUotIE=";
+      "aarch64-darwin" = "sha256-sEuD9xf7ugdkDwmHwfEUAhPh9mAwYwWcmB9tc3qKbUI=";
+      "aarch64-linux" = "sha256-wE+s6HV1dubURJlLOpTiuxMopKeYrAKl6f5tUR8vCE8=";
+      "x86_64-linux" = "sha256-lJpWRfEcIqS4rpSek34Ho3cUYzL94TC03/dSwbkRhHI=";
     };
     platformMap = dffyPlatformMap;
     url = dffyUrl pname version;
