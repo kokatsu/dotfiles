@@ -116,18 +116,20 @@ stop_shell() {
   kill_strays
 }
 send() { zpty -w -n zst "$1" }
+# 待つ秒数の上限。負荷が高いと、キャッシュを一から作る起動だけで 10 秒近くかかる
+typeset -i LIMIT=30
 # 出力の offset 文字目以降に literal が現れるまで待つ。タイムアウトは失敗
-wait_out() { # <literal> [timeout ms] [offset]
-  local -F end=$((EPOCHREALTIME + ${2:-6000} / 1000.0))
+wait_out() { # <literal> [offset]
+  local -F end=$((EPOCHREALTIME + LIMIT))
   while (( EPOCHREALTIME < end )); do
     pump
-    [[ ${ZST_OUT[${3:-1},-1]} == *"$1"* ]] && return 0
+    [[ ${ZST_OUT[${2:-1},-1]} == *"$1"* ]] && return 0
     zselect -t 1 -r $ZST_FD
   done
   return 1
 }
-wait_log() { # <literal> [timeout ms]
-  local -F end=$((EPOCHREALTIME + ${2:-6000} / 1000.0))
+wait_log() { # <literal>
+  local -F end=$((EPOCHREALTIME + LIMIT))
   while (( EPOCHREALTIME < end )); do
     pump
     [[ $(<$ZST_LOG) == *"$1"* ]] && return 0
@@ -138,7 +140,7 @@ wait_log() { # <literal> [timeout ms]
 log_lines() { print -rl -- "${(@)${(f)$(<$ZST_LOG)}#* }" }
 # 目印のタスク (probes.zsh の末尾) が始まり、実行中のタスクがなくなるまで待つ
 wait_defer_done() {
-  local -F end=$((EPOCHREALTIME + 8))
+  local -F end=$((EPOCHREALTIME + LIMIT))
   local l
   while (( EPOCHREALTIME < end )); do
     pump
@@ -151,7 +153,7 @@ wait_defer_done() {
   return 1
 }
 wait_log_grows() { # <line count>
-  local -F end=$((EPOCHREALTIME + 6))
+  local -F end=$((EPOCHREALTIME + LIMIT))
   while (( EPOCHREALTIME < end )); do
     pump
     (( ${#${(f)"$(<$ZST_LOG)"}} > $1 )) && return 0
@@ -163,7 +165,7 @@ wait_log_grows() { # <line count>
 # 次の行の編集が始まるまで待つ
 wait_prompt() {
   local -i n=${(M)#${(f)"$(<$ZST_LOG)"}:#* line-init}
-  local -F end=$((EPOCHREALTIME + 6))
+  local -F end=$((EPOCHREALTIME + LIMIT))
   while (( EPOCHREALTIME < end )); do
     pump
     (( ${(M)#${(f)"$(<$ZST_LOG)"}:#* line-init} > n )) && return 0
@@ -193,7 +195,7 @@ case_tab() { send zst_ta$'\t' && expect_log 'widget zeno-completion' && send $'\
 # zeno の履歴は HISTFILE ではなく実際の履歴 DB から読むため、fzf が開いたら選ばずに閉じる
 case_ctrlr() {
   local -i off=$((${#ZST_OUT} + 1))
-  send $'\C-r' && wait_out '╭' 6000 $off && send $'\C-g' && expect_log 'widget zeno-smart-history-selection'
+  send $'\C-r' && wait_out '╭' $off && send $'\C-g' && expect_log 'widget zeno-smart-history-selection'
 }
 case_ctrlx_space() { send $'zst_sp\C-x ' && expect_log 'widget zeno-insert-space' && send $'\r' && expect_out SP:0:1:ok }
 case_ctrlx_enter() { send $'zst_xm\C-x\C-m' && expect_out XM:0:1:ok }
@@ -202,7 +204,7 @@ case_ctrlx_enter() { send $'zst_xm\C-x\C-m' && expect_out XM:0:1:ok }
 # Ctrl+C の直後の1文字は zle に届かないため、先頭に空白を置いて吸収する
 case_ctrlc() {
   local -i off=$((${#ZST_OUT} + 1)) n
-  send zzz && wait_out zzz 6000 $off || return
+  send zzz && wait_out zzz $off || return
   n=${#${(f)"$(<$ZST_LOG)"}}
   send $'\C-c'
   wait_log_grows $n && send $' \C-uzst_enter\r' && expect_out ENTER:0:1:ok
@@ -276,7 +278,7 @@ measure_once() { # <zdotdir>
   local -i off=$((${#ZST_OUT} + 1))
   sent=$EPOCHREALTIME
   send Q
-  wait_out Q 5000 $off || { stop_shell; return 1 }
+  wait_out Q $off || { stop_shell; return 1 }
   r_echo=$(( (EPOCHREALTIME - sent) * 1000 ))
   wait_defer_done || { stop_shell; return 1 }
   stop_shell
