@@ -2,35 +2,19 @@ import type { Register } from 'claude-code';
 
 const FETCH_MS = 5 * 60 * 1000;
 const RENDER_MS = 60 * 1000;
-const FABLE_LINE = /Current week \(Fable\): (\d+)% used(?: · resets (.+))?/;
-// /usage adds the year only when the reset falls in another year. Claude Code
-// releases differ in joining the date to the time with ", " or " at ".
-const RESET_TEXT =
-  /^(?:([A-Z][a-z]{2}) (\d{1,2}),? (?:(\d{4}),? )?(?:at )?)?(\d{1,2})(?::(\d{2}))?(am|pm)/;
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-const SNAP_MS = 2 * 60 * 1000;
 
 // disableAllHooks keeps the child from firing the user's SessionStart/Stop
 // hooks (herdr session reports, notifications) and from loading mods, this one included.
+// Only stream-json carries the report as data, and -p takes it only with --verbose.
 const USAGE_ARGV = [
   'claude',
   '-p',
   '--no-session-persistence',
   '--settings',
   '{"disableAllHooks":true}',
+  '--output-format',
+  'stream-json',
+  '--verbose',
   '/usage',
 ];
 // mkdir is atomic, so of the sessions sharing the cache, the one that creates
@@ -86,6 +70,19 @@ const ANSI: Palette = {
 const RESET = '\x1b[0m';
 
 type Reading = { percent: number; resetsAtMs?: number };
+// The fields read here of SDKUsageReport:
+// https://code.claude.com/docs/en/agent-sdk/typescript#sdkusagereport
+type Limit = {
+  kind: string;
+  percent: number;
+  resets_at: string | null;
+  scope?: { model?: { display_name: string } | null } | null;
+};
+
+const parseLimits = (stdout: string): Limit[] | null | undefined => {
+  const message = stdout.split('\n').find((l) => l.includes('"usage_report"'));
+  return message && JSON.parse(message).usage_report.rate_limits?.limits;
+};
 
 const parseOffsetMs = (z: string) => {
   const m = /^([+-])(\d{2})(\d{2})$/.exec(z.trim());
@@ -95,25 +92,9 @@ const parseOffsetMs = (z: string) => {
   );
 };
 
-// /usage prints the reset in the machine's local zone, e.g. "Nov 17, 8am (Asia/Tokyo)".
-const parseResetMs = (text: string, nowMs: number, offsetMs: number) => {
-  const m = RESET_TEXT.exec(text);
-  if (!m) return undefined;
-  const local = new Date(nowMs + offsetMs);
-  const month = m[1] ? MONTHS.indexOf(m[1]) : local.getUTCMonth();
-  const day = m[2] ? Number(m[2]) : local.getUTCDate();
-  const year = m[3] ? Number(m[3]) : local.getUTCFullYear();
-  const hour = (Number(m[4]) % 12) + (m[6] === 'pm' ? 12 : 0);
-  return Date.UTC(year, month, day, hour, Number(m[5] ?? 0)) - offsetMs;
-};
-
-// /usage reads a reset that can land just before the minute (7:59am for 8am),
-// while the weekly window's reset comes from the response headers to the second.
-const snapToWeekly = (ms: number | undefined, weeklyResetsAt?: string) => {
-  if (ms === undefined || weeklyResetsAt === undefined) return ms;
-  const weeklyMs = Date.parse(weeklyResetsAt);
-  return Math.abs(weeklyMs - ms) <= SNAP_MS ? weeklyMs : ms;
-};
+// A reset can come a fraction of a second short of the minute.
+const parseResetMs = (iso: string | null) =>
+  iso === null ? undefined : Math.round(Date.parse(iso) / 60000) * 60000;
 
 const formatDuration = (ms: number) => {
   if (ms <= 0) return 'now';
@@ -170,7 +151,7 @@ export const register: Register = (on) => {
       const argv = ['sh', '-c', CLAIM_SCRIPT, 'sh', slotsDir, slot];
       return (await $.process.run(argv)).exitCode === 0;
     };
-    const fetch = async (offsetMs: number) => {
+    const fetch = async () => {
       const { exitCode, stdout, stderr } = await $.process.run(USAGE_ARGV, {
         timeoutMs: 30_000,
       });
@@ -180,22 +161,22 @@ export const register: Register = (on) => {
         });
         return;
       }
-      const m = FABLE_LINE.exec(stdout);
-      const parsed = m?.[2]
-        ? parseResetMs(m[2], await $.clock.now(), offsetMs)
-        : undefined;
-      const weekly = (await $.session.usage()).rateLimits.find(
-        (r) => r.kind === 'seven_day',
+      const limits = parseLimits(stdout);
+      // The usage endpoint is failing, although /usage exits 0. After an hour of
+      // that rate_limits itself is null, which clears the line.
+      if (limits === null) return;
+      const fable = limits?.find(
+        ({ kind, scope }) =>
+          kind === 'weekly_scoped' && scope?.model?.display_name === 'Fable',
       );
-      const reading: Reading | null = m
-        ? {
-            percent: Number(m[1]),
-            resetsAtMs: snapToWeekly(parsed, weekly?.resetsAt),
-          }
+      const reading: Reading | null = fable
+        ? { percent: fable.percent, resetsAtMs: parseResetMs(fable.resets_at) }
         : null;
       await $.fs.write(readingFile, JSON.stringify(reading));
     };
-    const render = async (offsetMs: number) => {
+    const render = async () => {
+      // The machine's zone can change while the session lives.
+      const offsetMs = parseOffsetMs((await $.process.run(OFFSET_ARGV)).stdout);
       const reading = JSON.parse(
         await $.fs.read(readingFile),
       ) as Reading | null;
@@ -205,11 +186,8 @@ export const register: Register = (on) => {
       await $.fs.write(lineFile, text);
     };
     const tick = async () => {
-      // The machine's zone can change while the session lives, and /usage
-      // prints the reset in the zone current when it runs.
-      const offsetMs = parseOffsetMs((await $.process.run(OFFSET_ARGV)).stdout);
-      if (await claim()) await fetch(offsetMs);
-      await render(offsetMs);
+      if (await claim()) await fetch();
+      await render();
     };
     const logged = () =>
       tick().catch((err) =>

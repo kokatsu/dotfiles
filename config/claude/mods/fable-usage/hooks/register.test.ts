@@ -2,12 +2,29 @@ import type { On } from 'claude-code';
 import { expect, mock, test } from 'claude-code/testing';
 
 const NOW = Date.UTC(2026, 10, 10, 6, 0); // 2026-11-10 15:00 +0900
-const WEEKLY_RESET = '2026-11-16T23:00:00.000Z'; // 11/17 08:00 +0900
-const FABLE_7_59 =
-  'Current week (Fable): 2% used · resets Nov 17, 7:59am (Asia/Tokyo)\n';
-// The same instant as FABLE_7_59, printed by a machine at +0800.
-const FABLE_6_59 =
-  'Current week (Fable): 2% used · resets Nov 17, 6:59am (Asia/Taipei)\n';
+const RESET = Date.UTC(2026, 10, 16, 23, 0); // 11/17 08:00 +0900
+const limit = (kind: string, percent: number, model?: string) => ({
+  kind,
+  percent,
+  resets_at: '2026-11-16T22:59:59.612345+00:00',
+  scope: model === undefined ? null : { model: { display_name: model } },
+});
+const usage = (rate_limits: { limits: unknown[] | null } | null) =>
+  [
+    { type: 'system' },
+    { type: 'assistant', usage_report: { rate_limits } },
+    { type: 'result' },
+  ]
+    .map((message) => `${JSON.stringify(message)}\n`)
+    .join('');
+const FABLE_2 = usage({
+  limits: [
+    limit('weekly_all', 9),
+    limit('weekly_scoped', 50, 'Opus'),
+    limit('session_scoped', 70, 'Fable'),
+    limit('weekly_scoped', 2, 'Fable'),
+  ],
+});
 const CACHE_BASE = '/cache/claude-fable-usage';
 const LINE_FILE = `${CACHE_BASE}.default`;
 const READING_FILE = `${CACHE_BASE}.json`;
@@ -54,19 +71,6 @@ const world = (
     usageRuns += 1;
     return result(usageExit, usageExit === 0 ? usageStdout : '');
   });
-  on('session.usage', () => ({
-    value: {
-      startedAt: 0,
-      context: { window: 1_000_000 },
-      rateLimits: [
-        {
-          kind: 'seven_day',
-          percentUsed: 2,
-          resetsAt: WEEKLY_RESET,
-        },
-      ],
-    },
-  }));
   on('fs.write', (_$, e) => {
     files.set(e.path, e.text);
     return { value: undefined };
@@ -86,9 +90,8 @@ const world = (
     retheme: (t: string) => {
       theme = t;
     },
-    relocate: (z: string, stdout: string) => {
+    relocate: (z: string) => {
       zone = z;
-      usageStdout = stdout;
     },
   };
 };
@@ -99,8 +102,8 @@ const interactive = {
   isInteractive: true,
 } as const;
 
-test('writes the Fable line, snapped to the weekly reset, and re-renders it', async ($, on) => {
-  const { clock, line } = world(on, FABLE_7_59);
+test('writes the Fable line, with the reset on the minute, and re-renders it', async ($, on) => {
+  const { clock, line } = world(on, FABLE_2);
   await $.session.start(interactive);
   await clock.settle();
   expect(line()).toBe('🦋 Fable 2% 6d 17h 11/17 08:00');
@@ -109,50 +112,45 @@ test('writes the Fable line, snapped to the weekly reset, and re-renders it', as
   expect(line()).toBe('🦋 Fable 2% 6d 16h 11/17 08:00');
 });
 
-test('clears the line when /usage has no Fable window', async ($, on) => {
-  const { clock, files } = world(on, 'Current week (all models): 2% used\n');
+for (const [missing, output] of [
+  ['Fable window', usage({ limits: [limit('weekly_all', 9)] })],
+  ['plan usage', usage(null)],
+  ['report', 'Current week (Fable): 2% used\n'],
+] as const) {
+  test(`clears the line when /usage has no ${missing}`, async ($, on) => {
+    const { clock, files } = world(on, output);
+    await $.session.start(interactive);
+    await clock.settle();
+    expect(files.get(READING_FILE)).toBe('null');
+    expect(files.get(LINE_FILE)).toBe('');
+  });
+}
+
+test('leaves out a reset the server does not know', async ($, on) => {
+  const { clock, line } = world(
+    on,
+    usage({
+      limits: [{ ...limit('weekly_scoped', 0, 'Fable'), resets_at: null }],
+    }),
+  );
   await $.session.start(interactive);
   await clock.settle();
-  expect(files.get(LINE_FILE)).toBe('');
+  expect(line()).toBe('🦋 Fable 0%');
 });
 
 test('a headless session runs nothing', async ($, on) => {
-  const { clock, files, usageRuns } = world(on, FABLE_7_59);
+  const { clock, files, usageRuns } = world(on, FABLE_2);
   await $.session.start({ cwd: '/w', surface: null, isInteractive: false });
   await clock.settle();
   expect(usageRuns()).toBe(0);
   expect(files.size).toBe(0);
 });
 
-test('reads a reset joined to its time with "at"', async ($, on) => {
-  const { clock, line } = world(
-    on,
-    'Current week (Fable): 12% used · resets Nov 17 at 8am (Asia/Tokyo)\n',
-  );
-  await $.session.start(interactive);
-  await clock.settle();
-  expect(line()).toBe('🦋 Fable 12% 6d 17h 11/17 08:00');
-});
-
-test('reads a reset that falls in the next year', async ($, on) => {
-  const { clock, line } = world(
-    on,
-    'Current week (Fable): 2% used · resets Jan 1, 2027, 8am (Asia/Tokyo)\n',
-    { now: Date.UTC(2026, 11, 28, 6, 0) }, // 2026-12-28 15:00 +0900
-  );
-  await $.session.start(interactive);
-  await clock.settle();
-  expect(line()).toBe('🦋 Fable 2% 3d 17h 01/01 08:00');
-});
-
 test('a session started later renders the reading without running /usage', async ($, on) => {
-  const { clock, files, line, usageRuns } = world(on, FABLE_7_59);
+  const { clock, files, line, usageRuns } = world(on, FABLE_2);
   await $.session.start(interactive);
   await clock.settle();
-  files.set(
-    READING_FILE,
-    JSON.stringify({ percent: 40, resetsAtMs: Date.parse(WEEKLY_RESET) }),
-  );
+  files.set(READING_FILE, JSON.stringify({ percent: 40, resetsAtMs: RESET }));
   await clock.advance(2 * MINUTE);
   await $.session.start(interactive);
   await clock.settle();
@@ -161,32 +159,34 @@ test('a session started later renders the reading without running /usage', async
 });
 
 test('runs /usage once per five minutes, not once per minute', async ($, on) => {
-  const { clock, usageRuns } = world(on, FABLE_7_59);
+  const { clock, usageRuns } = world(on, FABLE_2);
   await $.session.start(interactive);
   await clock.settle();
   await clock.advance(14 * MINUTE);
   expect(usageRuns()).toBe(3);
 });
 
-test('a failed /usage keeps the last reading and waits for the next slot', async ($, on) => {
-  const files = new Map<string, string>([
-    [
-      READING_FILE,
-      JSON.stringify({ percent: 40, resetsAtMs: Date.parse(WEEKLY_RESET) }),
-    ],
-  ]);
-  const { clock, line, usageRuns } = world(on, '', { files, usageExit: 1 });
-  await $.session.start(interactive);
-  await clock.settle();
-  expect(usageRuns()).toBe(1);
-  expect(line()).toBe('🦋 Fable 40% 6d 17h 11/17 08:00');
+for (const [failure, output, usageExit] of [
+  ['a failed /usage', '', 1],
+  ['a failing usage endpoint', usage({ limits: null }), 0],
+] as const) {
+  test(`${failure} keeps the last reading and waits for the next slot`, async ($, on) => {
+    const files = new Map<string, string>([
+      [READING_FILE, JSON.stringify({ percent: 40, resetsAtMs: RESET })],
+    ]);
+    const { clock, line, usageRuns } = world(on, output, { files, usageExit });
+    await $.session.start(interactive);
+    await clock.settle();
+    expect(usageRuns()).toBe(1);
+    expect(line()).toBe('🦋 Fable 40% 6d 17h 11/17 08:00');
 
-  await clock.advance(MINUTE);
-  expect(usageRuns()).toBe(1);
-});
+    await clock.advance(MINUTE);
+    expect(usageRuns()).toBe(1);
+  });
+}
 
 test('sessions started together run /usage once', async ($, on) => {
-  const { clock, line, usageRuns } = world(on, FABLE_7_59);
+  const { clock, line, usageRuns } = world(on, FABLE_2);
   await Promise.all([
     $.session.start(interactive),
     $.session.start(interactive),
@@ -200,25 +200,18 @@ test('sessions started together run /usage once', async ($, on) => {
 });
 
 test('follows a time zone change during the session', async ($, on) => {
-  const { clock, line, usageRuns, relocate } = world(on, FABLE_6_59, {
-    zone: '+0800',
-  });
+  const { clock, line, relocate } = world(on, FABLE_2, { zone: '+0800' });
   await $.session.start(interactive);
   await clock.settle();
   expect(line()).toBe('🦋 Fable 2% 6d 17h 11/17 07:00');
 
-  relocate('+0900', FABLE_7_59);
+  relocate('+0900');
   await clock.advance(MINUTE);
-  expect(usageRuns()).toBe(1);
-  expect(line()).toBe('🦋 Fable 2% 6d 16h 11/17 08:00');
-
-  await clock.advance(4 * MINUTE);
-  expect(usageRuns()).toBe(2);
   expect(line()).toBe('🦋 Fable 2% 6d 16h 11/17 08:00');
 });
 
 test('colors the line with the CC_STATUSLINE_THEME palette', async ($, on) => {
-  const { clock, files } = world(on, FABLE_7_59, {
+  const { clock, files } = world(on, FABLE_2, {
     theme: 'catppuccin-macchiato',
   });
   await $.session.start(interactive);
@@ -230,7 +223,7 @@ test('colors the line with the CC_STATUSLINE_THEME palette', async ($, on) => {
 });
 
 test('falls back to plain ANSI colors without a known theme', async ($, on) => {
-  const { clock, raw } = world(on, FABLE_7_59);
+  const { clock, raw } = world(on, FABLE_2);
   await $.session.start(interactive);
   await clock.settle();
   expect(raw()).toBe(
@@ -240,7 +233,7 @@ test('falls back to plain ANSI colors without a known theme', async ($, on) => {
 });
 
 test('an unknown theme named like an Object property falls back to ANSI', async ($, on) => {
-  const { clock, raw } = world(on, FABLE_7_59, { theme: 'constructor' });
+  const { clock, raw } = world(on, FABLE_2, { theme: 'constructor' });
   await $.session.start(interactive);
   await clock.settle();
   expect(raw()).toBe(
@@ -250,7 +243,7 @@ test('an unknown theme named like an Object property falls back to ANSI', async 
 });
 
 test('sessions with different themes keep their own lines', async ($, on) => {
-  const { clock, files, retheme } = world(on, FABLE_7_59, {
+  const { clock, files, retheme } = world(on, FABLE_2, {
     theme: 'catppuccin-macchiato',
   });
   await $.session.start(interactive);
