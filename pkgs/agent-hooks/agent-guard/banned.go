@@ -48,7 +48,6 @@ var verdictMessages = map[verdict]string{
 	"SHELL_UNCHECKED":  "Refuse a shell whose script cannot be checked: read from a pipe or a file redirect, or built from a command or process substitution. Run the commands directly, pass them in a quoted heredoc, or run a script file by path.",
 	"SHELL_C_UNPARSED": "Refuse sh -c with a command string that does not parse as shell: it cannot be checked, and the shell runs the lines before the error. Run the commands directly instead.",
 	"GLOBAL_INSTALL":   "Refuse installing tools outside Nix (npm/bun/deno/mise -g, brew install, pip, pipx, uv tool, cargo/go/gem install, nix profile add, nix-env -i). Add the package to home.packages in modules/home/packages.nix of the dotfiles flake and run `home-manager switch`, or use `nix shell nixpkgs#foo` / `nix run` for a one-off. For a project's virtualenv, ask the user to run the install.",
-	"RG_STDIN":         "rg without a path searches stdin when stdin is readable; in a non-interactive tool call stdin can be a socket that never closes, so rg hangs. Name the directories to search, or add `< /dev/null` to search the current directory.",
 }
 
 var shortOpt = regexp.MustCompile(`^-[A-Za-z0-9]`)
@@ -136,79 +135,6 @@ func optsBeforeDdash(args []string) []string {
 		return args[:end]
 	}
 	return args
-}
-
-// --- rg -------------------------------------------------------------------
-
-// 値を取るオプション。rg は長いオプションの省略形を受け付けない。
-const rgShortValue = "efEmjgdtTABCMr"
-
-var rgLongValue = map[string]bool{
-	"--regexp": true, "--file": true, "--encoding": true, "--max-count": true, "--threads": true,
-	"--glob": true, "--max-depth": true, "--type": true, "--type-not": true, "--after-context": true,
-	"--before-context": true, "--context": true, "--max-columns": true, "--replace": true,
-	"--pre": true, "--pre-glob": true, "--dfa-size-limit": true, "--engine": true,
-	"--regex-size-limit": true, "--iglob": true, "--ignore-file": true, "--max-filesize": true,
-	"--type-add": true, "--type-clear": true, "--color": true, "--colors": true,
-	"--context-separator": true, "--field-context-separator": true, "--field-match-separator": true,
-	"--hostname-bin": true, "--hyperlink-format": true, "--path-separator": true,
-	"--sort": true, "--sortr": true, "--generate": true,
-}
-
-// パターンを取らず、標準入力も読まないモード。
-var rgNoSearch = map[string]bool{
-	"--files": true, "--type-list": true, "--help": true, "--version": true,
-	"--pcre2-version": true, "--generate": true,
-}
-
-// rg はパスを渡されないと、標準入力が読める状態ならそれを検索する。展開を含む
-// 語があると語の数が決まらないので、読まないものとして通す。
-func rgReadsStdin(args []string, infos []wordInfo) bool {
-	if slices.ContainsFunc(infos, func(info wordInfo) bool { return !info.literal || info.unsure }) {
-		return false
-	}
-	patternGiven := false
-	var operands []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			operands = append(operands, args[i+1:]...)
-			i = len(args)
-		case strings.HasPrefix(a, "--"):
-			name, _, attached := strings.Cut(a, "=")
-			if rgNoSearch[name] {
-				return false
-			}
-			if name == "--regexp" || name == "--file" {
-				patternGiven = true
-			}
-			if rgLongValue[name] && !attached {
-				i++
-			}
-		case len(a) > 1 && a[0] == '-':
-			for j := 1; j < len(a); j++ {
-				if a[j] == 'h' || a[j] == 'V' {
-					return false
-				}
-				if strings.IndexByte(rgShortValue, a[j]) >= 0 {
-					if a[j] == 'e' || a[j] == 'f' {
-						patternGiven = true
-					}
-					if j == len(a)-1 {
-						i++
-					}
-					break
-				}
-			}
-		default:
-			operands = append(operands, a)
-		}
-	}
-	if patternGiven {
-		return len(operands) == 0
-	}
-	return len(operands) == 1
 }
 
 // --- git identity ---------------------------------------------------------
@@ -593,8 +519,8 @@ func isHerdrInput(rest []string) bool {
 // 判定は出る順の並びで返す。入れ子 (sh -c、find -exec、fd -x) の中の判定を
 // 先頭 1 つに絞ると、後ろにある HERDR_INPUT や、モードごとに
 // 飛ばす判定の後の判定が見えなくなる。
-func commandVerdict(words, scripts []string, infos []wordInfo, fed bool) []verdict {
-	out := callVerdicts(words, scripts, infos, fed)
+func commandVerdict(words, scripts []string, infos []wordInfo) []verdict {
+	out := callVerdicts(words, scripts, infos)
 	args := stripWrappers(words)
 	if len(args) > 0 && args[0] == "gh" &&
 		slices.ContainsFunc(words[:max(len(words)-len(args), 0)], func(a string) bool { return strings.HasPrefix(a, "GH_HOST=") }) {
@@ -618,14 +544,11 @@ func commandVerdict(words, scripts []string, infos []wordInfo, fed bool) []verdi
 	return out
 }
 
-func callVerdicts(words, scripts []string, infos []wordInfo, fed bool) []verdict {
-	args, viaXargs, _ := unwrap(words)
+func callVerdicts(words, scripts []string, infos []wordInfo) []verdict {
+	args := stripWrappers(words)
 	if len(args) == 0 {
 		return nil
 	}
-	// xargs は -a が無ければ子の標準入力を /dev/null にする。
-	fed = fed || viaXargs
-
 	cmd := args[0]
 	rest := args[1:]
 	restScripts := alignScripts(words, scripts, rest)
@@ -643,7 +566,7 @@ func callVerdicts(words, scripts []string, infos []wordInfo, fed bool) []verdict
 			if err != nil {
 				return []verdict{"SHELL_C_UNPARSED"}
 			}
-			return analyze(file, fed)
+			return analyze(file)
 		}
 		return nil
 	}
@@ -663,7 +586,7 @@ func callVerdicts(words, scripts []string, infos []wordInfo, fed bool) []verdict
 			if err != nil {
 				return []verdict{"SHELL_C_UNPARSED"}
 			}
-			return analyze(file, fed)
+			return analyze(file)
 		}
 	}
 
@@ -677,9 +600,8 @@ func callVerdicts(words, scripts []string, infos []wordInfo, fed bool) []verdict
 			subs = fdCommands(rest, restScripts, restInfos)
 		}
 		var out []verdict
-		// find -exec の子は find の標準入力を受け継ぎ、fd -x の子は /dev/null を読む。
 		for _, sub := range subs {
-			out = append(out, commandVerdict(sub.words, sub.scripts, sub.infos, fed || cmd == "fd")...)
+			out = append(out, commandVerdict(sub.words, sub.scripts, sub.infos)...)
 		}
 		if deletes {
 			out = append(out, "FIND_DELETE")
@@ -687,9 +609,6 @@ func callVerdicts(words, scripts []string, infos []wordInfo, fed bool) []verdict
 		return out
 	}
 
-	if cmd == "rg" && !fed && rgReadsStdin(rest, restInfos) {
-		return []verdict{"RG_STDIN"}
-	}
 	if v := singleVerdict(cmd, rest); v != "" {
 		return []verdict{v}
 	}
@@ -849,9 +768,7 @@ var (
 // 判定を出る順に返す。採用するのは先頭 1 つだけだが、順序は
 // testdata/verdict-precedence-cases.txt が固定している契約なので、途中で
 // 打ち切らずに並びとして組み立てる。
-//
-// fed は file 全体が標準入力を与えられているか (sh -c の外側の状態)。
-func analyze(file *syntax.File, fed bool) []verdict {
+func analyze(file *syntax.File) []verdict {
 	var verdicts []verdict
 	type call struct {
 		node           *syntax.CallExpr
@@ -859,19 +776,8 @@ func analyze(file *syntax.File, fed bool) []verdict {
 		infos          []wordInfo
 	}
 	var calls []call
-	// 標準入力を与えられた部分木の中の呼び出し。$( ) の中も含めるので、文に
-	// 付いた `<` を受け継がない $( ) の中の rg は取りこぼす。
-	fedCalls := map[*syntax.CallExpr]bool{}
 	// 標準入力にヒアドキュメントかヒアストリングを受ける呼び出しと、その語。
 	stdinWords := map[*syntax.CallExpr]*syntax.Word{}
-	feed := func(node syntax.Node) {
-		syntax.Walk(node, func(node syntax.Node) bool {
-			if call, ok := node.(*syntax.CallExpr); ok {
-				fedCalls[call] = true
-			}
-			return true
-		})
-	}
 
 	syntax.Walk(file, func(node syntax.Node) bool {
 		// GIT_AUTHOR_* / GIT_COMMITTER_* は config を触らずに identity を変える。
@@ -886,17 +792,10 @@ func analyze(file *syntax.File, fed bool) []verdict {
 		case *syntax.FuncDecl:
 			name = node.Name
 		case *syntax.Stmt:
-			if feedsStdin(node) {
-				feed(node)
-			}
 			if call, ok := node.Cmd.(*syntax.CallExpr); ok {
 				if word := stdinDocument(node); word != nil {
 					stdinWords[call] = word
 				}
-			}
-		case *syntax.BinaryCmd:
-			if node.Op == syntax.Pipe || node.Op == syntax.PipeAll {
-				feed(node.Y)
 			}
 		case *syntax.CallExpr:
 			c := call{node, make([]string, len(node.Args)), make([]string, len(node.Args)), readWordInfos(node.Args)}
@@ -929,7 +828,7 @@ func analyze(file *syntax.File, fed bool) []verdict {
 			verdicts = append(verdicts, v...)
 			continue
 		}
-		verdicts = append(verdicts, commandVerdict(c.words, c.scripts, c.infos, fed || fedCalls[c.node])...)
+		verdicts = append(verdicts, commandVerdict(c.words, c.scripts, c.infos)...)
 	}
 
 	return verdicts
@@ -956,8 +855,7 @@ func stdinDocument(stmt *syntax.Stmt) *syntax.Word {
 }
 
 // シェルがスクリプトを標準入力のヒアドキュメントから読むなら、その中身を同じ判定に
-// かける。中身はコマンドの中に書かれているので読める。中のコマンドはシェルの
-// 標準入力 (ヒアドキュメントの残り) を受け継ぐ。ok はこの経路で判定したか。
+// かける。中身はコマンドの中に書かれているので読める。ok はこの経路で判定したか。
 func documentVerdicts(words []string, doc *syntax.Word) (_ []verdict, ok bool) {
 	if doc == nil {
 		return nil, false
@@ -981,22 +879,5 @@ func documentVerdicts(words []string, doc *syntax.Word) (_ []verdict, ok bool) {
 	if err != nil {
 		return []verdict{"SHELL_C_UNPARSED"}, true
 	}
-	return analyze(file, true), true
-}
-
-// 非対話シェルは & で起動したコマンドの標準入力を /dev/null にする。
-func feedsStdin(stmt *syntax.Stmt) bool {
-	if stmt.Background {
-		return true
-	}
-	return slices.ContainsFunc(stmt.Redirs, func(r *syntax.Redirect) bool {
-		if r.N != nil && r.N.Value != "0" {
-			return false
-		}
-		switch r.Op {
-		case syntax.RdrIn, syntax.RdrInOut, syntax.DplIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc:
-			return true
-		}
-		return false
-	})
+	return analyze(file), true
 }

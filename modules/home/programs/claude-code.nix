@@ -8,7 +8,12 @@
   inherit (pkgs.stdenv.hostPlatform) isLinux;
   # リポジトリの settings.json を宣言の元にし、Nix でしか決まらない値を足す
   settings = lib.recursiveUpdate (lib.importJSON ../../../config/claude/settings.json) {
-    env.CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
+    env = {
+      CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
+      # どのコマンドの前にも実行される。コマンドに `<` があると Claude Code は標準入力を閉じない
+      # ソケットにするので、パスなしの rg のように標準入力を読むコマンドが制限時間まで止まる
+      CLAUDE_ENV_FILE = "${pkgs.writeText "claude-code-env.sh" "exec </dev/null\n"}";
+    };
   };
 in {
   systemd.user.slices = lib.mkIf isLinux {

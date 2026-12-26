@@ -374,36 +374,30 @@ func xargsLongOpt(word string) string {
 	return match
 }
 
-// xargs のオプションを剥がしながら、-a/--arg-file があるかを返す。引数を
-// ファイルから読むと、子は xargs の標準入力を受け継ぐ。値は英数字以外も
-// 含めて束に付くので (-a./list)、shortCluster では束を見分けない。
-func stripXargsOpts(args []string) (_ []string, argFile bool) {
+// 値は英数字以外も含めて束に付くので (-a./list)、shortCluster では束を見分けない。
+func stripXargsOpts(args []string) []string {
 	for len(args) > 0 {
 		head := args[0]
 		switch {
 		case head == "--":
-			return args[1:], argFile
+			return args[1:]
 		case strings.HasPrefix(head, "--"):
-			name := xargsLongOpt(head)
-			argFile = argFile || name == "--arg-file"
-			if !strings.Contains(head, "=") && xargsLong[name] {
+			if !strings.Contains(head, "=") && xargsLong[xargsLongOpt(head)] {
 				args = drop(args, 2)
 			} else {
 				args = args[1:]
 			}
 		case strings.HasPrefix(head, "-"):
-			i := strings.IndexAny(head[1:], "adEILnPsRSJ")
-			argFile = argFile || i >= 0 && head[1+i] == 'a'
-			if i >= 0 && i == len(head)-2 {
+			if strings.IndexAny(head, "adEILnPsRSJ") == len(head)-1 {
 				args = drop(args, 2)
 			} else {
 				args = args[1:]
 			}
 		default:
-			return args, argFile
+			return args
 		}
 	}
-	return args, argFile
+	return args
 }
 
 // nix develop と nix shell は -c / --command の後ろをコマンドとして実行する。nix の
@@ -425,13 +419,6 @@ func nixCommand(args []string) []string {
 }
 
 func stripWrappers(args []string) []string {
-	args, _, _ = unwrap(args)
-	return args
-}
-
-// viaXargs は、子の標準入力を /dev/null にする xargs を剥がしたか。xargs は入力元に
-// よらず剥がしたか。
-func unwrap(args []string) (_ []string, viaXargs, xargs bool) {
 	for len(args) > 0 {
 		if inner := nixCommand(args); inner != nil {
 			args = inner
@@ -459,7 +446,7 @@ func unwrap(args []string) (_ []string, viaXargs, xargs bool) {
 			// zsh の `foreach NAME (LIST) CMD...; end`。LIST は 1 語として届く。
 			// 本体が次の行以降にあれば、それは別の CallExpr として判定される。
 			if len(args) < 3 || !strings.HasPrefix(args[2], "(") {
-				return args, viaXargs, xargs
+				return args
 			}
 			args = args[3:]
 		case "nohup", "setsid":
@@ -472,17 +459,14 @@ func unwrap(args []string) (_ []string, viaXargs, xargs bool) {
 		case "time":
 			args = stripOpts(args[1:], "of", []string{"--output", "--format"})
 		case "xargs":
-			var argFile bool
-			args, argFile = stripXargsOpts(args[1:])
-			viaXargs = viaXargs || !argFile
-			xargs = true
+			args = stripXargsOpts(args[1:])
 		case "stdbuf":
 			args = stripOpts(args[1:], "ioe", []string{"--input", "--output", "--error"})
 		case "caffeinate":
 			args = stripOpts(args[1:], "tw", nil)
 		default:
-			return append([]string{commandName(args[0])}, args[1:]...), viaXargs, xargs
+			return append([]string{commandName(args[0])}, args[1:]...)
 		}
 	}
-	return args, viaXargs, xargs
+	return args
 }

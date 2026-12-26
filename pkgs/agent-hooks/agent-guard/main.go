@@ -122,7 +122,7 @@ func parseOrNil(command string) *syntax.File {
 func bannedMessage(command string, file *syntax.File, ruleSet []rules.Rule, skip []verdict) string {
 	var verdicts []verdict
 	if file != nil {
-		verdicts = analyze(file, false)
+		verdicts = analyze(file)
 	}
 	if herdrInputCommand(command, verdicts) {
 		return herdrInputMessage
@@ -156,7 +156,7 @@ func checkCommand(command string, present bool, skip ...verdict) {
 
 func needsApproval(command string) bool {
 	file := parseOrNil(command)
-	return file != nil && slices.Contains(analyze(file, false), "GH_API_WRITE")
+	return file != nil && slices.Contains(analyze(file), "GH_API_WRITE")
 }
 
 func ask(reason string) {
