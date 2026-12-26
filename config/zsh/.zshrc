@@ -91,6 +91,9 @@ bindkey '^X^Acodex' _rex-start-agent
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/utility/init.zsh
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/git/init.zsh
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/termtitle/init.zsh
+# carapace は登録用のスクリプトを作るときに標準の fpath だけで compinit を実行し、
+# $ZDOTDIR/.zcompdump を書き直すことがあるため、別の名前で保存する
+zstyle ':zim:completion' dumpfile $ZDOTDIR/.zcompdump-zim
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/completion/init.zsh
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 zsh-defer -a +1 +2 source ${ZSH_PLUGIN_DIR}/zsh-history-substring-search/zsh-history-substring-search.zsh

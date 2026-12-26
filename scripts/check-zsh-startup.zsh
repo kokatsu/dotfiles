@@ -220,6 +220,14 @@ case_cached_path() {
   start_shell $T/zdot cached_path
   wait_defer_done && send $'print -r -- PATH:${path[(r)/zst_marker]:-clean}:\r' && expect_out PATH:clean:
 }
+# 標準の fpath だけで作った一覧が $ZDOTDIR/.zcompdump にあっても、プラグインの補完が残ることを確かめる
+case_completion_dump() {
+  wait_defer_done || return
+  stop_shell
+  ZDOTDIR=$T/zdot zsh --no-rcs -c 'autoload -Uz compinit && compinit -u' || return
+  start_shell $T/zdot completion_dump
+  wait_defer_done && send $'print -r -- COMP:$_comps[bundle]:\r' && expect_out COMP:_bundle:
+}
 case_task_failure() { case_enter }
 case_idle_redraw() {
   wait_defer_done || return
@@ -236,7 +244,7 @@ case_idle_redraw() {
 
 run_cases() { # <zdotdir>
   local c env
-  for c in ${=ZST_CASES:-cached_path enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
+  for c in ${=ZST_CASES:-cached_path completion_dump enter ctrlj left up japanese paste space tab ctrlr ctrlx_space ctrlx_enter ctrlc ctrlc_flush task_failure idle_redraw}; do
     env=()
     [[ $c == task_failure ]] && env=(ZST_INJECT_FAIL=1)
     # mise が PATH の値を出力する条件 (有効化済みを示す __MISE_DIFF と、shims を含む PATH) をそろえる
