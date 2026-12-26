@@ -220,8 +220,11 @@ setopt no_beep
 # CARAPACE_BRIDGES に値があると、zsh が自分で補完できるコマンドまで登録され、Tab のたびに
 # zsh や bash が起動する。環境の値がキャッシュに残らないよう、空にして渡す。
 # sudo のように別のコマンドを引数に取るものは zsh の補完に任せる。carapace の補完は、
-# 自分が知らないコマンドの引数を補完できない
-zsh-defer -a +1 +2 _evalcache CARAPACE_BRIDGES= CARAPACE_EXCLUDES=env,nice,nohup,sudo,timeout,watch,xargs carapace _carapace zsh
+# 自分が知らないコマンドの引数を補完できない。
+# PATH を変える行は除く。足される ~/.config/carapace/bin は自作の spec をコマンドとして
+# 使うときにしか要らず、PATH が変わると mise が hook-env を実行し直す
+zsh-defer -a +1 +2 _evalcache sh -c \
+  'CARAPACE_BRIDGES= CARAPACE_EXCLUDES=env,nice,nohup,sudo,timeout,watch,xargs carapace _carapace zsh | sed "/export PATH=/d"'
 
 # ------------------------------------------------------------------------------
 # Claude Code (https://docs.anthropic.com/ja/docs/claude-code/overview)
