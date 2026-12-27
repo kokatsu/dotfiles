@@ -37,3 +37,11 @@ local function toggle_checkbox()
 end
 
 vim.keymap.set('n', '<leader>tx', toggle_checkbox, { buffer = true, desc = 'Toggle checkbox' })
+
+-- @block.outer は段落やリストにも一致する
+vim.keymap.set('n', ']e', function()
+  require('nvim-treesitter-textobjects.move').goto_next_start('@block.inner', 'textobjects')
+end, { buffer = true, desc = 'Next code block' })
+vim.keymap.set('n', '[e', function()
+  require('nvim-treesitter-textobjects.move').goto_previous_start('@block.inner', 'textobjects')
+end, { buffer = true, desc = 'Previous code block' })
