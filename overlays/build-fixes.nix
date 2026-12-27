@@ -51,10 +51,19 @@ in {
     });
   };
 
-  # vulnix は派生名を NVD の製品名と照合するため、別名のパッケージは黙って検出から漏れる。
-  vulnix-product-names = _final: prev: {
-    vulnix = prev.vulnix.overrideAttrs (old: {
-      patches = (old.patches or []) ++ [./patches/vulnix-product-names.patch];
+  vulnix = _final: prev: {
+    vulnix = guardedOverride "vulnix" "1.12.5" prev.vulnix (old: {
+      patches =
+        (old.patches or [])
+        ++ [
+          # __structuredAttrs のパッケージに当たっているパッチも読めるようにする。1.12.5 より新しいバージョンでは要らない。
+          (prev.fetchpatch {
+            url = "https://github.com/nix-community/vulnix/commit/3596c6974446200e7f30af0c0f60b021044d0192.patch";
+            hash = "sha256-QZ5wc29OynxuUry8Ei2apWmoPVCyz8u3ASaI7KjE0Dg=";
+          })
+          # vulnix は派生名を NVD の製品名と照合するため、別名のパッケージは黙って検出から漏れる。
+          ./patches/vulnix-product-names.patch
+        ];
     });
   };
 
