@@ -10,10 +10,10 @@
 
   # devcontainer の Claude の設定 volume にある jsonl と、jsonl に残らないコストを持つ
   # cc-statusline の statusline-unlogged/*.bin を、ホストの cc-statusline が読む場所へ写す。
-  # Codex の jsonl は、ccusage だけが読む場所へ写す (zeno のスニペット)。ホストの Codex の
+  # Codex と Pi の jsonl は、ccusage だけが読む場所へ写す (zeno のスニペット)。ホストの Codex の
   # sessions に入れると、索引に載って記憶の材料になりうる。
-  # `*-claude` と `*-codex` は compose で付けた名前、`claude-code-config-*` と `codex-config-*` は
-  # Anthropic の devcontainer の例に倣った名前。Claude の写し先に `devcontainer-` を付けるのは、
+  # `*-claude` などは compose で付けた名前、`claude-code-config-*` などは Anthropic の
+  # devcontainer の例に倣った名前。Claude の写し先に `devcontainer-` を付けるのは、
   # ホストと同じパスにマウントしたコンテナのセッションがホストの /resume の一覧に混ざらないため。
   # docker CLI を Nix から渡すのは、WSL の docker が apt 由来でスケジューラの PATH に無いため
   sync = pkgs.writeShellScript "devcontainer-transcripts-sync" ''
@@ -31,6 +31,10 @@
         *-codex | codex-config-*)
           copies="${config.xdg.dataHome}/ccusage/codex/sessions/$volume"
           mounts+=(--volume "$volume:/codex/$volume:ro" --volume "$copies:/sessions/$volume")
+          ;;
+        *-pi | pi-config-*)
+          copies="${config.xdg.dataHome}/ccusage/pi/$volume"
+          mounts+=(--volume "$volume:/pi/$volume:ro" --volume "$copies:/sessions/$volume")
           ;;
         *) continue ;;
       esac
@@ -73,7 +77,7 @@
           # cc-statusline は 25 時間更新のない *.bin を消す。それより古いものを写すと、消すたびに写し直す
           copy "$volume/statusline-unlogged" /unlogged -name "*.bin" -mmin -1500
         done
-        for volume in /codex/*; do
+        for volume in /codex/* /pi/*; do
           copy "$volume/sessions" "/sessions/''${volume##*/}" -name "*.jsonl"
         done
       '
