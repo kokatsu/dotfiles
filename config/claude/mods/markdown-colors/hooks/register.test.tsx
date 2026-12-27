@@ -39,6 +39,20 @@ test('code spans in a heading keep their marks', () => {
   ]);
 });
 
+test('characters that are no marks stay in a heading', () => {
+  for (const title of [
+    '2 * 3 * 4',
+    '2 ** 3 ** 4',
+    '*.ts and *.tsx',
+    'mcp__docs__search',
+  ]) {
+    expect(parse(`# ${title}`)).toEqual([{ level: 1, title }]);
+  }
+  expect(parse('# *.ts in *x*, **y** and __z__')).toEqual([
+    { level: 1, title: '*.ts in x, y and z' },
+  ]);
+});
+
 test('a reply without headings goes to the engine whole', async ($, on) => {
   const seen: string[] = [];
   on('ui.render', (_$, e) => {

@@ -226,10 +226,12 @@ function plain(title: string): string {
   return out + unmark(title.slice(at));
 }
 
+// CommonMark: a mark opens before a non-space and closes after one, and `__`
+// does not open inside a word.
 function unmark(s: string): string {
   return s
-    .replace(/(\*\*|__|~~)(.+?)\1/g, '$2')
-    .replace(/\*(.+?)\*/g, '$1')
+    .replace(/(\*\*|~~|(?<!\w)__)(?!\s)((?:(?!\1).)+)(?<!\s)\1/g, '$2')
+    .replace(/\*(?!\s)([^*]+)(?<!\s)\*/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 }
 
