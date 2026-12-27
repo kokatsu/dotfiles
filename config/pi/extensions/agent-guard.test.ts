@@ -82,18 +82,10 @@ test('Pi guard checks tool calls with the real agent-guard', async () => {
       undefined,
     );
   }
-  for (const toolName of [
-    'read',
-    'grep',
-    'find',
-    'ls',
-    'ffgrep',
-    'fffind',
-    'subagent',
-  ]) {
+  for (const toolName of ['read', 'grep', 'find', 'ls', 'ffgrep', 'fffind']) {
     assert.equal(await handler({ toolName, input: {} }, ctx), undefined);
   }
-  for (const toolName of ['powershell', 'mcp', 'Bash', 'Subagent', '']) {
+  for (const toolName of ['powershell', 'mcp', 'Bash', 'subagent', '']) {
     const result = await handler({ toolName, input: { command: 'ls' } }, ctx);
     assert.equal(result?.block, true, toolName);
     assert.ok(result?.reason, toolName);
