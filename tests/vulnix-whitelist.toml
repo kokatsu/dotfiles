@@ -1,4 +1,4 @@
-# 名前だけ一致する別製品: バージョンを問わず誤検知
+# バージョンを問わず誤検知: 名前だけ一致する別製品か、対象外の環境や機能
 ["git"]
 cve = [
   "CVE-2021-21684",
@@ -18,9 +18,9 @@ comment = "Codex notebook app, not OpenAI Codex"
 cve = ["CVE-2021-28794"]
 comment = "unofficial VS Code extension"
 
-["ruby"]
-cve = ["CVE-2026-97229"]
-comment = "GitLab"
+["ShellCheck"]
+cve = ["CVE-2021-28794"]
+comment = "unofficial VS Code extension"
 
 ["snappy"]
 cve = ["CVE-2023-28115", "CVE-2023-41330"]
@@ -42,6 +42,10 @@ comment = "ecies Go library"
 cve = ["CVE-2026-27820", "CVE-2023-6992"]
 comment = "Ruby zlib gem / Cloudflare fork"
 
+["openmp"]
+cve = ["CVE-2022-26345"]
+comment = "Intel oneAPI, not LLVM openmp"
+
 ["avahi"]
 cve = ["CVE-2021-26720"]
 comment = "Debian packaging script"
@@ -50,27 +54,40 @@ comment = "Debian packaging script"
 cve = ["CVE-2023-4039"]
 comment = "disputed, AArch64 only"
 
-# 修正済みの版: バージョンを固定し、更新後は再確認させる
-["perl-5.42.3"]
-cve = ["CVE-2026-13221", "CVE-2026-57432", "CVE-2026-8376"]
-comment = "fixed in 5.42.3-RC1"
+["cjson"]
+cve = ["CVE-2026-16554"]
+comment = "32-bit platforms only"
+
+["jbig2dec"]
+cve = ["CVE-2023-46361"]
+comment = "command-line tool only, not the library"
+
+["libsndfile"]
+cve = ["CVE-2025-52194"]
+comment = "sanitizer trap without memory corruption"
+
+# 修正済み: バージョンを固定し、更新後は再確認させる。
+# cups と ffmpeg は、NVD の範囲が別の番号や日付で書かれていて、どのバージョンにも当たるため固定しない。
+["brotli-1.2.1"]
+cve = ["CVE-2026-111497"]
+comment = "fixed in 1.2.1; the range of andybalholm/brotli for Go also matches"
 
 ["jq-1.8.2"]
 cve = ["CVE-2026-44777"]
 comment = "affects 1.8.2rc1 and earlier"
 
-["glibc-2.44-57"]
-cve = ["CVE-2026-6238"]
-comment = "affects up to 2.43"
+["glibc-2.44-79"]
+cve = ["CVE-2026-5435", "CVE-2026-6238"]
+comment = "fixed in 2.44"
 
-["cups-2.4.20"]
+["glibc-2.42-61"]
+cve = ["CVE-2025-15281", "CVE-2026-4437", "CVE-2026-4438"]
+comment = "fixed in 2.42-51, 2.42-58 and 2.42-59"
+
+["cups"]
 cve = ["CVE-2022-26691"]
-comment = "fixed in 2.4.2"
+comment = "range uses Apple's version numbers; fixed in 2.4.2"
 
-["ffmpeg-9.0.2"]
+["ffmpeg"]
 cve = ["CVE-2025-25468", "CVE-2025-25469"]
-comment = "2025 git-master leaks, predate 9.0.2"
-
-["lapack-3"]
-cve = ["CVE-2021-4048"]
-comment = "3 is the wrapper version; fixed in 3.10.1"
+comment = "range is a date; fixed in January 2025"
