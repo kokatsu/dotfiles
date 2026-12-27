@@ -12,12 +12,16 @@ export default defineConfig(() => {
     // -------------------------------------------------------------------------
     { name: 'bat', keyword: 'bag', snippet: 'bat --style grid' },
     {
-      // Codex は CODEX_HOME に 1 つのディレクトリしか受け付けないので、devcontainer から写した
-      // Codex の記録 (devcontainer-transcripts.nix) は ccusage にだけ渡す
-      name: 'ccusage (with devcontainers)',
+      // Claude Code と Codex は 1 つのディレクトリしか受け付けないので、nono-agent の記録と
+      // devcontainer から写した記録 (devcontainer-transcripts.nix) の場所は ccusage にだけ渡す
+      name: 'ccusage (with nono-agent and devcontainers)',
       keyword: 'ccu',
-      snippet:
-        'CODEX_HOME="$CODEX_HOME,$XDG_DATA_HOME/ccusage/codex" bunx ccusage@latest',
+      snippet: [
+        'CLAUDE_CONFIG_DIR="$CLAUDE_CONFIG_DIR,$XDG_DATA_HOME/nono-agent/claude"',
+        'CODEX_HOME="$CODEX_HOME,$XDG_DATA_HOME/nono-agent/codex,$XDG_DATA_HOME/ccusage/codex"',
+        'PI_AGENT_DIR="$PI_CODING_AGENT_DIR/sessions,$XDG_DATA_HOME/nono-agent/pi/sessions,$XDG_DATA_HOME/ccusage/pi"',
+        'bunx ccusage@latest',
+      ].join(' '),
     },
     { name: 'codex --no-daemon', keyword: 'ca', snippet: 'codex --no-daemon' },
     { name: 'fd', keyword: 'fd', snippet: 'fd --hidden' },
