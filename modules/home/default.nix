@@ -67,7 +67,7 @@ in {
     flavor = "macchiato";
     accent = "blue";
 
-    # ポート生成に使う whiskers を nixpkgs の prebuilt 版に差し替える。
+    # ポート生成に使う whiskers を nixpkgs のビルド済みのものに差し替える。
     # catppuccin/nix 同梱の whiskers は自前ビルド (= cache.nixos.org に無く毎回
     # ソースコンパイル) で、しかも nativeBuildInput のためランタイム closure に
     # 入らず GC されやすい → ポート再ビルドのたびに再コンパイルされ switch が遅い。
@@ -97,7 +97,7 @@ in {
           drv.override (old:
             (lib.optionalAttrs (old ? buildCatppuccinPort) {buildCatppuccinPort = fastBuild;})
             // (lib.optionalAttrs (old ? whiskers) {whiskers = pkgs.catppuccin-whiskers;}))
-        # sources.json のみ由来 (override なし) は fast 版で同名 port を再生成。
+        # sources.json のみ由来 (override なし) は fastBuild で同名 port を再生成。
         else fastBuild {port = name;};
     in
       builtins.listToAttrs (map (name: {
@@ -181,7 +181,7 @@ in {
           else "dark";
       }
       // lib.optionalAttrs (!isDarwin) {
-        # Nix 版 bun/node で npm プレビルト native モジュール (sharp 等) が
+        # Nix の bun/node で npm プレビルト native モジュール (sharp 等) が
         # libstdc++.so.6 を解決できない問題の回避 (Linux のみ)
         LD_LIBRARY_PATH = lib.makeLibraryPath [pkgs.stdenv.cc.cc.lib];
         # macOS は OrbStack が Docker CLI の設定を管理するため Linux のみ

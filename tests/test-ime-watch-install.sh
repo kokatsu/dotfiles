@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ime-watch の install が、失敗しても旧版を失わないことを、
+# ime-watch の install が、失敗しても元のバージョンを失わないことを、
 # 偽の dotnet、cmd.exe、reg.exe、tasklist.exe、wslpath で確かめる。
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -64,7 +64,7 @@ cat >"$bin/reg.exe" <<'MOCK'
 [[ -z "${TEST_REG_FAIL:-}" ]] || exit 1
 printf '%s\n' "$@" >"$TEST_DIR/run-key"
 MOCK
-# daemon があれば常駐プロセスがいる。中身は版。停止すると先に PID ファイルが消え、
+# daemon があれば常駐プロセスがいる。中身はバージョン。停止すると先に PID ファイルが消え、
 # プロセスは linger の回数だけ確認された後に終わる
 cat >"$bin/tasklist.exe" <<'MOCK'
 #!/usr/bin/env bash
@@ -191,7 +191,7 @@ reset() {
   mkdir -p "$test_dir/Taro & Co"
 }
 
-# 版 1 を配備して起動した状態を作り、以後の install は版 2 を作る
+# バージョン 1 を配備して起動した状態を作り、以後の install はバージョン 2 を作る
 running_v1() {
   reset
   # The mock watcher exits after writing its files. Reuse that initial
@@ -211,7 +211,7 @@ running_v1() {
   export TEST_VERSION=2
 }
 
-# install が失敗し、旧版が動き続ける
+# install が失敗し、元のバージョンが動き続ける
 check_kept() {
   check "$1: install fails" install_fails
   check "$1: the old version stays deployed" deployed_is 1
@@ -370,7 +370,7 @@ test_watcher() {
   TEST_REG_FAIL=1 check_untouched "Run key failure"
   check_retry "Run key failure"
 
-  # 旧版を退避した直後に中断した状態
+  # 元のバージョンを退避した直後に中断した状態
   running_v1
   run stop
   "$REAL_MV" "$install_dir/bin" "$install_dir/bin.old"

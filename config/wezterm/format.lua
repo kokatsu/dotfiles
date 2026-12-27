@@ -60,7 +60,7 @@ local default_icon = { icon = nf.md_folder_marker, color = colors.palette.text }
 local STATUS_CHECK_INTERVAL = 30 -- seconds
 
 --- *-watch のキャッシュディレクトリを末尾のセパレータ込みで返す。
---- Windows 版 WezTerm は WSL 側から書かれた Windows プロファイル配下を読み、
+--- Windows の WezTerm は WSL 側から書かれた Windows プロファイル配下を読み、
 --- macOS は同じマシンの ~/.cache を読む (status-dir と対)
 ---@param name string 'feed-watch' | 'disk-watch' | 'status-watch'
 ---@return string|nil
@@ -285,7 +285,7 @@ local service_state_colors = {
 --- サービス状態をアイコン 1 つの色で表す。正常でも出し続けるので、
 --- 監視が止まっている状態を正常と取り違えないよう、期限切れは灰色にする
 local function format_service_status(filename, icon)
-  -- status-watch が動くのは WSL (Windows 版 WezTerm が読む) と macOS だけ。
+  -- status-watch が動くのは WSL (Windows の WezTerm が読む) と macOS だけ。
   -- それ以外ではキャッシュが存在せず常に「監視停止」の灰色になるので何も出さない
   if not (platform.is_windows or platform.is_mac) then
     return {}

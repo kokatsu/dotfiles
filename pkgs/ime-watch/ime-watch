@@ -160,7 +160,7 @@ cmd_install() {
 
   daemon_state || state=$?
   ((state != 2)) || die_unknown
-  # DLL のパスは版によらないため、更新時は旧版の停止前に登録できる
+  # DLL のパスはバージョンで変わらないため、更新時は古い方を止める前に登録できる
   if [[ -f "$DLL" ]]; then
     updating=1
     register_autostart "$dotnet_win" || die "自動起動を登録できません。'$NAME install' を再実行してください"
@@ -181,7 +181,7 @@ cmd_install() {
 
   if ((updating == 0)); then
     register_autostart "$dotnet_win" ||
-      die "新版は配備しましたが、自動起動を登録できません。'$NAME install' を再実行してください"
+      die "配備はできましたが、自動起動を登録できません。'$NAME install' を再実行してください"
   fi
 
   rm -rf "$old"
@@ -190,7 +190,7 @@ cmd_install() {
 
 abort_swap() {
   if (($1 == 0)); then
-    (cmd_start) 9>&- || echo "$NAME: 旧版を再起動できません" >&2
+    (cmd_start) 9>&- || echo "$NAME: 元のバージョンを再起動できません" >&2
   fi
   die "配備先を切り替えられません"
 }
@@ -245,7 +245,7 @@ cmd_stop() {
   fi
 
   # 完了の判断はマーカーや PID ファイルの消滅ではなく、プロセスの終了。常駐は PID ファイルを
-  # 消した後も Mutex と DLL を持っており、その間は旧版の再起動も配備先の rename も失敗しうる
+  # 消した後も Mutex と DLL を持っており、その間は再起動も配備先の rename も失敗しうる
   mkdir -p "$STATE_DIR"
   printf '%s\n' "$pid" >"$STOPPING_FILE"
   write_marker "$STOP_REQUEST"
