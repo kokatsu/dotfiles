@@ -11,40 +11,20 @@ default:
 check: (_run-all "check-static nix-eval")
 
 # Run all checks except nix-eval (CI entry point; nix-eval is covered by `nix flake check`)
-check-static: (_run-all "fmt-check lint typos " + test_recipes)
+check-static: (_run-all "fmt-check lint typos test")
 
-test_group_one := "banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test nono-agent-test report-agent-session-test mods-test"
-test_group_two := "reliability-test hash-patterns-test renovate-patterns-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
-test_recipes := test_group_one + " " + test_group_two
+# reliability-test takes the longest, so it starts first
+test_recipes := "reliability-test banned-commands-test codex-guard-test codex-rules-test managed-paths-test herdr-macos-notify-test herdr-scripts-test dc-agent-test dc-tabs-test nono-agent-test report-agent-session-test mods-test hash-patterns-test renovate-patterns-test llm-config-test nvim-test wezterm-links-test pi-statusline-test pi-guard-test nix-injection-hint-test"
 
-# Run the automated test suite
-test: (_run-all test_recipes)
-
-# Run the automated test suite in two parallel groups
-test-parallel: (_run-test-groups test_group_one test_group_two)
-
-_run-test-groups first second:
-    #!/usr/bin/env bash
-    set -uo pipefail
-    just _run-all '{{ first }}' &
-    first_pid=$!
-    just _run-all '{{ second }}' &
-    second_pid=$!
-    status=0
-    wait "$first_pid" || status=1
-    wait "$second_pid" || status=1
-    exit "$status"
+# Run the automated test suite, four recipes at a time
+test: (_run-all test_recipes "4")
 
 # just stops at the first failed dependency, which would hide every later result
-_run-all recipes:
+_run-all recipes jobs="1":
     #!/usr/bin/env bash
-    set -uo pipefail
-    failed=()
-    for recipe in {{ recipes }}; do
-      just "$recipe" || failed+=("$recipe")
-    done
-    if ((${#failed[@]})); then
-      printf '\nfailed: %s\n' "${failed[*]}" >&2
+    failed=$(xargs -n 1 -P {{ jobs }} sh -c 'just "$1" >&2 || echo "$1"' _ <<<'{{ recipes }}') || exit
+    if [[ -n $failed ]]; then
+      printf '\nfailed: %s\n' "${failed//$'\n'/ }" >&2
       exit 1
     fi
 
