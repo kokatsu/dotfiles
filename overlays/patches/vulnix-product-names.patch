@@ -1,6 +1,6 @@
 --- a/src/vulnix/derivation.py
 +++ b/src/vulnix/derivation.py
-@@ -60,6 +60,13 @@
+@@ -73,6 +73,15 @@ IGNORE_EXT = {
  }
  
  
@@ -8,13 +8,15 @@
 +PRODUCT_NAMES = {
 +    "bulletty-bin": "bulletty",
 +    "ffmpeg-headless": "ffmpeg",
++    "openjdk-headless-minimal-jre": "jre",
++    "zulu-ca-jdk-minimal-jre": "jre",
 +}
 +
 +
  @functools.total_ordering
  class Derive:
      """Nix derivation as found as .drv files in the Nix store."""
-@@ -95,6 +102,7 @@
+@@ -108,11 +117,15 @@ class Derive:
                  raise SkipDrv()
  
          self.pname, self.version = split_name(self.name)
@@ -22,20 +24,31 @@
          if self.version is None and "version" in envVars:
              self.version = envVars["version"]
  
+         if not self.version:
+             raise SkipDrv()
++        if self.pname == "jre":
++            # NVD leaves out the build number, such as the "+2" of 25.0.5.1+2
++            self.version = self.version.partition("+")[0]
+         self.patches = patches or envVars.get("patches", "")
+         if not self.patches and "__json" in envVars:
+             # With __structuredAttrs, `patches` is a list in __json.
 --- a/src/vulnix/tests/test_derivation.py
 +++ b/src/vulnix/tests/test_derivation.py
-@@ -128,6 +128,16 @@
-     assert d.name == "structured-attrs-1"
+@@ -162,6 +162,19 @@ def test_structured_attrs_patches_not_strings(patches, expected):
+     assert expected == d.applied_patches()
  
  
 +def test_product_names():
-+    for name, pname in [
-+        ("ffmpeg-headless-9.0.2", "ffmpeg"),
-+        ("bulletty-bin-0.3.0", "bulletty"),
-+        ("ffmpeg-9.0.2", "ffmpeg"),
++    for name, pname, version in [
++        ("ffmpeg-headless-9.0.2", "ffmpeg", "9.0.2"),
++        ("bulletty-bin-0.3.0", "bulletty", "0.3.0"),
++        ("ffmpeg-9.0.2", "ffmpeg", "9.0.2"),
++        ("openjdk-headless-minimal-jre-25.0.5.1+2", "jre", "25.0.5.1"),
++        ("zulu-ca-jdk-minimal-jre-25.0.5.1", "jre", "25.0.5.1"),
++        ("nix-2.35.6+1", "nix", "2.35.6+1"),
 +    ]:
 +        d = Derive(name=name)
-+        assert (d.name, d.pname) == (name, pname)
++        assert (d.name, d.pname, d.version) == (name, pname, version)
 +
 +
  def test_product_candidates():
