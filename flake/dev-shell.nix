@@ -49,6 +49,7 @@
           zsh # `just zsh-lint` (zsh -n)
           jq # Feed state regression tests
           perl # nono-agent-watch のテスト
+          fd # File suggestion regression test
           fzf # Feed watch regression tests
           yq-go # Feed XML / OPML regression tests
           shellcheck # シェルスクリプト linter

@@ -27,7 +27,7 @@ rank() {
 
 if [[ -d "$query" ]]; then
   # Empty pattern lists every entry under the search path regardless of name.
-  rank --max-depth 1 --max-results 15 '' "$query"
+  rank --max-depth 1 '' "$query"
 elif [[ "$query" == */* ]] && [[ -d "$(dirname "$query")" ]]; then
   # Partial path with existing parent (e.g. ../dotfiles/.con, src/comp).
   rank "$(basename "$query")" "$(dirname "$query")"

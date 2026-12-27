@@ -147,9 +147,10 @@ zizmor:
 markdownlint:
     @git ls-files -z '*.md' | xargs -0 markdownlint
 
-# Verify the Claude Code and Codex status lines, the Codex launcher and commits of partially staged files
+# Verify the Claude Code and Codex status lines, file suggestions, the Codex launcher and commits of partially staged files
 llm-config-test:
     bash tests/test-claude-statusline.sh
+    bash tests/test-file-suggestion.sh
     bash tests/test-codex-launch.sh
     node --test tests/test-codex-statusline.ts
     bash tests/test-commit-staging.sh
