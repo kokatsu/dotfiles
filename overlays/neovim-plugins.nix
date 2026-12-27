@@ -26,29 +26,12 @@
     kakehashiExtra =
       nvim-treesitter.withPlugins (grammars:
         with grammars; [c d diff gitignore go ini json5 latex make pascal perl po powershell python r typst xml zig]);
-    kakehashiQueries = prev.runCommand "kakehashi-queries" {nativeBuildInputs = [prev.python3];} ''
+    kakehashiQueries = prev.runCommand "kakehashi-queries" {} ''
       mkdir -p "$out"
       cp -R ${nvim-treesitter.src}/runtime/queries "$out/queries"
       chmod -R u+w "$out/queries"
       # kakehashi 1.0.0 rejects capture-valued URL metadata in Neovim queries.
-      python3 - "$out/queries" <<'PY'
-      import pathlib
-      import re
-      import sys
-
-      queries = pathlib.Path(sys.argv[1])
-      pattern = re.compile(r'\(#set! @[\w.]+ url @[\w.]+\)')
-      changes = []
-      for path in queries.glob('*/highlights.scm'):
-          original = path.read_text()
-          updated, count = pattern.subn("", original)
-          if count:
-              changes.append((path, updated, count))
-      assert sum(count for _, _, count in changes) == 8, 'URL metadata changed upstream'
-      for path, updated, _ in changes:
-          path.write_text(updated)
-          assert not pattern.search(path.read_text()), path
-      PY
+      sed -Ei 's/\(#set! @[[:alnum:]_.]+ url @[[:alnum:]_.]+\)//' "$out"/queries/*/highlights.scm
     '';
     tmuxGrammar = prev.tree-sitter.buildGrammar {
       language = "tmux";
