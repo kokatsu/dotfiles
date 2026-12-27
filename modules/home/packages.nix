@@ -217,15 +217,6 @@ in {
       biome # Web ツールチェーン (formatter + linter)
 
       agent-hooks # Claude Code / Codex のフック: agent-guard (pkgs/agent-hooks)
-    ]
-    ++ lib.optionals (!isCI) [
-      # CI ではスキップ (ビルド時間短縮)
-
-      # https://github.com/denoland/deno
-      deno # JavaScript/TypeScript ランタイム
-
-      # https://github.com/Feel-ix-343/markdown-oxide
-      markdown-oxide # Markdown PKM LSP (Obsidian互換、バックリンク/デイリーノート)
 
       # https://github.com/atusy/kakehashi
       kakehashi # Tree-sitter Language Server (overlay)
@@ -234,13 +225,6 @@ in {
       # https://github.com/mlange-42/git-graph
       git-graph # Git コミットグラフ可視化 (fork: kokatsu/git-graph)
 
-      #--- エディタ ---#
-      # https://github.com/vim/vim
-      vim
-
-      #--- フォント (Nerd Fonts) ---#
-      # https://github.com/ryanoasis/nerd-fonts
-      nerd-fonts.symbols-only
       # https://github.com/coko7/latuicon
       latuicon # アイコンピッカー
       (writeShellApplication {
@@ -253,6 +237,24 @@ in {
           fi
         '';
       })
+    ]
+    ++ lib.optionals (!isCI) [
+      # ダウンロードが大きいので CI では省く。公式のキャッシュにないものは、CI でビルドを
+      # 確かめて Cachix に載せるため、ここには書かない
+
+      # https://github.com/denoland/deno
+      deno # JavaScript/TypeScript ランタイム
+
+      # https://github.com/Feel-ix-343/markdown-oxide
+      markdown-oxide # Markdown PKM LSP (Obsidian互換、バックリンク/デイリーノート)
+
+      #--- エディタ ---#
+      # https://github.com/vim/vim
+      vim
+
+      #--- フォント (Nerd Fonts) ---#
+      # https://github.com/ryanoasis/nerd-fonts
+      nerd-fonts.symbols-only
       # https://github.com/yuru7/udev-gothic
       udev-gothic-nf # UDEV Gothic + Nerd Fonts (35NFLG等、日本語対応)
       # https://github.com/yuru7/HackGen
