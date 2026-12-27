@@ -36,6 +36,7 @@ in {
         showBottomLine = false;
         showCommandLog = false;
         scrollHeight = 10;
+        sidePanelWidth = 0.25;
         expandFocusedSidePanel = true;
         nerdFontsVersion = "3";
         showNumstatInFilesView = true;
