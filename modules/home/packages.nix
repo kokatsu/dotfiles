@@ -57,10 +57,8 @@ in {
       entr # ファイル変更監視 → コマンド実行
       # https://github.com/funtoo/keychain
       keychain # SSH/GPG エージェント管理
-      # https://github.com/amalucelli/dffy
+      # https://github.com/dffydev/dffy
       dffy # レビューコメントを付けられるターミナル diff ビューア
-      dffy-render-markdown # dffy で Markdown を整形表示して差分を見るプラグイン
-      dffy-review-github # dffy で GitHub の PR をレビューするプラグイン (dffy pr)
       # https://github.com/Wilfred/difftastic
       difftastic # 構文を理解する構造的 diff (tree-sitter ベース, difft)
       # https://github.com/bootandy/dust
