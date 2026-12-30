@@ -15,6 +15,8 @@
     extra-trusted-public-keys = kokatsu.cachix.org-1:womBGQiv46ieMIq9Lll7fa06bN0CMKMjIEDIjvp8+rI=
   '';
 
+  networking.applicationFirewall.enable = true;
+
   # homebrew と system.defaults の適用先。どちらも primaryUser が無いと assertion で落ちる
   system.primaryUser = username;
 
