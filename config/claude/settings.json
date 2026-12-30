@@ -25,6 +25,21 @@
       "WebFetch(domain:github.com)",
       "WebSearch"
     ],
+    "deny": [
+      "Read(~/.config/cachix/**)",
+      "Read(~/.config/claude/.credentials.json)",
+      "Read(~/.config/codex/auth.json)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.config/pi/auth.json)",
+      "Read(~/.config/zsh/.zsh_history)",
+      "Read(~/.ssh/**)",
+      "Read(~/Library/Application Support/Google/Chrome/**)",
+      "Read(~/Library/Keychains/**)",
+      "Read(//**/.env)",
+      "Read(//**/.env.*.local)",
+      "Read(//**/.env.local)",
+      "Read(//**/.env.production)"
+    ],
     "ask": [
       "Artifact",
       "mcp__claude_ai_Claude_Docs"
