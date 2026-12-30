@@ -7,16 +7,6 @@ let
     "aarch64-linux" = "aarch64-unknown-linux-gnu";
     "x86_64-linux" = "x86_64-unknown-linux-gnu";
   };
-  dffyPlatformMap = {
-    "aarch64-darwin" = "darwin_arm64";
-    "aarch64-linux" = "linux_arm64";
-    "x86_64-linux" = "linux_amd64";
-  };
-  dffyUrl = asset: version: platform: "https://github.com/amalucelli/dffy/releases/download/v${version}/${asset}_${platform}.tar.gz";
-  dffyPluginAttrs = _final: prev: {
-    sourceRoot = ".";
-    nativeBuildInputs = prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
-  };
 in {
   # nixpkgs の更新から独立して、セキュリティ修正を含む最新 patch release を使用する。
   # Renovate: datasource=github-releases depName=apple/pkl
@@ -135,25 +125,32 @@ in {
     };
   };
 
-  # Renovate: datasource=github-releases depName=amalucelli/dffy
+  # Renovate: datasource=github-releases depName=dffydev/dffy
   dffy = mkBinaryRelease rec {
     pname = "dffy";
     version = "0.11.0";
     hashes = {
-      "aarch64-darwin" = "sha256-ixUOHHzXPMEKRX/3fK0q/EZGUXuyXGmE7bd1kMSzVpc=";
-      "aarch64-linux" = "sha256-ymGTtmKGx26IKREE6uIpL7ooi4LF0Sb6vkRMdVpVkIQ=";
-      "x86_64-linux" = "sha256-yNJnmQbfGBnDIP7hCesltejRW6WaI2lQfbvXvg7jVys=";
+      "aarch64-darwin" = "sha256-Rr0f/nL/J7bTdVRPLJqg+LDIPYGEC+BR9WdO8TpOzec=";
+      "aarch64-linux" = "sha256-iCZjnB/rIXj1VQIL6HWuX/ZprWA8U0rAAuOW6gjmbGU=";
+      "x86_64-linux" = "sha256-GJOLjxpuhG/nuLh7kyEZgYUU41vrxnSfoDziVpEehXU=";
     };
-    platformMap = dffyPlatformMap;
-    url = dffyUrl pname version;
+    platformMap = {
+      "aarch64-darwin" = "darwin_arm64";
+      "aarch64-linux" = "linux_arm64";
+      "x86_64-linux" = "linux_amd64";
+    };
+    url = platform: "https://github.com/dffydev/dffy/releases/download/v${version}/dffy_${platform}.tar.gz";
     format = "tar";
-    extraAttrs = final: prev: {
+    extraAttrs = _final: prev: {
       sourceRoot = ".";
-      # dffy は PATH にあるレビュープラグインのコマンド (dffy pr) だけを補完に含める
-      nativeBuildInputs = [prev.installShellFiles final.dffy-review-github] ++ prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
+      nativeBuildInputs = [prev.installShellFiles] ++ prev.lib.optionals prev.stdenv.hostPlatform.isLinux [prev.autoPatchelfHook];
       # autoPatchelfHook の自動実行は postFixup なので、dffy を実行する前に明示的に呼ぶ
       postInstall =
-        prev.lib.optionalString prev.stdenv.hostPlatform.isLinux ''
+        ''
+          # dffy は自身と同じディレクトリの dffy-plugins を探す
+          cp -R dffy-plugins "$out/bin/"
+        ''
+        + prev.lib.optionalString prev.stdenv.hostPlatform.isLinux ''
           autoPatchelf "$out"
         ''
         + ''
@@ -168,47 +165,7 @@ in {
     };
     meta = {
       description = "Fast terminal diff viewer and code review tool for git";
-      homepage = "https://github.com/amalucelli/dffy";
-      license = "mit";
-    };
-  };
-
-  # Renovate: datasource=github-releases depName=amalucelli/dffy
-  dffy-render-markdown = mkBinaryRelease rec {
-    pname = "dffy-render-markdown";
-    version = "0.11.0";
-    hashes = {
-      "aarch64-darwin" = "sha256-hwCS5pYDEvWWATAIAMFfH2vLEXY+iVMR0yxryA/pc4U=";
-      "aarch64-linux" = "sha256-xAvCm4FLTW3AwOAJpqvJ9smIlKAHoHjQexk5eZ3tCzc=";
-      "x86_64-linux" = "sha256-yhaFkG+tndbSIURIILd0yulgflmv05N+Duk+htPnvUo=";
-    };
-    platformMap = dffyPlatformMap;
-    url = dffyUrl pname version;
-    format = "tar";
-    extraAttrs = dffyPluginAttrs;
-    meta = {
-      description = "Markdown renderer plugin for dffy";
-      homepage = "https://github.com/amalucelli/dffy";
-      license = "mit";
-    };
-  };
-
-  # Renovate: datasource=github-releases depName=amalucelli/dffy
-  dffy-review-github = mkBinaryRelease rec {
-    pname = "dffy-review-github";
-    version = "0.11.0";
-    hashes = {
-      "aarch64-darwin" = "sha256-spQWHthdtg+AfCuVgXF4tV6LuyRd6YkWwEmVQL4iNyc=";
-      "aarch64-linux" = "sha256-NCn+MNsVKeB9GpT6Ii9SWvMuQNYKSsjtH7u21sprPew=";
-      "x86_64-linux" = "sha256-q8H1+K1zu8bARl/JGjYw0r6LyTKVh2tXK2X95NUotIE=";
-    };
-    platformMap = dffyPlatformMap;
-    url = dffyUrl pname version;
-    format = "tar";
-    extraAttrs = dffyPluginAttrs;
-    meta = {
-      description = "GitHub pull request review plugin for dffy";
-      homepage = "https://github.com/amalucelli/dffy";
+      homepage = "https://github.com/dffydev/dffy";
       license = "mit";
     };
   };
