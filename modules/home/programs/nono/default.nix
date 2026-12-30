@@ -3,6 +3,7 @@
   lib,
   pkgs,
   dotfilesDir,
+  claudeSettings,
   ...
 }: let
   inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
@@ -110,7 +111,8 @@ in {
 
   # 会話やログイン情報を普段の設定ディレクトリと分け、設定だけを共有する
   xdg.dataFile = {
-    "nono-agent/claude/settings.json".source = config.xdg.dataFile."claude-settings/settings.json".source;
+    # nono の中では Claude Code の sandbox を起動できない (Seatbelt は入れ子にできない)
+    "nono-agent/claude/settings.json".text = builtins.toJSON (removeAttrs claudeSettings ["sandbox"]);
     "nono-agent/claude/CLAUDE.md".source = ../../../../config/claude/.CLAUDE.md;
     "nono-agent/claude/rules".source = ../../../../config/claude/rules;
     "nono-agent/claude/skills".source = ../../../../config/claude/skills;

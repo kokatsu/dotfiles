@@ -5,17 +5,33 @@
   dotfilesDir,
   ...
 }: let
-  inherit (pkgs.stdenv.hostPlatform) isLinux;
+  inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
   # リポジトリの settings.json を宣言の元にし、Nix でしか決まらない値を足す
   settings = lib.recursiveUpdate (lib.importJSON ../../../config/claude/settings.json) {
     env = {
       CLAUDE_CODE_SHELL = lib.getExe pkgs.bashInteractive;
       # どのコマンドの前にも実行される。コマンドに `<` があると Claude Code は標準入力を閉じない
       # ソケットにするので、パスなしの rg のように標準入力を読むコマンドが制限時間まで止まる
-      CLAUDE_ENV_FILE = "${pkgs.writeText "claude-code-env.sh" "exec </dev/null\n"}";
+      CLAUDE_ENV_FILE = "${pkgs.writeText "claude-code-env.sh" (''
+          exec </dev/null
+        ''
+        # sandbox は fsmonitor のソケットも塞ぎ、git が実行のたびにエラーを出す
+        + lib.optionalString isDarwin ''
+          export GIT_CONFIG_COUNT=$((''${GIT_CONFIG_COUNT:-0} + 1))
+          export "GIT_CONFIG_KEY_$((GIT_CONFIG_COUNT - 1))=core.fsmonitor" "GIT_CONFIG_VALUE_$((GIT_CONFIG_COUNT - 1))=false"
+        '')}";
+    };
+    # Linux では socat も要り、足りないと failIfUnavailable で起動しなくなる
+    sandbox = lib.optionalAttrs isDarwin {
+      enabled = true;
+      failIfUnavailable = true;
+      # agent-guard が rm の代わりに使わせる gomi の移動先
+      filesystem.allowWrite = ["~/.local/share/Trash"];
     };
   };
 in {
+  _module.args.claudeSettings = settings;
+
   systemd.user.slices = lib.mkIf isLinux {
     claude = {
       Unit.Description = "Claude Code sessions";
@@ -24,7 +40,7 @@ in {
   };
 
   xdg.dataFile = {
-    # mergeClaudeSettings と nono-agent が読む宣言
+    # mergeClaudeSettings が読む宣言
     "claude-settings/settings.json".text = builtins.toJSON settings;
   };
 

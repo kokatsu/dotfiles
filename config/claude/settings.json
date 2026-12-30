@@ -42,6 +42,7 @@
     ],
     "ask": [
       "Artifact",
+      "Bash(dangerouslyDisableSandbox:true)",
       "mcp__claude_ai_Claude_Docs"
     ],
     "defaultMode": "auto"
