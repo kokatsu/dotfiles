@@ -91,6 +91,21 @@ in {
     });
   };
 
+  # Linux ARM の install は CA 証明書を読む前に非対応として終了するため、証明書のエラーを期待するテストが通らない。
+  # 0.45.1 は Linux ARM の Chrome に対応しているので要らない。
+  agent-browser = _final: prev: let
+    inherit (prev) agent-browser;
+  in {
+    agent-browser = guardVersion "agent-browser" "0.45.0" agent-browser (
+      if prev.stdenv.hostPlatform.system == "aarch64-linux"
+      then
+        agent-browser.overrideAttrs (old: {
+          checkFlags = (old.checkFlags or []) ++ ["--skip=install_rejects_an_invalid_explicit_ca_before_network_or_daemon"];
+        })
+      else agent-browser
+    );
+  };
+
   # devcontainer が呼び出すのは docker コマンドだけなので、エンジン (dockerd と containerd) は含めない。
   devcontainer-docker-client = _final: prev: {
     devcontainer = prev.devcontainer.override {docker = prev.docker-client;};
