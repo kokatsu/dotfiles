@@ -8,6 +8,7 @@ extend-ignore-re = [
 ]
 
 [default.extend-words]
+arbitre = "arbitre" # arbitre (GitHub Actions linter)
 noice = "noice"     # noice.nvim (Neovim プラグイン名)
 ratatui = "ratatui" # ratatui / ratatui-image (Rust TUI クレート名)
 

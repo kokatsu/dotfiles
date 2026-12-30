@@ -97,9 +97,9 @@ local linters = new Mapping<String, Step> {
     glob = workflowFiles
     check = "zizmor --offline {{files}}"
   }
-  ["jactionlint"] {
+  ["arbitre"] {
     glob = workflowFiles
-    check = "jactionlint {{files}}"
+    check = "arbitre {{files}}"
   }
   ["markdownlint"] {
     glob = "*.md"

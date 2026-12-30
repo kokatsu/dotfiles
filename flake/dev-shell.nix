@@ -73,7 +73,7 @@
           pkl # Pkl formatter + test case generator
           yamlfmt # YAML formatter
           zizmor # GitHub Actions セキュリティ linter
-          jactionlint # GitHub Actions linter (actionlint fork)
+          arbitre # GitHub Actions linter (actionlint fork)
 
           # Cross-cutting
           editorconfig-checker # EditorConfig 準拠チェッカー

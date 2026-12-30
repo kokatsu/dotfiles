@@ -98,7 +98,7 @@ in {
 
   # devcontainer exec の PTY 入力では、UTF-8 の途中で Node.js の data イベントが分かれる。
   devcontainer-pty = _final: prev: {
-    devcontainer = guardedOverride "devcontainer" "0.92.0" prev.devcontainer (old: {
+    devcontainer = guardedOverride "devcontainer" "0.93.0" prev.devcontainer (old: {
       postPatch =
         (old.postPatch or "")
         + ''

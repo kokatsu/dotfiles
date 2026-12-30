@@ -37,7 +37,7 @@ fmt-check:
     nix fmt -- --ci
 
 # Run all linters
-lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint jactionlint zizmor deno-lint type-check go-vet biome-ci markdownlint toml-check hk-validate editorconfig gitleaks-scan
+lint: nix-lint nix-dead-code lua-lint shellcheck zsh-lint arbitre zizmor deno-lint type-check go-vet biome-ci markdownlint toml-check hk-validate editorconfig gitleaks-scan
 
 # tests/test-nvim-config.lua と tests/test-wezterm-links.lua は vim グローバルを使うので nvim の設定で検査する
 # config/yazi/init.lua と config/rex/init.lua は selene の既定の設定で検査する (各アプリのグローバルはファイル側で許可)
@@ -115,8 +115,8 @@ zsh-lint:
     @git ls-files -z '*.zsh' config/zsh/.zshrc | xargs -0 -n1 zsh -n
 
 # Lint GitHub Actions workflows
-jactionlint:
-    jactionlint
+arbitre:
+    arbitre
 
 # online audit は GitHub API の token を要求するため、手元と CI で結果が揃うよう --offline で固定する
 # Audit GitHub Actions workflows for security issues
