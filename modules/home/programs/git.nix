@@ -144,6 +144,11 @@
         # 再利用した解消結果をインデックスにも反映する。
         autoupdate = true;
       };
+      safe = {
+        # クローンしたリポジトリの中に置かれた bare リポジトリを自動で使わず、その設定にある
+        # core.fsmonitor などのコマンドを実行しない。bare で作業するときは --git-dir を渡す。
+        bareRepository = "explicit";
+      };
       tag = {
         # バージョン番号として降順にソートする (v1.10.0 が v1.9.0 より上にくる)。
         sort = "-version:refname";
