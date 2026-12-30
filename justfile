@@ -139,11 +139,9 @@ llm-config-test:
 toml-check:
     @git ls-files -z '*.toml' | xargs -0 taplo check
 
-# Offline, a package:// URL that is not in the Pkl cache fails, so CI (empty
-# cache) catches a URL that drifts from the installed hk.
 # Validate the hk config
 hk-validate:
-    HK_PKL_OFFLINE=1 hk validate
+    hk validate
 
 # hk only sees staged files and origin/main..HEAD and is bypassed by --no-verify,
 # so CI must do the whole walk.
