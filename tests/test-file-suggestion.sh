@@ -12,7 +12,8 @@ trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/src/sub"
 touch "$test_dir/src/"{01..40}
 
+# 補完は dev shell の外で動くので、gawk ではなく OS の awk で確かめる
 expect_eq 'the first 15 entries of a folder' \
   "$(printf '%s\n' src/sub/ src/{01..14})" \
-  "$(CLAUDE_PROJECT_DIR=$test_dir bash "$repo_root/config/claude/file-suggestion.sh" <<<'{"query":"src/"}')"
+  "$(CLAUDE_PROJECT_DIR=$test_dir PATH=/usr/bin:$PATH bash "$repo_root/config/claude/file-suggestion.sh" <<<'{"query":"src/"}')"
 echo 'file-suggestion tests passed'

@@ -21,7 +21,7 @@ rank() {
   local type
   for type in d f; do
     fd --type "$type" "${fd_opts[@]}" "$@" 2>/dev/null |
-      awk -v q="$query" -v t="$type" -F/ '{printf "%d\t%s\t%d\t%s\n", index($0, q) != 1, t, NF, $0}'
+      awk -v q="$query" -v t="$type" -F/ '{printf "%d\t%s\t%d\t%s\n", (index($0, q) != 1), t, NF, $0}'
   done | sort -t$'\t' -k1,1n -k2,2 -k3,3n | head -15 | cut -f4- || true
 }
 
