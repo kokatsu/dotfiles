@@ -1,6 +1,6 @@
 #!/bin/bash
 # 現在のペインで直前に実行したコマンドと出力をクリップボードへコピーする。
-# starship プロンプトの 1 行目 (directory モジュールの U+E0BA で始まる) を区切りに、
+# starship プロンプトの 1 行目 (directory モジュールの U+E0B6 で始まる) を区切りに、
 # 最後から 2 つ目のプロンプトから最後のプロンプトの手前までを取り出す。空の Enter は飛ばす。
 # フォアグラウンドが psql のときは psql のプロンプトを区切りにし、
 # 貼り付けてそのまま実行できるよう出力を SQL コメントにする。
@@ -79,21 +79,21 @@ if pane_runs "$active_pane_id" psql; then
   ' <<<"$screen") || status=$?
 else
   lang="sh"
-  # コマンド行の battery と character のグリフは貼り付け先で意味を持たないので $ に置き換える。
+  # コマンド行の battery・jobs・character の表示は貼り付け先で意味を持たないので $ に置き換える。
   # 改行で終わらない出力には zsh の PROMPT_SP が % を付け、starship の add_newline の空行も入らない
   out=$(perl -CSD -0777 -ne '
     my @lines = split /\n/;
-    my @h = grep { $lines[$_] =~ /^\x{E0BA}/ } 0 .. $#lines;
+    my @h = grep { $lines[$_] =~ /^\x{E0B6}/ } 0 .. $#lines;
     exit 3 if @h < 2;
     # 空の Enter で出たプロンプトは飛ばし、その前のコマンドを取る
     my @block;
     for my $i (reverse 1 .. $#h) {
       @block = @lines[ $h[ $i - 1 ] + 1 .. $h[$i] - 1 ];
-      last unless @block && $block[0] =~ /[\x{F00C}\x{F00D}]$/ && !grep { /\S/ } @block[ 1 .. $#block ];
+      last unless @block && $block[0] =~ /^[^\x{276F}\x{276E}]*[\x{276F}\x{276E}]$/ && !grep { /\S/ } @block[ 1 .. $#block ];
       exit 3 if $i == 1;
     }
     exit 0 unless @block;
-    $block[0] =~ s/^.*?[\x{F00C}\x{F00D}] ?/\$ /;
+    $block[0] =~ s/^.*?[\x{276F}\x{276E}] ?/\$ /;
     my $blank = 0;
     while (@block && $block[-1] =~ /^\s*$/) { pop @block; $blank = 1 }
     $block[-1] =~ s/%$// if @block && !$blank;

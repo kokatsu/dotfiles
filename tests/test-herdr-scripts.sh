@@ -857,11 +857,13 @@ rex_case node pi idle
 run_rex_copy
 expect_rex_prompt 'rex: pi copy' /copy
 
-# starship の 1 行目は U+E0BA で始まり、2 行目の U+F00C の後ろにコマンドが続く。空の Enter は飛ばす
+# starship の 1 行目は U+E0B6 で始まり、2 行目の ❯ の後ろにコマンドが続く。空の Enter は飛ばす
 rex_case zsh -zsh ''
-p=$'\xee\x82\xba ~' c=$'\xef\x80\x8c'
+p=$'\xee\x82\xb6 ~' c='❯'
 REX_TEST_SCREEN="$p"$'\n'"$c echo hi"$'\nhi\n\n'"$p"$'\n'"$c"$'\n\n'"$p"$'\n'"$c" run_rex_copy
 expect_eq 'rex: copy skips empty Enter' $'```sh\n$ echo hi\nhi\n```' "$(<"$test_dir/clipboard")"
+REX_TEST_SCREEN="$p"$'\n'"$c echo hi"$'\nhi\n\n'"$p"$'\n'"$c git grep -q $c"$'\n\n'"$p"$'\n'"$c" run_rex_copy
+expect_eq 'rex: copy keeps a command ending with the prompt glyph' $'```sh\n$ git grep -q '"$c"$'\n```' "$(<"$test_dir/clipboard")"
 
 : >"$test_dir/rex-notified"
 REX_TEST_SCREEN="$p"$'\n'"$c"$'\n\n'"$p"$'\n'"$c" run_rex_copy

@@ -6,6 +6,9 @@
   flavor = config.catppuccin.flavor;
   paletteName = "catppuccin_${flavor}";
   palette = builtins.mapAttrs (_: color: color.hex) config.catppuccinLib.palettes.${flavor};
+  # アイコンだけを color で塗り、本文は暗い背景に置く。
+  # 両端は nf-ple-left_half_circle_thick と nf-ple-right_half_circle_thick
+  pill = color: icon: body: "[](fg:${color})[${icon} ](fg:crust bg:${color})[${body}](fg:text bg:surface0)[](fg:surface0)";
 in {
   # catppuccin/nix は生成済み TOML を評価時に読み込むため IFD が発生する。
   # 同じ palette を既存の純粋な Nix palette 定義から組み立てる。
@@ -24,98 +27,61 @@ in {
       "$schema" = "https://starship.rs/config-schema.json";
       command_timeout = 1000;
       scan_timeout = 50;
-      format = "$directory$git_branch$git_metrics$git_status$fill$nix_shell$status$cmd_duration$time$line_break$battery$jobs$character";
+      format = "$directory$git_branch$git_status$fill$status$cmd_duration$nix_shell$time$line_break$battery$jobs$character";
       directory = {
-        truncation_symbol = " "; # nf-fa-folder_open
+        truncation_symbol = "…/";
         truncate_to_repo = false;
-        home_symbol = " ~"; # nf-fa-home
-        read_only = "  "; # nf-fa-lock
-        # nf-ple-lower_right_triangle nf-ple-upper_left_triangle
-        format = "[](fg:lavender)[$path]($style)[$read_only]($read_only_style)[](fg:lavender)";
-        style = "bold fg:surface0 bg:lavender";
-        read_only_style = "bold fg:surface0 bg:lavender";
+        read_only = " "; # nf-fa-lock
+        format = "${pill "blue" "" " $path$read_only"} "; # nf-fa-folder_open
       };
-      git_branch = {
-        symbol = " ";
-        truncation_symbol = "";
-        style = "bold fg:sky bg:surface1";
-        # nf-ple-lower_right_triangle
-        format = "[](fg:surface1)[$symbol$branch(:$remote_branch)]($style)";
-      };
-      git_metrics = {
-        disabled = false;
-        added_style = "bold fg:green bg:surface1";
-        deleted_style = "bold fg:blue  bg:surface1";
-        # nf-md-slash_forward nf-md-plus_minus
-        format = "([ 󰿟  ](fg:sky bg:surface1)([+$added]($added_style))([-$deleted]($deleted_style)))";
-      };
+      git_branch.format = "${pill "mauve" "" " $branch(:$remote_branch)"} "; # nf-pl-branch
       git_status = {
-        conflicted = "󰞇 "; # nf-md-sword_cross
-        ahead = " × \${count} "; # nf-fa-cloud_arrow_up
-        behind = " × \${count} "; # nf-fa-cloud_arrow_down
-        diverged = " ×\${ahead_count}  ×\${behind_count} "; # nf-fa-cloud_arrow_up nf-fa-cloud_arrow_down
-        untracked = "󰛑 ×\${count} "; # nf-md-eye_off_outline
-        stashed = "󰛪 "; # nf-md-lock_pattern
-        modified = "󰏫 ×\${count} "; # nf-md-pencil
-        staged = "󰄴 ×\${count} "; # nf-md-checkbox_marked_circle_outline
-        renamed = "󰁔 ×\${count} "; # nf-md-arrow_right
-        deleted = "󰮘 ×\${count} "; # nf-md-file_remove
-        style = "bold fg:maroon bg:surface1";
-        # nf-md-slash_forward nf-fa-file_arrow_up
-        format = "([ 󰿟  ](fg:sky bg:surface1)[$all_status$ahead_behind]($style))[](fg:surface1)";
+        # 件数ごとに前へ空白を置き、ピルの末尾に余白を残さない
+        conflicted = " !\${count}";
+        ahead = " ↑\${count}";
+        behind = " ↓\${count}";
+        diverged = " ↑\${ahead_count} ↓\${behind_count}";
+        untracked = " ?\${count}";
+        stashed = " ≡\${count}";
+        modified = " ~\${count}";
+        staged = " +\${count}";
+        renamed = " →\${count}";
+        deleted = " -\${count}";
+        format = "(${pill "peach" "±" "$all_status$ahead_behind"} )";
       };
-      fill = {
-        symbol = " ";
-      };
-      nix_shell = {
-        symbol = " "; # nf-linux-nixos
-        format = "[$symbol$name  ](bold fg:sapphire)";
-      };
+      fill.symbol = " ";
       status = {
         disabled = false;
-        symbol = "󰅚 "; # nf-md-close_circle_outline
-        format = "[$symbol$status( $signal_name)  ](fg:red)";
+        format = "${pill "red" "✘" " $status( $signal_name)"} ";
       };
       cmd_duration = {
-        show_milliseconds = true;
-        min_time = 100;
-        format = "[󰞌 $duration  ](fg:yellow)"; # nf-md-timer_sand_full
+        min_time = 1000;
+        format = "${pill "yellow" "" " $duration"} "; # nf-fa-hourglass_half
       };
+      nix_shell.format = "${pill "sapphire" "" " $name"} "; # nf-linux-nixos
       time = {
         disabled = false;
-        format = "[ $time](bold fg:overlay0)"; # nf-oct-clock
-        time_format = "%T";
+        time_format = "%H:%M";
+        format = pill "overlay1" "" " $time"; # nf-fa-clock
       };
       battery = {
-        full_symbol = "  "; # nf-fa-battery_full
-        charging_symbol = "  "; # nf-fa-plug
-        discharging_symbol = "  "; # nf-fa-battery_half
-        empty_symbol = "  "; # nf-fa-battery_empty
-        unknown_symbol = "  "; # nf-fa-plug
+        format = "[$symbol$percentage ]($style)";
         display = [
           {
-            threshold = 100;
-            style = "bold green";
-          }
-          {
-            threshold = 50;
-            style = "bold yellow";
-          }
-          {
             threshold = 20;
-            style = "bold red";
+            style = "red";
           }
         ];
       };
       jobs = {
-        symbol = " "; # nf-fa-gears
         number_threshold = 1;
-        format = "[$symbol$number ]($style)";
-        style = "bold fg:peach";
+        format = "[&$number ](peach)";
       };
+      # 1 行目の先頭の U+E0B6 と ❯ / ❮ は copy-last-output.sh がプロンプトの目印に使う
       character = {
-        success_symbol = "[](bold green)"; # nf-fa-check
-        error_symbol = "[](bold red)"; # nf-fa-times
+        success_symbol = "[❯](green)";
+        error_symbol = "[❯](red)";
+        vimcmd_symbol = "[❮](green)";
       };
       palette = paletteName;
       palettes.${paletteName} = palette;
