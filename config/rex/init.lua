@@ -256,7 +256,7 @@ local function focused_block(session_id)
   end
 end
 
-local function swap(direction)
+local function swap(key, direction)
   local name = 'swap_pane_' .. direction
   rex.action({
     name = name,
@@ -272,11 +272,11 @@ local function swap(direction)
       call('session.focus_block', { session_id = ctx.session_id, block_id = ctx.block_id })
     end,
   })
-  rex.bind('ctrl+space>shift+' .. direction, name)
+  rex.bind('ctrl+space>shift+' .. key, name)
 end
 
-for _, direction in ipairs({ 'left', 'down', 'up', 'right' }) do
-  swap(direction)
+for key, direction in pairs({ h = 'left', j = 'down', k = 'up', l = 'right' }) do
+  swap(key, direction)
 end
 
 rex.action({

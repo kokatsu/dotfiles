@@ -229,10 +229,6 @@ in {
         resize_pane_down = "ctrl+shift+alt+down";
         resize_pane_up = "ctrl+shift+alt+up";
         resize_pane_right = "ctrl+shift+alt+right";
-        swap_pane_left = "prefix+shift+left";
-        swap_pane_down = "prefix+shift+down";
-        swap_pane_up = "prefix+shift+up";
-        swap_pane_right = "prefix+shift+right";
         focus_pane_left = "alt+h";
         focus_pane_down = "alt+j";
         focus_pane_up = "alt+k";
