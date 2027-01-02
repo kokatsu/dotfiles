@@ -219,7 +219,7 @@ local function adjust_opacity(window, delta)
   refresh_background(window)
 end
 
--- Ctrl+b はシェルに返し、Alt+矢印は herdr の focus_pane が使うため Ctrl+Shift 系に置く
+-- Ctrl+b はシェルに返し、Alt+矢印は nvim の mini.move と zsh の単語移動が使うため Ctrl+Shift 系に置く
 M.apply_to_keys = function(keys)
   table.insert(keys, {
     key = 'b',

@@ -23,7 +23,19 @@ return {
     -- mini.splitjoin: 1行 ↔ 複数行の切り替え（gS でトリガー）
     require('mini.splitjoin').setup()
 
-    require('mini.move').setup()
+    -- 既定の <M-hjkl> は Herdr と Rex がペインの移動に使う
+    require('mini.move').setup({
+      mappings = {
+        left = '<M-Left>',
+        right = '<M-Right>',
+        down = '<M-Down>',
+        up = '<M-Up>',
+        line_left = '<M-Left>',
+        line_right = '<M-Right>',
+        line_down = '<M-Down>',
+        line_up = '<M-Up>',
+      },
+    })
     require('mini.trailspace').setup()
 
     -- mini.ai: テキストオブジェクト拡張

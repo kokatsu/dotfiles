@@ -1,9 +1,12 @@
 --# selene: allow(undefined_variable) -- rex は Rex が注入するグローバル
 -- Herdr
-rex.bind('alt+down', 'pane.focus', { direction = 'down' })
-rex.bind('alt+left', 'pane.focus', { direction = 'left' })
-rex.bind('alt+right', 'pane.focus', { direction = 'right' })
-rex.bind('alt+up', 'pane.focus', { direction = 'up' })
+rex.bind('alt+j', 'pane.focus', { direction = 'down' })
+rex.bind('alt+h', 'pane.focus', { direction = 'left' })
+rex.bind('alt+l', 'pane.focus', { direction = 'right' })
+rex.bind('alt+k', 'pane.focus', { direction = 'up' })
+-- Rex turns these into other keys by default; Neovim and zsh bind the arrows themselves
+rex.unbind('alt+left')
+rex.unbind('alt+right')
 rex.bind('alt+shift+right', 'client.tab.move', { direction = 'forward' })
 rex.bind('alt+shift+left', 'client.tab.move', { direction = 'backward' })
 rex.bind('ctrl+space>t', 'client.tab.new')

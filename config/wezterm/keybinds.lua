@@ -267,8 +267,8 @@ local copy_mode_additions = {
 
 return {
   windows_keys = merge_keys(unified_keys, windows_specific_keys),
-  -- 注意: OPT+矢印 を SendString で潰すと herdr の focus_pane (alt+矢印) に
-  -- キーが届かなくなるため、単語移動は Ctrl+矢印 に一本化している
+  -- 注意: OPT+矢印 を SendString で潰すと nvim の mini.move と zsh の単語移動に
+  -- キーが届かなくなる
   darwin_keys = merge_keys(unified_keys, darwin_specific_keys),
   key_tables = {
     -- mux サーバーも同じ設定を読むが、wezterm.gui は GUI のプロセスにしかない

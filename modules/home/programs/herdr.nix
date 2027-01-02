@@ -113,12 +113,11 @@ in {
   # [keys] は herdr を macOS の常用マルチプレクサとした再構築 (WezTerm は
   # タブ/ペイン管理を全撤去した薄い GUI シェル) に合わせた配置:
   # - prefix+t 新タブは ctrl+t の筋肉記憶に寄せたもの
-  # - alt+矢印 focus_pane は tmux/WezTerm 時代の direct キーを踏襲
-  #   (WezTerm 側の OPT+矢印 SendString と Alt 系バインドは撤去済みが前提)
+  # - alt+hjkl focus_pane は alt+shift+hjkl のタブ / workspace 移動と揃えたもの。
+  #   alt+矢印 は nvim の mini.move と zsh の単語移動が使う
   # - alt+1..9 focus_agent は左右どちらの Option でも可
   #   (wezterm.lua で send_composed_key_* = false)
-  # - alt+shift+左右 move_tab_* はタブの並べ替え。alt+矢印 と
-  #   違い WezTerm 側に元から binding がないため無効化不要
+  # - alt+shift+左右 move_tab_* はタブの並べ替え
   # 明示していないキーは herdr デフォルト (split_vertical=prefix+v,
   # split_horizontal=prefix+minus, close_pane=prefix+x, settings=prefix+s, zoom=prefix+z,
   # switch_tab=prefix+1..9, workspace_picker=prefix+w,
@@ -234,10 +233,10 @@ in {
         swap_pane_down = "prefix+shift+down";
         swap_pane_up = "prefix+shift+up";
         swap_pane_right = "prefix+shift+right";
-        focus_pane_left = "alt+left";
-        focus_pane_down = "alt+down";
-        focus_pane_up = "alt+up";
-        focus_pane_right = "alt+right";
+        focus_pane_left = "alt+h";
+        focus_pane_down = "alt+j";
+        focus_pane_up = "alt+k";
+        focus_pane_right = "alt+l";
         last_pane = "prefix+space";
         focus_agent = "alt+1..9";
         previous_workspace = "alt+shift+k";
@@ -300,8 +299,7 @@ in {
               command = "${sharedScriptsDir}/paste-clipboard-image.sh";
               description = "クリップボードの画像を保存してパスを送る";
             }
-            # alt+l は nvim の mini.move (<M-l>) を奪うため prefix 側に置く。
-            # prefix+l の既定 (focus_pane_right) は上で alt+矢印 に移してあるので空いている
+            # prefix+l の既定 (focus_pane_right) は上で alt+l に移してあるので空いている
             {
               key = "prefix+l";
               type = "popup";
