@@ -128,7 +128,7 @@ in {
   # Renovate: datasource=github-releases depName=dffydev/dffy
   dffy = mkBinaryRelease rec {
     pname = "dffy";
-    version = "0.11.0";
+    version = "0.13.0";
     hashes = {
       "aarch64-darwin" = "sha256-Rr0f/nL/J7bTdVRPLJqg+LDIPYGEC+BR9WdO8TpOzec=";
       "aarch64-linux" = "sha256-iCZjnB/rIXj1VQIL6HWuX/ZprWA8U0rAAuOW6gjmbGU=";
