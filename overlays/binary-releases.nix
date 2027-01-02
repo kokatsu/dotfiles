@@ -128,11 +128,11 @@ in {
   # Renovate: datasource=github-releases depName=dffydev/dffy
   dffy = mkBinaryRelease rec {
     pname = "dffy";
-    version = "0.11.0";
+    version = "0.13.0";
     hashes = {
-      "aarch64-darwin" = "sha256-Rr0f/nL/J7bTdVRPLJqg+LDIPYGEC+BR9WdO8TpOzec=";
-      "aarch64-linux" = "sha256-iCZjnB/rIXj1VQIL6HWuX/ZprWA8U0rAAuOW6gjmbGU=";
-      "x86_64-linux" = "sha256-GJOLjxpuhG/nuLh7kyEZgYUU41vrxnSfoDziVpEehXU=";
+      "aarch64-darwin" = "sha256-CjFtynxlvFn6HhojiyhkMs28Q+z4JB5o8DgF1JvWNLY=";
+      "aarch64-linux" = "sha256-V3STyi8EekFNKOt35h7u/Vn9oPbBNbNHPaA/oT3D/iQ=";
+      "x86_64-linux" = "sha256-02MK+b0haoNs470TO8YbCYOmaYWikmY7YAsishbxkSA=";
     };
     platformMap = {
       "aarch64-darwin" = "darwin_arm64";
