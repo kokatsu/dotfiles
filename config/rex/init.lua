@@ -629,7 +629,8 @@ rex.bind('ctrl+v', 'pane.paste')
 rex.bind('ctrl+shift+n', 'client.window.new')
 rex.bind('ctrl+;', 'client.font.increase')
 rex.bind('ctrl+-', 'client.font.decrease')
-rex.bind('ctrl+shift+;', 'client.font.reset')
+-- The : key on a JIS keyboard
+rex.bind('ctrl+[Quote]', 'client.font.reset')
 rex.bind('ctrl+backspace', 'pane.send_key', { key = 'ctrl+w' })
 rex.bind('ctrl+shift+x', 'pane.copy_mode.enter')
 -- Rex moves tabs with these by default, and WezTerm changes the background opacity
