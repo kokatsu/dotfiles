@@ -10,7 +10,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 lint() {
-  awk '
+  # macOS の awk は文字列の外にあるマルチバイト文字で落ちるので、バイト単位で読ませる
+  LC_ALL=C awk '
     BEGIN {
       n = split("bash sh zsh fish toml yaml json jsonc lua vim sql python ini kdl css html javascript typescript ruby", l, " ")
       for (i = 1; i <= n; i++) lang[l[i]] = 1
@@ -113,6 +114,7 @@ cat >"$work/good.nix" <<'EOF'
     echo ''${HOME} ''\n
   '';
   c = "# bash: not a comment";
+  d = "${f "❯"}";
 }
 EOF
 lint "$work/good.nix"
